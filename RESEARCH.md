@@ -1,7 +1,7 @@
 # WhiteBoardX — Project Research
 
-> **Trạng thái:** Draft v0.1 — thảo luận nội bộ trước khi bắt đầu code.
-> **Ngày:** 2026-01
+> **Trạng thái:** v1.0 — 10 câu hỏi định hướng đã chốt (mục 10), scope & stack cập nhật theo **team 2 người / 6 tuần**.
+> **Ngày:** 2026-01 (cập nhật v1.0)
 > **Tinh thần:** Whiteboard là chính, AI là trợ lý. Nếu AI hỏng hoặc không có mạng, bảng vẽ vẫn phải dùng được.
 
 ---
@@ -17,6 +17,7 @@ Xây dựng một **bảng trắng (whiteboard) tích hợp AI**, hướng đố
   3. **Nhận diện văn bản** → chuyển thành công thức có ký hiệu khoa học, viết lại chữ hiển thị đẹp, format thành code (C++/Python/Java) và chạy được.
 - Whiteboard đủ tối thiểu: vẽ, undo/redo, import ảnh/PDF/slide, dùng các **khối hình 3D có sẵn**.
 - **Đa nền tảng**: Windows / macOS / (Android, iOS) / TV; nhiều loại input (bút, chuột, cảm ứng, remote TV) — có hệ phím tắt nhất quán.
+- **User chính: giáo viên / người giảng dạy** (sinh viên / học sinh vẫn dùng được).
 - **Hiệu năng trên phần cứng yếu**: 2 phương án AI — chạy local trên máy (nặng, cần che chắn IP) hoặc gọi API (trực tuyến, trả phí, có thể theo gói).
 - Lộ trình: **desktop (PC) trước → TV sau**.
 
@@ -27,7 +28,19 @@ viết tay / phác → AI nhận diện (subtle, không giật) → render lại
 → giải + vẽ đồ thị (điều chỉnh được tham số) → (3D) xoay khối → lưu / xuất
 ```
 
-Nguyên tắc thiết kế: **AI "im lặng" — nhận diện dạng ghost/overlay, người dùng làm chủ; mỗi lần người dùng "sửa lại" AI chính là dữ liệu huấn luyện cho phiên bản sau** (data moat).
+**Nguyên tắc thiết kế:** **AI "im lặng" — nhận diện dạng ghost/overlay, người dùng làm chủ; mỗi lần người dùng "sửa lại" AI chính là dữ liệu huấn luyện cho phiên bản sau** (data moat).
+
+## Quyết định chốt (v1.0)
+
+- **User chính:** giáo viên / người giảng dạy (sinh viên vẫn dùng được).
+- **Team & timeline:** 2 người, ~6 tuần đến MVP dùng thử (Windows + TV cảm ứng lớp học).
+- **Nội dung:** hình học không gian cấp 3 (chủ đạo) + số học tiểu học (lớp 1 trở lên: 4 phép tính, phân số).
+- **Nền tảng:** **native each platform** — **Windows trước**, TV (cảm ứng) sau; TV đích là dòng smartboard TV cảm ứng trong lớp học (thường là nền **Android** — cần xác nhận mẫu cụ thể tại trường dùng thử).
+- **AI:** được dùng **cloud** → chiến lược hybrid, **cloud-first** (HWR: Mathpix API; LLM: cloud API); model local ở v2.
+- **Licensing sản phẩm: closed** (thương mại) → SymPy (LGPL) chạy qua *process con* Python; kiểm tra license model HWR trước khi bundle; không bundle model research-only.
+- **Dữ liệu:** thu thập nét vẽ **opt-in** (hỏi ở lần dùng đầu, user chỉnh lại được sau).
+- **Ngôn ngữ UI:** song ngữ Việt – Anh (làm string resource ngay từ đầu).
+- **Tên:** WhiteBoardX (chưa check TM/domain — vẫn là việc phải làm trước khi công khai).
 
 ---
 
@@ -48,39 +61,44 @@ Nguyên tắc thiết kế: **AI "im lặng" — nhận diện dạng ghost/over
 ## 3. Phạm vi sản phẩm (scope discipline — phần quan trọng nhất của file này)
 
 > Dự án này nếu "nuôi" mọi ý tưởng sẽ là project 10+ người-năm. Nguyên tắc: **demo được 1 tính năng trước khi viết code tính năng khác**.
+>
+> **Thực tế (v1.0): 2 người × 6 tuần.** Đây là ngân sách *hẹp nhất* từng thấy cho loại sản phẩm này. Mỗi tính năng dưới đây phải qua bài test: "đây có còn demo được trong 6 tuần không?"
 
-### P0 — MVP (desktop, Windows trước; mục tiêu demo nội bộ ~8–12 tuần)
+### P0 — MVP dùng thử (6 tuần, team 2 người; mục tiêu: **demo được trong lớp học thật**)
 
 | # | Tính năng | Ghi chú |
 |---|---|---|
-| 1 | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, gôm | Nền tảng của tất cả |
-| 2 | **Nhận diện công thức viết tay → LaTeX → render lại đẹp** (debounce ~0.8s hoặc gõ "R") | Rủi ro kỹ thuật cao nhất |
-| 3 | **Giải phương trình/bất phương trình đại số + vẽ đồ thị 2D với slider tham số** (f(x)=a·x²+bx+c) | Engine symbol (SymPy), không dùng LLM |
-| 4 | **Chỉnh nét vẽ**: straighten (cong → thẳng), snap hình (vẽ vông → chữ nhật/circle chuẩn) | UX "thần" nhất, làm trước, rẻ |
-| 5 | Text: OCR → chuẩn hóa chữ, gõ lại công thức có ký hiệu | |
-| 6 | Import ảnh; lưu/xuất file (PNG, SVG, LaTeX); export PDF cơ bản | |
-| 7 | Bảng phím tắt toàn cục + input mapping theo nền tảng | Thiết kế ngay từ đầu (mục 5) |
+| 1 | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, gôm + **chỉnh nét (straighten/snap)** | Nền tảng; snap = tính năng "thần", làm trong tuần 1–2 |
+| 2 | **Nhận diện công thức viết tay → LaTeX → render lại đẹp** (cloud Mathpix API; debounce ~0.8s hoặc gõ "R") | Rủi ro #1; fallback: gõ LaTeX tay + overlay chỉnh |
+| 3 | **Giải + vẽ đồ thị 2D với slider tham số** (đa thức, f(x)=a·x²+bx+c, lượng giác cơ bản) — SymPy qua subprocess Python | Engine symbol, deterministic |
+| 4 | **Hình học không gian: khối 3D có sẵn + nhận diện phác → dựng 3D bán tự động** (lăng trụ, chóp, cầu, trụ, nón, frustum; nhận diện 2 hình chiếu → topology → user confirm) | **Ưu tiên hàng đầu** theo nội dung (3D cấp 3); render three.js/WebGL, xoay/zoom |
+| 5 | UI song ngữ Việt–Anh (string resource); phím tắt + input mapping (bảng spec) | |
 
-### P1 (sau MVP, desktop + mobile)
+**Bị đẩy xuống P1 (cắt khỏi 6 tuần):**
+- Text → công thức ký hiệu + viết lại chữ đẹp (#5 cũ)
+- Import ảnh/PDF + export (chỉ giữ: mở file ảnh làm "nền"; export PNG)
+- Số học tiểu học (P1 — vì "từ lớp 1 đổ đi" = phạm vi cực rộng, không nằm trong hình học cấp 3)
+- 2D→3D **tự động hoàn toàn** (P2 — MVP chỉ **bán tự động + user confirm**, như đã chốt ở 4.5)
+- Chạy code, lab ảo, collaboration, local AI (P2–P3)
 
-- Khối hình 3D **có sẵn** (lăng trụ, chóp, khối cầu, hình trụ, nón, frustum…) — render WebGL, xoay/zoom, gắn vào board như đối tượng. *(Rẻ, giá trị cao, nên vào P1 sớm.)*
-- Import PDF / slide (đường dẫn qua PDF; PPTX để P3).
-- Đồng bộ tài khoản đa thiết bị.
-- LLM cloud: giải **bài toán có lời văn** + giải thích từng bước (MVP P0 chỉ giải symbol; LLM vào đây để tiết kiệm chi phí).
-- 2D → 3D **bán tự động** (template matching + người dùng xác nhận) — không phải generative 3D.
+> **Cắt thêm nếu tuần 4 demo chưa ổn:** bỏ #4 (chỉ giữ khối 3D có sẵn, bỏ nhận diện phác→3D). #4 là rủi ro "ăn" thời gian nhất.
+
+### P1 (sau demo, trước khi công bố closed-source beta)
+
+- Số học tiểu học: 4 phép tính, phân số (trình bày đẹp + tính kết quả) — phạm vi "lớp 1 đổ đi" cần **chốt list đề mục cụ thể** (đừng để "số học" thành biển).
+- Text: OCR → ký hiệu khoa học, viết lại chữ.
+- Import PDF, export PDF/Latex hoàn chỉnh; LLM cloud giải bài có lời văn + giải thích (verify bằng SymPy).
+- Thu data opt-in (hỏi lần đầu, chỉnh sửa được sau) + pipeline gửi về server.
+- Đồng bộ tài khoản (giáo viên dùng nhiều thiết bị).
 
 ### P2
-
-- Text → code: sinh code Python (sandbox WASM: Pyodide/QuickJS), C++/Java qua sandbox server (Docker).
-- TV: Android TV (remote + cảm ứng).
-- Nhận diện công thức "live" (mỗi stroke).
+- Text → code (Python qua sandbox WASM: Pyodide; C++/Java qua sandbox server Docker).
+- LLM local 7–14B (llama.cpp/MLX) cho gói offline-premium.
+- Nhận diện công thức live (mỗi stroke), TV: thêm remote D-pad (nếu TV đích hỗ trợ).
 
 ### P3 (hậu MVP, "mở rộng môn")
-
-- Lab ảo vật lý/hóa (thí nghiệm tạo sẵn: nối mạch, phản ứng, cơ học… — mô phỏng canvas, không AI).
-- Đa người dùng (lớp học), AI local LLM (premium/offline), PPTX import.
-
-**Cắt thẳng thừng khỏi MVP:** 2D→3D tự động, chạy code, lab ảo, collaboration, TV. Nếu team nhỏ, P0 còn phải cắt: chỉ giữ #1, #2, #3, #4.
+- Lab ảo vật lý/hóa (thí nghiệm tạo sẵn: nối mạch, phản ứng, cơ học — mô phỏng canvas).
+- Đa người dùng (lớp học), PPTX import.
 
 ---
 
@@ -97,22 +115,22 @@ Nguyên tắc thiết kế: **AI "im lặng" — nhận diện dạng ghost/over
 
 Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (CNN) → khôi phục layout (phân số, chỉ số, tích phân) → xuất LaTeX**.
 
-| Hệ/Công cụ | Loại | Ghi chú |
-|---|---|---|
-| Texify, Pix2Tex (LaTeX-OCR) | image → LaTeX, open source | Kiểm tra license (nhiều model chỉ cho research) |
-| UniMERNet | image → LaTeX | Trên |
-| Mathpix (API) | thương mại, chuẩn mực | Dùng làm fallback / benchmark; chi phí theo trang |
-| MS Cune / Ink-to-Math | trên Windows | Tham khảo cách on-device |
+**Quyết định v1.0: cloud-first (Mathpix API).**
 
-- **Dữ liệu:** CROHME / CROHDEX (viết tay), IM2LATEX (in), SynthTex (tổng hợp). Viết tay trên whiteboard ≠ chữ in → cần domain-adapt; **loop người dùng sửa lại = nguồn dữ liệu quý nhất**.
-- **Kế hoạch dự phòng (obligatory):** nếu nhận diện sai → (a) overlay ghost cho người dùng chỉnh, (b) cho gõ LaTeX tay, (c) fallback Mathpix khi online. Không bao giờ "AI quyết thay".
-- **On-device:** model CNN lượng hóa (ONNX Runtime / Core ML / TFLite), < ~50MB, chạy CPU được trên TV yếu (thoải mái trên mobile hiện đại).
+| Hệ/Công cụ | Loại | Dùng ở |
+|---|---|---|
+| **Mathpix (API)** | thương mại, chuẩn mực | **MVP chính** (cloud, có rate-limit theo user) |
+| Pix2Tex / Texify / UniMERNet | image→LaTeX, open source | **Chỉ reference/benchmark** — license phần lớn chỉ cho *research*, **không được bundle** vào sản phẩm closed |
+
+- **Không tự train model trong 6 tuần** (quá sức team 2 người). **Data opt-in của user (mục 7) là khởi đầu cho model riêng ở v2** — đó mới là data moat thực sự.
+- **Kế hoạch dự phòng (bắt buộc):** nhận diện sai / mất mạng → (a) overlay ghost cho user chỉnh, (b) gõ LaTeX tay. Không bao giờ "AI quyết thay".
+- Chi phí Mathpix tính theo trang → **rate-limit + cache** theo user (mục 6).
 
 ### 4.3 Giải toán — **nguyên tắc "LLM lên kế hoạch, engine symbol tính & kiểm chứng"**
 
 - Phương trình/bất phương trình, đa thức ≤ bậc 4, lượng giác, mũ-log: **SymPy** (deterministic, miễn phí, có bước trung gian để "giải thích" theo template). **Không** nhờ LLM ra đáp số cuối.
-- Bài toán có lời văn / chứng minh: LLM (API) → nhưng mọi kết quả toán phải được **kiểm tra lại bằng engine symbol** trước khi hiển thị. Phòng hallucination.
-- LLM MVP: gọi API (Claude/GPT) — rẻ để bắt đầu. P3: model local 7–14B (llama.cpp / MLX) cho chế độ offline-premium.
+- **Lưu ý license (product closed):** SymPy là **LGPL** → **không link trực tiếp** vào binary; chạy qua **subprocess Python** (gói CPython runtime riêng) hoặc JSON-API trong máy — giữ ranh giới clean.
+- Bài toán có lời văn / chứng minh (P1): LLM cloud API → mọi kết quả toán phải được **kiểm tra lại bằng SymPy** trước khi hiển thị. Phòng hallucination.
 
 ### 4.4 Đồ thị 2D
 
@@ -121,8 +139,8 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 ### 4.5 Hình 2D → 3D — quản trị kỳ vọng
 
 - "Tạo dựng hình 3D thật sự từ phác 2D" tổng quát là bài toán **research-grade** (ambiguous: khối lập phương và khối bát diện đều có cùng V=6, E=12, F=8).
-- Phương án khả thi: **template bán tự động** — nhận diện topology (đỉnh/cạnh/mặt, heuristic góc) → đề xuất {hợp, lăng trụ, chóp, cầu, trụ, nón} → **người dùng xác nhận** → render. Chốt ở P1/P2, không vào MVP.
-- Render 3D: three.js/WebGL (hoặc wgpu nếu Rust). Khối 3D có sẵn = rẻ, vào P1 sớm.
+- **v1.0: 3D là nội dung chủ đạo (hình học không gian cấp 3) → nâng lên P0 nhưng CHỈ ở mức bán tự động:** nhận diện topology (đỉnh/cạnh/mặt, heuristic góc) từ phác 2 hình chiếu → đề xuất {khối, lăng trụ, chóp, cầu, trụ, nón} → **giáo viên xác nhận/chọn** → render. Render bằng **WebGL (three.js) nếu web core; nếu native → dùng engine 3D của nền tảng (Direct3D/Skia + custom, hoặc gói sẵn)**.
+- Khối 3D **có sẵn** (preset) = rẻ, vào cùng P0. Nhận diện phác→3D là phần "ăn" thời gian nhất của P0 → **điểm cắt đầu tiên** (mục 3) nếu tuần 4 chưa ổn.
 
 ### 4.6 Text → Code (P2)
 
@@ -141,11 +159,11 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 | Nền tảng | Input | Ghi chú |
 |---|---|---|
-| Windows | Bút MPP + chuột + cảm ứng + bàn phím | Windows Ink / raw Pointer Input (PMPIF) — tốt nhất cho stylus |
-| macOS | Trackpad + Pencil (iMac M2) + chuột | PencilKit trên macOS hạn chế; dùng pointer events |
-| iPad/iPhone | Pencil / ngón tay | PencilKit (native) hoặc plugin; 120Hz ProMotion |
-| Android (tablet) | Stylus USI/MPP + cảm ứng | |
-| TV (Android TV) | Remote (D-pad) + bút/điều khiển trên bảng cảm ứng | D-pad phải **điều khiển được mọi thứ** trên board (khóa UX riêng) |
+| **Windows (MVP, làm trước)** | Bút MPP + chuột + cảm ứng + bàn phím | WinUI 3 (hoặc WPF) + Windows Ink / raw Pointer Input (PMPIF) — tốt nhất cho stylus |
+| **TV cảm ứng lớp học (MVP, làm sau)** | Cảm ứng (2 ngón + bút) + remote D-pad | **Xác nhận mẫu/OS trong tuần 1** — smartboard TV lớp học (VStellar, LG, Samsung, Crestron…) phần lớn chạy **Android (custom ROM)** → target Android (Kotlin/Compose) |
+| macOS / iPad (P2–P3) | Trackpad, Pencil | PencilKit native |
+
+**⚠️ Cảnh báo delivery (v1.0):** "native each platform" với 2 người × 6 tuần = **2 codebase hoàn chỉnh + giữ UX đồng bộ** — rủi ro lớn nhất của plan. Thực thi: **viết engine ink + module toán dạng dùng chung (compile cho cả 2 nền, C++/Rust)**, shell UI mới native riêng. Nếu không làm được module chung → **cắt TV khỏi 6 tuần, chỉ Windows; TV vào P1.**
 
 → **Abstraction layer chung:** mọi UI build trên 4 loại sự kiện: `pointer` (mouse/trackpad), `ink` (stroke, pressure), `gesture` (2 ngón), `key` (keybinding). Bảng **phím tắt toàn cục** phải được viết thành spec trước khi code (VD: `E` gôm, `T` hình, `R` nhận diện công thức, `L` lock layer, `Ctrl+Z`…).
 
@@ -157,9 +175,9 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 | **B. Web core** (TS + WebGL) + **Tauri** desktop + Android TV (wrapper) | Engine canvas viết 1 lần (TS/Rust), wrap native | Iteration nhanh, hệ sinh thái 3D/plot tốt nhất, TV gần như free (cùng code) | Latency stylus cần raw PMPIF qua FFI (Tauri), trần hiệu năng dưới native |
 | **C. Native each platform** (WinUI3 + PencilKit + …) | Tối ưu từng nền | Hiệu năng tối đa | ~3–4× chi phí, đồng bộ UX khó |
 
-**Khuyến nghị:** Option **B** nếu team nhỏ (1 codebase, Tauri rất nhẹ, TV = cùng web core chạy trên Android TV) — chấp nhận chi phí 1–2 tuần spike PMPIF trên Windows. Option **A** nếu team rành Flutter. **C chỉ khi có ngân sách team lớn.**
-
-> Việc "desktop trước, TV sau" của ta **trùng khớp** với cả A lẫn B; quyết định thực sự là *stack engine*: **web core** (B) hay **Skia** (A).
+**Đã chốt (v1.0): Option C — native each platform**, thực thi cho team 2 người: **engine ink + module toán viết dạng dùng chung (compile cho cả Windows lẫn TV)**, shell UI native riêng (Windows: WinUI 3; TV: Kotlin/Compose). **Fallback: chỉ Windows trong 6 tuần, TV vào P1.**
+- Windows: **WinUI 3** (C#) + Windows Ink/PMPIF — *spike ngay tuần 1; dự phòng WPF nếu WinUI 3 gặp issue.*
+- TV: **Kotlin + Jetpack Compose** (target Android); render 3D qua WebView (three.js) hoặc Compose Canvas.
 
 ### 5.3 Phím tắt & input mapping
 
@@ -168,43 +186,41 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 ---
 
-## 6. Chiến lược AI: local vs cloud (quyết định lớn #1)
+## 6. Chiến lược AI: local vs cloud (ĐÃ CHỐT: hybrid, cloud-first)
 
-| Tiêu chí | Local (on-device) | Cloud API | **Hybrid (khuyến nghị)** |
-|---|---|---|---|
-| Chi phí user | 0 (1 lần) | Theo gói | HWR local = free; LLM cloud = trả phí nhẹ |
-| Trễ (latency) | ~100–500ms (HWR) | 1–3s (LLM) | HWR local (nhanh); LLM cloud (đắt nhưng P2+) |
-| Offline | ✅ | ❌ | HWR offline ✅, LLM offline ❌ |
-| Riêng tư học sinh | ✅ tuyệt đối | ❌ (gửi nội dung) | Tuỳ chọn "chỉ local" |
-| Che IP ("không lộ AI") | **Nặng**: model train riêng phải compile/obfuscate, không publish | Không rủi ro | Chỉ rủi ro phần local |
-| Phần cứng yếu | ❌ (LLM 7B+ không chạy) | ✅ | **HWR nhỏ thì được** |
+Người dùng được phép dùng mạng → **không cần chạy HWR local trong MVP**. Chốt:
 
-**Khuyến nghị — 2 tầng:**
-1. **Nhận diện (HWR + OCR): luôn local** (model CNN/ONNX nhỏ). Nhanh, offline, không tốn API, bảo vệ trải nghiệm lõi.
-2. **LLM (giải bài có lời văn, giải thích, sinh code): cloud API trong MVP** (đơn giản, chất lượng cao, chi phí kiểm soát được qua rate-limit); **P3 thêm model local 7–14B (llama.cpp/MLX, Q4) cho gói offline-premium.**
-3. **Bảo vệ IP local:** không phát hành raw weights; compile native lib, giới hạn export, thu thập dữ liệu sửa-lại của user (opt-in) làm lợi thế dữ liệu dài hạn.
+| Lớp | Chiến lược MVP | Sau này |
+|---|---|---|
+| **Nhận diện (HWR)** | **Cloud (Mathpix API)** — chuẩn mực, không tốn công train | v2: model local ONNX nhỏ (train từ data opt-in của user) → offline + rẻ + che IP |
+| **LLM (bài có lời văn, code)** | Cloud API, rate-limit + cache | P2: local 7–14B cho gói offline-premium |
 
-**Chiều hướng freemium:** free = HWR local + N lượt LLM/ngày; pro = LLM không giới hạn + local LLM + collaboration.
+- **Chi phí:** Mathpix + LLM API tính theo lượt → **rate-limit theo user + cache**; đặt mức "dùng thử" cho giáo viên (VD: N lượt nhận diện/ngày).
+- **Riêng tư lớp học:** bảng trong trường = nhiều học sinh → bật **anonymize + opt-in rõ ràng** (mục 7); nội dung board mặc định không rời thiết bị.
+- **Che IP:** khi chuyển sang local (v2) — không publish raw weights; compile native lib. Cloud không rủi ro này.
+- **Nguyên tắc vẫn giữ:** SymPy tính & verify, LLM không ra đáp số cuối (4.3).
 
 ---
 
 ## 7. Hiệu năng trên phần cứng yếu (TV, PC cũ)
 
+> Cloud-first (mục 6) nên **TV yếu không phải gánh HWR local** — chỉ cần ink + 3D preset + gọi API. Giảm gánh nặng phần cứng rất nhiều.
+
 | Tier | Hardware | Bật | Tắt / degrade |
 |---|---|---|---|
-| **A** (máy mới, GPU tốt) | i5/8GB+ hoặc tương đương | Mọi thứ, 120Hz, HWR local, 3D mượt | — |
-| **B** (TV thông thường) | Amlogic/Quad-core, 2GB | Ink + HWR (ONNX CPU, quantized) + plot 2D | 3D xuống 30fps, LLM local tắt |
-| **C** (rất yếu) | TV box, 1GB | Ink + import + khối 3D có sẵn (preset render trước) | HWR local tắt → gọi cloud nếu online, không thì "chế độ cơ bản" |
+| **A** (PC mới, GPU tốt) | i5/8GB+ | Mọi thứ, 120Hz, 3D mượt | — |
+| **B** (smartboard TV thường) | Quad-core, 2–4GB | Ink + 3D + gọi cloud API | 3D 30fps, tắt 120Hz |
+| **C** (TV box rất yếu) | 1–2GB | Ink + import + 3D preset (render sẵn) | Không 3D real-time; "chế độ cơ bản" |
 
-Nguyên tắc: **luôn có chế độ "không AI" dùng được**. Auto-detect tier ở first run, user override được.
+Nguyên tắc: **luôn có chế độ "không AI / không mạng" dùng được**. Auto-detect tier lúc khởi động, user override được.
 
 ---
 
 ## 8. Bảo mật & quyền riêng tư
 
-- **Dữ liệu học sinh = nhạy cảm.** Mặc định: nội dung board **không rời thiết bị** trừ khi (a) user bật tính năng cloud, (b) user đồng ý thu thập data huấn luyện (opt-in, anonymized).
-- Sandbox code (P2): không mạng, time/ram limit, chạy riêng process.
-- **Audit license** các thành phần: model HWR open source (nhiều chỉ cho research), SymPy (LGPL — chú ý linkage), pdfium, Tauri (MIT, OK), ONNX Runtime (MIT).
+- **Dữ liệu lớp học = nhiều học sinh, nhạy cảm.** Mặc định: nội dung board **không rời thiết bị** trừ khi (a) user bật tính năng cloud, (b) user đồng ý thu data (opt-in, anonymized, hỏi lần đầu + sửa được sau — mục 7 quyết định).
+- Sandbox code (P2): không mạng, time/ram limit, riêng process.
+- **Audit license (product closed):** Mathpix (API, thương mại — OK); SymPy **LGPL** → subprocess, không link (4.3); không bundle model HWR open-source (nhiều chỉ cho *research*, mục 4.2).
 
 ---
 
@@ -212,30 +228,35 @@ Nguyên tắc: **luôn có chế độ "không AI" dùng được**. Auto-detect
 
 | Rủi ro | Xác suất | Tác động | Giảm thiểu |
 |---|---|---|---|
-| HWR không chính xác với chữ viết thật (messy) | **Cao** | **Cao** | Loop user-correct; fallback LaTeX tay + Mathpix cloud; metric "tỉa công thức đúng" theo tuần |
-| Scope creep (3D, code, lab ảo…) | **Cao** | **Cao** | P0/P1 trên file này là cam kết; demo-driven |
-| LLM "vẹt" toán | **Cao** | Cao | Symbol engine tính + verify (4.3) |
-| Latency/hiệu năng stylus trên web stack | Trung | Cao | Spike 2 tuần đầu (mục 12); fallback Option A (Flutter) |
-| 2D→3D tổng quát quá khó | Cao | Trung | Chốt bán tự động template (4.5), P1/P2 |
-| License model AI chỉ research | Trung | Cao | Audit trước khi code (13) |
-| Chi phí cloud API phình | Trung | Trung | Rate-limit free tier; cache; model nhỏ cho "draft" |
-| TV phân mảnh (Android/Tizen/Win) | Trung | Trung | Chỉ 1 OS khi launch (Android TV) |
-| Solo dev / team nhỏ vs scope trên | Tùy | **Cao** | Nếu <3 người: P0 cắt còn 4 tính năng (mục 3) |
+| **2 người × 6 tuần × 2 nền (Windows + TV)** | **Rất cao** | **Rất cao** | Fallback: chỉ Windows trong 6 tuần (5.1, 5.2); module engine dùng chung; demo-driven, cắt tính năng theo tuần |
+| HWR (Mathpix) sai / chữ giáo viên messy / mất mạng | **Cao** | Cao | Overlay ghost + gõ LaTeX tay (4.2); metric "tỉa công thức đúng" theo tuần; cache |
+| TV đích chưa rõ mẫu/OS → làm sai nền | **Cao** | Cao | **Tuần 1: đến trường khảo sát TV thật** (thương hiệu, Android bản, driver bút, phân giải, GPU) |
+| Scope creep (3D, code, lab ảo…) | **Cao** | **Cao** | P0 mục 3 là cam kết; mỗi tính năng qua test "demo trong 6 tuần?" |
+| LLM "vẹt" toán | **Cao** | Cao | SymPy tính + verify (4.3) |
+| WinUI 3 gặp issue trên máy thật | Trung | Cao | Spike tuần 1; dự phòng WPF (5.2) |
+| Nhận diện phác→3D (P0 #4) "ăn" thời gian | Cao | Trung | Điểm cắt đầu tiên nếu tuần 4 chưa ổn (mục 3) |
+| Chi phí cloud API (Mathpix + LLM) phình theo lớp | Trung | Trung | Rate-limit theo user; cache; gói dùng thử có trần lượt |
+| License model HWR open-source chỉ research | Trung | Cao | Cloud-first tránh bundle (4.2); audit tuần 1 |
 
 ---
 
-## 10. Câu hỏi cần chốt (định hướng lại toàn bộ trên)
+## 10. Câu hỏi cần chốt — **ĐÃ CHỐT (v1.0)**
 
-1. **User chính**: học sinh tự học / giáo viên lớp học / cả hai? *(→ quyết định: collaboration, TV trước-sau, giá)*
-2. **MVP có được phép dùng mạng cho AI không?** (khuyến nghị: có — hybrid)
-3. **Team: bao nhiêu người, timeline mong muốn?** *(→ xác nhận mức cắt scope P0)*
-4. **TV đích**: Android TV (khuyến nghị) / Tizen / bảng tương tác Windows?
-5. **Licensing sản phẩm**: freemium / open-core / closed?
-6. **Chương trình Việt Nam**: lớp mấy → kỳ thi nào? *(→ nội dung template giải + dữ liệu nhận diện)*
-7. **Thu thập nét vẽ (opt-in) để cải tiến model được không?**
-8. **Ngôn ngữ UI**: chỉ tiếng Việt hay song ngữ?
-9. **Stack cuối cùng**: B (web core + Tauri) hay A (Flutter)? — xem 5.2
-10. **Tên "WhiteBoardX"**: đã check khả năng đăng ký thương hiệu/domain chưa?
+1. **User chính:** giáo viên / người giảng dạy (sinh viên vẫn dùng được). → collaboration / lớp học ưu tiên; TV quan trọng hơn mobile cá nhân.
+2. **MVP được dùng mạng cho AI:** **Có** → cloud-first (mục 6).
+3. **Team & timeline:** **2 người, ~6 tuần** → scope P0 đã cắt theo mục 3.
+4. **TV đích:** **smartboard TV cảm ứng trong lớp học** (OS chưa xác nhận — phần lớn Android; **hành động: khảo sát mẫu thật tuần 1**).
+5. **Licensing:** **closed** (thương mại) → SymPy qua subprocess (4.3); không bundle model research (4.2).
+6. **Nội dung (VN):** **hình học không gian cấp 3** (chủ đạo) + **số học từ lớp 1 đổ đi** (phân số, 4 phép tính) → P0 ưu tiên 3D (mục 3 #4); số học tiểu học vào P1, cần **chốt list đề mục cụ thể**.
+7. **Thu nét vẽ:** **được, nhưng opt-in** — hỏi ở lần dùng đầu, user chỉnh/sửa được sau (mục 8).
+8. **Ngôn ngữ UI:** **song ngữ Việt – Anh** (string resource ngay từ đầu).
+9. **Stack:** **native each platform** — **Windows + TV trước** (5.2, với module engine dùng chung + fallback cắt TV).
+10. **Tên "WhiteBoardX":** giữ tạm; **vẫn cần check thương hiệu/domain trước khi công khai sản phẩm**.
+
+**Vẫn còn mở (không chặn 6 tuần, nhưng cần làm trong P1):**
+- (6b) List đề mục số học lớp 1–5 cụ thể (đừng để thành "số học" chung chung).
+- (4b) Mẫu TV cụ thể + OS → quyết định TV hay Windows-only trong 6 tuần.
+- (10b) Check TM/domain "WhiteBoardX".
 
 ---
 
