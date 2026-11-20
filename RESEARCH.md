@@ -1,6 +1,6 @@
 # WhiteBoardX — Project Research
 
-> **Trạng thái:** v1.0 — 10 câu hỏi định hướng đã chốt (mục 10), scope & stack cập nhật theo **team 2 người / 6 tuần**.
+> **Trạng thái:** v1.0 — 10 câu hỏi định hướng đã chốt (mục 10), scope & stack cập nhật theo **team 3 người / 6 tuần**.
 > **Ngày:** 2026-01 (cập nhật v1.0)
 > **Tinh thần:** Whiteboard là chính, AI là trợ lý. Nếu AI hỏng hoặc không có mạng, bảng vẽ vẫn phải dùng được.
 
@@ -33,7 +33,7 @@ viết tay / phác → AI nhận diện (subtle, không giật) → render lại
 ## Quyết định chốt (v1.0)
 
 - **User chính:** giáo viên / người giảng dạy (sinh viên vẫn dùng được).
-- **Team & timeline:** 2 người, ~6 tuần đến MVP dùng thử (Windows + TV cảm ứng lớp học).
+- **Team & timeline:** 3 người, ~6 tuần đến MVP dùng thử (Windows + TV cảm ứng lớp học).
 - **Nội dung:** hình học không gian cấp 3 (chủ đạo) + số học tiểu học (lớp 1 trở lên: 4 phép tính, phân số).
 - **Nền tảng:** **native each platform** — **Windows trước**, TV (cảm ứng) sau; TV đích là dòng smartboard TV cảm ứng trong lớp học (thường là nền **Android** — cần xác nhận mẫu cụ thể tại trường dùng thử).
 - **AI:** được dùng **cloud** → chiến lược hybrid, **cloud-first** (HWR: Mathpix API; LLM: cloud API); model local ở v2.
@@ -46,13 +46,13 @@ viết tay / phác → AI nhận diện (subtle, không giật) → render lại
 
 ## 2. Cạnh tranh & định vị
 
-| Sản phẩm | Mạnh | Điểm ta khác biệt |
-|---|---|---|
-| Desmos | Đồ thị + slider tham số, đẹp, nhanh | Ta: canvas viết tay + nhập từ nét vẽ, không chỉ gõ |
-| GeoGebra | Hình học, 3D, giáo dục | Ta: AI nhận diện nét phác → 3D, không cần gõ cú pháp |
-| Symbolab / Photomath / MS Math | Chụp ảnh → giải toán | Ta: canvas liên tục (viết – giải – vẽ – code một chỗ), không "chụp rồi xong" |
-| Mathpix | OCR công thức chuẩn mực (API) | Ta: whiteboard-native, có thể dùng họ như fallback cloud |
-| Bảng tương tác lớp học (smart board) | TV/panel, dạy học | Ta: AI cá nhân hóa trên cùng thiết bị |
+| Sản phẩm                             | Mạnh                                | Điểm ta khác biệt                                                            |
+| ------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------- |
+| Desmos                               | Đồ thị + slider tham số, đẹp, nhanh | Ta: canvas viết tay + nhập từ nét vẽ, không chỉ gõ                           |
+| GeoGebra                             | Hình học, 3D, giáo dục              | Ta: AI nhận diện nét phác → 3D, không cần gõ cú pháp                         |
+| Symbolab / Photomath / MS Math       | Chụp ảnh → giải toán                | Ta: canvas liên tục (viết – giải – vẽ – code một chỗ), không "chụp rồi xong" |
+| Mathpix                              | OCR công thức chuẩn mực (API)       | Ta: whiteboard-native, có thể dùng họ như fallback cloud                     |
+| Bảng tương tác lớp học (smart board) | TV/panel, dạy học                   | Ta: AI cá nhân hóa trên cùng thiết bị                                        |
 
 **Định vị:** "bàn vẽ tư duy" (thought canvas) cho STEM — nơi ghi chú, giải, minh họa và thử nghiệm code cùng một mặt canvas.
 
@@ -62,17 +62,17 @@ viết tay / phác → AI nhận diện (subtle, không giật) → render lại
 
 > Dự án này nếu "nuôi" mọi ý tưởng sẽ là project 10+ người-năm. Nguyên tắc: **demo được 1 tính năng trước khi viết code tính năng khác**.
 >
-> **Thực tế (v1.0): 2 người × 6 tuần.** Đây là ngân sách *hẹp nhất* từng thấy cho loại sản phẩm này. Mỗi tính năng dưới đây phải qua bài test: "đây có còn demo được trong 6 tuần không?"
+> **Thực tế (v1.0): 3 người × 6 tuần.** Đây là ngân sách *hẹp nhất* từng thấy cho loại sản phẩm này. Mỗi tính năng dưới đây phải qua bài test: "đây có còn demo được trong 6 tuần không?"
 
-### P0 — MVP dùng thử (6 tuần, team 2 người; mục tiêu: **demo được trong lớp học thật**)
+### P0 — MVP dùng thử (6 tuần, team 3 người; mục tiêu: **demo được trong lớp học thật**)
 
-| # | Tính năng | Ghi chú |
-|---|---|---|
-| 1 | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, gôm + **chỉnh nét (straighten/snap)** | Nền tảng; snap = tính năng "thần", làm trong tuần 1–2 |
-| 2 | **Nhận diện công thức viết tay → LaTeX → render lại đẹp** (cloud Mathpix API; debounce ~0.8s hoặc gõ "R") | Rủi ro #1; fallback: gõ LaTeX tay + overlay chỉnh |
-| 3 | **Giải + vẽ đồ thị 2D với slider tham số** (đa thức, f(x)=a·x²+bx+c, lượng giác cơ bản) — SymPy qua subprocess Python | Engine symbol, deterministic |
-| 4 | **Hình học không gian: khối 3D có sẵn + nhận diện phác → dựng 3D bán tự động** (lăng trụ, chóp, cầu, trụ, nón, frustum; nhận diện 2 hình chiếu → topology → user confirm) | **Ưu tiên hàng đầu** theo nội dung (3D cấp 3); render three.js/WebGL, xoay/zoom |
-| 5 | UI song ngữ Việt–Anh (string resource); phím tắt + input mapping (bảng spec) | |
+| #   | Tính năng                                                                                                                                                                 | Ghi chú                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1   | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, gôm + **chỉnh nét (straighten/snap)**                                                     | Nền tảng; snap = tính năng "thần", làm trong tuần 1–2                           |
+| 2   | **Nhận diện công thức viết tay → LaTeX → render lại đẹp** (cloud Mathpix API; debounce ~0.8s hoặc gõ "R")                                                                 | Rủi ro #1; fallback: gõ LaTeX tay + overlay chỉnh                               |
+| 3   | **Giải + vẽ đồ thị 2D với slider tham số** (đa thức, f(x)=a·x²+bx+c, lượng giác cơ bản) — SymPy qua subprocess Python                                                     | Engine symbol, deterministic                                                    |
+| 4   | **Hình học không gian: khối 3D có sẵn + nhận diện phác → dựng 3D bán tự động** (lăng trụ, chóp, cầu, trụ, nón, frustum; nhận diện 2 hình chiếu → topology → user confirm) | **Ưu tiên hàng đầu** theo nội dung (3D cấp 3); render three.js/WebGL, xoay/zoom |
+| 5   | UI song ngữ Việt–Anh (string resource); phím tắt + input mapping (bảng spec)                                                                                              |                                                                                 |
 
 **Bị đẩy xuống P1 (cắt khỏi 6 tuần):**
 - Text → công thức ký hiệu + viết lại chữ đẹp (#5 cũ)
@@ -117,12 +117,12 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 **Quyết định v1.0: cloud-first (Mathpix API).**
 
-| Hệ/Công cụ | Loại | Dùng ở |
-|---|---|---|
-| **Mathpix (API)** | thương mại, chuẩn mực | **MVP chính** (cloud, có rate-limit theo user) |
+| Hệ/Công cụ                   | Loại                     | Dùng ở                                                                                                       |
+| ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| **Mathpix (API)**            | thương mại, chuẩn mực    | **MVP chính** (cloud, có rate-limit theo user)                                                               |
 | Pix2Tex / Texify / UniMERNet | image→LaTeX, open source | **Chỉ reference/benchmark** — license phần lớn chỉ cho *research*, **không được bundle** vào sản phẩm closed |
 
-- **Không tự train model trong 6 tuần** (quá sức team 2 người). **Data opt-in của user (mục 7) là khởi đầu cho model riêng ở v2** — đó mới là data moat thực sự.
+- **Không tự train model trong 6 tuần** (quá sức team 3 người). **Data opt-in của user (mục 7) là khởi đầu cho model riêng ở v2** — đó mới là data moat thực sự.
 - **Kế hoạch dự phòng (bắt buộc):** nhận diện sai / mất mạng → (a) overlay ghost cho user chỉnh, (b) gõ LaTeX tay. Không bao giờ "AI quyết thay".
 - Chi phí Mathpix tính theo trang → **rate-limit + cache** theo user (mục 6).
 
@@ -157,25 +157,25 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 ### 5.1 Bảng input theo nền tảng (thiết kế ngay từ ngày 1 — làm sau thì refactor đắt)
 
-| Nền tảng | Input | Ghi chú |
-|---|---|---|
-| **Windows (MVP, làm trước)** | Bút MPP + chuột + cảm ứng + bàn phím | WinUI 3 (hoặc WPF) + Windows Ink / raw Pointer Input (PMPIF) — tốt nhất cho stylus |
+| Nền tảng                              | Input                                 | Ghi chú                                                                                                                                                              |
+| ------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows (MVP, làm trước)**          | Bút MPP + chuột + cảm ứng + bàn phím  | WinUI 3 (hoặc WPF) + Windows Ink / raw Pointer Input (PMPIF) — tốt nhất cho stylus                                                                                   |
 | **TV cảm ứng lớp học (MVP, làm sau)** | Cảm ứng (2 ngón + bút) + remote D-pad | **Xác nhận mẫu/OS trong tuần 1** — smartboard TV lớp học (VStellar, LG, Samsung, Crestron…) phần lớn chạy **Android (custom ROM)** → target Android (Kotlin/Compose) |
-| macOS / iPad (P2–P3) | Trackpad, Pencil | PencilKit native |
+| macOS / iPad (P2–P3)                  | Trackpad, Pencil                      | PencilKit native                                                                                                                                                     |
 
-**⚠️ Cảnh báo delivery (v1.0):** "native each platform" với 2 người × 6 tuần = **2 codebase hoàn chỉnh + giữ UX đồng bộ** — rủi ro lớn nhất của plan. Thực thi: **viết engine ink + module toán dạng dùng chung (compile cho cả 2 nền, C++/Rust)**, shell UI mới native riêng. Nếu không làm được module chung → **cắt TV khỏi 6 tuần, chỉ Windows; TV vào P1.**
+**⚠️ Cảnh báo delivery (v1.0):** "native each platform" với 3 người × 6 tuần = **2 codebase hoàn chỉnh + giữ UX đồng bộ** — rủi ro lớn nhất của plan. Thực thi: **viết engine ink + module toán dạng dùng chung (compile cho cả 2 nền, C++/Rust)**, shell UI mới native riêng. Nếu không làm được module chung → **cắt TV khỏi 6 tuần, chỉ Windows; TV vào P1.**
 
 → **Abstraction layer chung:** mọi UI build trên 4 loại sự kiện: `pointer` (mouse/trackpad), `ink` (stroke, pressure), `gesture` (2 ngón), `key` (keybinding). Bảng **phím tắt toàn cục** phải được viết thành spec trước khi code (VD: `E` gôm, `T` hình, `R` nhận diện công thức, `L` lock layer, `Ctrl+Z`…).
 
 ### 5.2 Lựa chọn stack (quyết định lớn #2)
 
-| Option | Mô tả | Pro | Con |
-|---|---|---|---|
-| **A. Flutter** (CustomPainter/Skia) | 1 codebase: desktop + mobile + Android TV | 1 codebase, hiệu năng tốt, Android TV có sẵn | Stylus/PencilKit qua plugin, hệ sinh thái 3D/WebGL mỏng |
+| Option                                                                  | Mô tả                                           | Pro                                                                         | Con                                                                      |
+| ----------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **A. Flutter** (CustomPainter/Skia)                                     | 1 codebase: desktop + mobile + Android TV       | 1 codebase, hiệu năng tốt, Android TV có sẵn                                | Stylus/PencilKit qua plugin, hệ sinh thái 3D/WebGL mỏng                  |
 | **B. Web core** (TS + WebGL) + **Tauri** desktop + Android TV (wrapper) | Engine canvas viết 1 lần (TS/Rust), wrap native | Iteration nhanh, hệ sinh thái 3D/plot tốt nhất, TV gần như free (cùng code) | Latency stylus cần raw PMPIF qua FFI (Tauri), trần hiệu năng dưới native |
-| **C. Native each platform** (WinUI3 + PencilKit + …) | Tối ưu từng nền | Hiệu năng tối đa | ~3–4× chi phí, đồng bộ UX khó |
+| **C. Native each platform** (WinUI3 + PencilKit + …)                    | Tối ưu từng nền                                 | Hiệu năng tối đa                                                            | ~3–4× chi phí, đồng bộ UX khó                                            |
 
-**Đã chốt (v1.0): Option C — native each platform**, thực thi cho team 2 người: **engine ink + module toán viết dạng dùng chung (compile cho cả Windows lẫn TV)**, shell UI native riêng (Windows: WinUI 3; TV: Kotlin/Compose). **Fallback: chỉ Windows trong 6 tuần, TV vào P1.**
+**Đã chốt (v1.0): Option C — native each platform**, thực thi cho team 3 người: **engine ink + module toán viết dạng dùng chung (compile cho cả Windows lẫn TV)**, shell UI native riêng (Windows: WinUI 3; TV: Kotlin/Compose). **Fallback: chỉ Windows trong 6 tuần, TV vào P1.**
 - Windows: **WinUI 3** (C#) + Windows Ink/PMPIF — *spike ngay tuần 1; dự phòng WPF nếu WinUI 3 gặp issue.*
 - TV: **Kotlin + Jetpack Compose** (target Android); render 3D qua WebView (three.js) hoặc Compose Canvas.
 
@@ -190,10 +190,10 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 Người dùng được phép dùng mạng → **không cần chạy HWR local trong MVP**. Chốt:
 
-| Lớp | Chiến lược MVP | Sau này |
-|---|---|---|
-| **Nhận diện (HWR)** | **Cloud (Mathpix API)** — chuẩn mực, không tốn công train | v2: model local ONNX nhỏ (train từ data opt-in của user) → offline + rẻ + che IP |
-| **LLM (bài có lời văn, code)** | Cloud API, rate-limit + cache | P2: local 7–14B cho gói offline-premium |
+| Lớp                            | Chiến lược MVP                                            | Sau này                                                                          |
+| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Nhận diện (HWR)**            | **Cloud (Mathpix API)** — chuẩn mực, không tốn công train | v2: model local ONNX nhỏ (train từ data opt-in của user) → offline + rẻ + che IP |
+| **LLM (bài có lời văn, code)** | Cloud API, rate-limit + cache                             | P2: local 7–14B cho gói offline-premium                                          |
 
 - **Chi phí:** Mathpix + LLM API tính theo lượt → **rate-limit theo user + cache**; đặt mức "dùng thử" cho giáo viên (VD: N lượt nhận diện/ngày).
 - **Riêng tư lớp học:** bảng trong trường = nhiều học sinh → bật **anonymize + opt-in rõ ràng** (mục 7); nội dung board mặc định không rời thiết bị.
@@ -206,11 +206,11 @@ Người dùng được phép dùng mạng → **không cần chạy HWR local t
 
 > Cloud-first (mục 6) nên **TV yếu không phải gánh HWR local** — chỉ cần ink + 3D preset + gọi API. Giảm gánh nặng phần cứng rất nhiều.
 
-| Tier | Hardware | Bật | Tắt / degrade |
-|---|---|---|---|
-| **A** (PC mới, GPU tốt) | i5/8GB+ | Mọi thứ, 120Hz, 3D mượt | — |
-| **B** (smartboard TV thường) | Quad-core, 2–4GB | Ink + 3D + gọi cloud API | 3D 30fps, tắt 120Hz |
-| **C** (TV box rất yếu) | 1–2GB | Ink + import + 3D preset (render sẵn) | Không 3D real-time; "chế độ cơ bản" |
+| Tier                         | Hardware         | Bật                                   | Tắt / degrade                       |
+| ---------------------------- | ---------------- | ------------------------------------- | ----------------------------------- |
+| **A** (PC mới, GPU tốt)      | i5/8GB+          | Mọi thứ, 120Hz, 3D mượt               | —                                   |
+| **B** (smartboard TV thường) | Quad-core, 2–4GB | Ink + 3D + gọi cloud API              | 3D 30fps, tắt 120Hz                 |
+| **C** (TV box rất yếu)       | 1–2GB            | Ink + import + 3D preset (render sẵn) | Không 3D real-time; "chế độ cơ bản" |
 
 Nguyên tắc: **luôn có chế độ "không AI / không mạng" dùng được**. Auto-detect tier lúc khởi động, user override được.
 
@@ -226,17 +226,17 @@ Nguyên tắc: **luôn có chế độ "không AI / không mạng" dùng đượ
 
 ## 9. Rủi ro (top)
 
-| Rủi ro | Xác suất | Tác động | Giảm thiểu |
-|---|---|---|---|
-| **2 người × 6 tuần × 2 nền (Windows + TV)** | **Rất cao** | **Rất cao** | Fallback: chỉ Windows trong 6 tuần (5.1, 5.2); module engine dùng chung; demo-driven, cắt tính năng theo tuần |
-| HWR (Mathpix) sai / chữ giáo viên messy / mất mạng | **Cao** | Cao | Overlay ghost + gõ LaTeX tay (4.2); metric "tỉa công thức đúng" theo tuần; cache |
-| TV đích chưa rõ mẫu/OS → làm sai nền | **Cao** | Cao | **Tuần 1: đến trường khảo sát TV thật** (thương hiệu, Android bản, driver bút, phân giải, GPU) |
-| Scope creep (3D, code, lab ảo…) | **Cao** | **Cao** | P0 mục 3 là cam kết; mỗi tính năng qua test "demo trong 6 tuần?" |
-| LLM "vẹt" toán | **Cao** | Cao | SymPy tính + verify (4.3) |
-| WinUI 3 gặp issue trên máy thật | Trung | Cao | Spike tuần 1; dự phòng WPF (5.2) |
-| Nhận diện phác→3D (P0 #4) "ăn" thời gian | Cao | Trung | Điểm cắt đầu tiên nếu tuần 4 chưa ổn (mục 3) |
-| Chi phí cloud API (Mathpix + LLM) phình theo lớp | Trung | Trung | Rate-limit theo user; cache; gói dùng thử có trần lượt |
-| License model HWR open-source chỉ research | Trung | Cao | Cloud-first tránh bundle (4.2); audit tuần 1 |
+| Rủi ro                                             | Xác suất    | Tác động    | Giảm thiểu                                                                                                    |
+| -------------------------------------------------- | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| **3 người × 6 tuần × 2 nền (Windows + TV)**        | **Cao** | **Rất cao** | Fallback: chỉ Windows trong 6 tuần (5.1, 5.2); module engine dùng chung; demo-driven, cắt tính năng theo tuần |
+| HWR (Mathpix) sai / chữ giáo viên messy / mất mạng | **Cao**     | Cao         | Overlay ghost + gõ LaTeX tay (4.2); metric "tỉa công thức đúng" theo tuần; cache                              |
+| TV đích chưa rõ mẫu/OS → làm sai nền               | **Cao**     | Cao         | **Tuần 1: đến trường khảo sát TV thật** (thương hiệu, Android bản, driver bút, phân giải, GPU)                |
+| Scope creep (3D, code, lab ảo…)                    | **Cao**     | **Cao**     | P0 mục 3 là cam kết; mỗi tính năng qua test "demo trong 6 tuần?"                                              |
+| LLM "vẹt" toán                                     | **Cao**     | Cao         | SymPy tính + verify (4.3)                                                                                     |
+| WinUI 3 gặp issue trên máy thật                    | Trung       | Cao         | Spike tuần 1; dự phòng WPF (5.2)                                                                              |
+| Nhận diện phác→3D (P0 #4) "ăn" thời gian           | Cao         | Trung       | Điểm cắt đầu tiên nếu tuần 4 chưa ổn (mục 3)                                                                  |
+| Chi phí cloud API (Mathpix + LLM) phình theo lớp   | Trung       | Trung       | Rate-limit theo user; cache; gói dùng thử có trần lượt                                                        |
+| License model HWR open-source chỉ research         | Trung       | Cao         | Cloud-first tránh bundle (4.2); audit tuần 1                                                                  |
 
 ---
 
@@ -244,7 +244,7 @@ Nguyên tắc: **luôn có chế độ "không AI / không mạng" dùng đượ
 
 1. **User chính:** giáo viên / người giảng dạy (sinh viên vẫn dùng được). → collaboration / lớp học ưu tiên; TV quan trọng hơn mobile cá nhân.
 2. **MVP được dùng mạng cho AI:** **Có** → cloud-first (mục 6).
-3. **Team & timeline:** **2 người, ~6 tuần** → scope P0 đã cắt theo mục 3.
+3. **Team & timeline:** **3 người, ~6 tuần** → scope P0 đã cắt theo mục 3.
 4. **TV đích:** **smartboard TV cảm ứng trong lớp học** (OS chưa xác nhận — phần lớn Android; **hành động: khảo sát mẫu thật tuần 1**).
 5. **Licensing:** **closed** (thương mại) → SymPy qua subprocess (4.3); không bundle model research (4.2).
 6. **Nội dung (VN):** **hình học không gian cấp 3** (chủ đạo) + **số học từ lớp 1 đổ đi** (phân số, 4 phép tính) → P0 ưu tiên 3D (mục 3 #4); số học tiểu học vào P1, cần **chốt list đề mục cụ thể**.
@@ -260,17 +260,20 @@ Nguyên tắc: **luôn có chế độ "không AI / không mạng" dùng đượ
 
 ---
 
-## 11. Kế hoạch 90 ngày (validate trước khi "bắt đầu thật")
+## 11. Kế hoạch 6 tuần (MVP P0 — đã cập nhật v1.0)
+
+> Thay thế "Kế hoạch 90 ngày" của v0.1: timeline đã chốt là **6 tuần** (mục 10-Q3). Nếu spike cho thấy quá tải → kích hoạt fallback "Windows-only" (mục 5.2), TV sang P1.
 
 | Tuần | Mốc |
-|---|---|
-| 1–2 | **Spike kỹ thuật**: engine ink trên 1 nền tảng (Windows) đạt ≤30ms; pipeline HWR (dùng Texify/UniMERNet) chạy được trên 100 công thức mẫu; benchmark TV yếu nhất |
-| 3–4 | P0 #1 (ink + chỉnh nét) + #4 (snap) chạy được; bảng input-map spec xong |
-| 5–6 | P0 #2 (HWR → LaTeX → render) với UI fallback; bắt đầu thu data user-correct |
-| 7–8 | P0 #3 (SymPy solve + đồ thị slider); demo nội bộ 4 tính năng |
-| 9–12 | Beta 20–30 user (học sinh + 2–3 giáo viên); đo: tỉa công thức đúng, time-to-solve, crash, latency p95; quyết định A/B stack; viết spec TV |
+| --- | --- |
+| 1 | **Spike + khảo sát**: WinUI 3 spike (PMPIF/Windows Ink) trên máy thật; engine ink (C++/Rust quyết định); gọi thử Mathpix API trên 50 công thức giáo viên viết thật; **đến trường xác nhận mẫu TV + OS + driver bút** |
+| 2 | P0 #1: ink + snap chạy được (p95 ≤ 35 ms); bảng `docs/input-map.md` xong; bộ 200 công thức mẫu + bộ đề khối 3D (hình học không gian cấp 3) hoàn thiện; quyết định **TV-in-6-tuần hay Windows-only** (go/no-go) |
+| 3 | P0 #2: nhận diện công thức (Mathpix, debounce + phím `R`) với overlay chỉnh + fallback gõ LaTeX; P0 #5: bộ i18n Việt–Anh |
+| 4 | P0 #3: SymPy subprocess + đồ thị 2D slider tham số; bắt đầu P0 #4: preset khối 3D + xoay/zoom. **Điểm cắt đầu tiên**: nếu chưa xong → bỏ "phác→3D" trong #4, chỉ giữ preset |
+| 5 | P0 #4 hoàn tất (nhận diện 2 hình chiếu → confirm → dựng khối); demo nội bộ 5 tính năng; đo: tỉ lệ công thức đúng, latency p95, crash |
+| 6 | Dùng thử 1–2 lớp thật (20–30 phút/lần, không đào tạo); thu feedback + opt-in nét vẽ; vá lỗi; đóng gói P0 |
 
-**Exit criteria cho "bắt đầu thật" (xây production):** spike HWR đạt ≥85% đúng trên tập 200 công thức học sinh thật; ink latency p95 ≤ 35ms trên máy thấp nhất cam kết hỗ trợ.
+**Exit criteria cho "đóng gói P0":** nhận diện ≥ 85% đúng trên bộ 200 công thức giáo viên thật; ink p95 ≤ 35 ms; dựng 1 khối 3D ≤ 5 s, ≥ 30 fps trên TV yếu nhất (nếu TV trong 6 tuần); 1 phiên dùng thử trong lớp ≥ 20 phút không cần đào tạo.
 
 ---
 

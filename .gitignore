@@ -1,0 +1,14 @@
+# Internal templates (không đăng công khai)
+docs/template_*.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Build / IDE (sẽ bổ sung khi có code)
+*.user
+.vs/
+bin/
+obj/
+build/
+dist/
