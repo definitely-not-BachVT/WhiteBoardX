@@ -5,7 +5,9 @@ using Microsoft.Graphics.Canvas.Brushes;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Input;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -58,6 +60,14 @@ public sealed class MainWindow : Window
     private readonly TextBlock _saveState;
     private readonly TextBlock _title;
 
+    private readonly Dictionary<InkTool, Button> _toolButtons = new();
+    private readonly List<Action> _relabel = new();
+    private Slider _widthSlider = null!; // gán trong BuildUi
+
+    // Đo độ trễ ink: input → Draw callback của overlay (chưa gồm compositor/vsync).
+    private long _inputTs;
+    private readonly List<double> _latMs = new();
+
     private static readonly Color Paper = Color.FromArgb(255, 250, 250, 247);
 
     public MainWindow(BoardStore store)
@@ -67,6 +77,7 @@ public sealed class MainWindow : Window
         AppWindow.Resize(new SizeInt32(1280, 800));
 
         Content = BuildUi(out _committed, out _overlay, out _zoomLabel, out _saveState, out _title);
+        SetTool(InkTool.Pen);
         _overlay.IsTabStop = true; // WinUI3 không có UIElement.Focusable (UWP)
         _overlay.PointerPressed += OnPointerPressed;
         _overlay.PointerMoved += OnPointerMoved;
@@ -112,12 +123,28 @@ public sealed class MainWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(255, 0x26, 0x2B, 0x33)),
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        rail.Children.Add(RailButton("↶", "Hoàn tác · Ctrl+Z", () => { if (_engine.Undo()) { MarkFrame(); ScheduleSave(); } }));
-        rail.Children.Add(RailButton("↷", "Làm lại · Ctrl+Y", () => { if (_engine.Redo()) { MarkFrame(); ScheduleSave(); } }));
-        rail.Children.Add(RailButton("✕", "Xoá bảng", ClearBoard));
+        // Chọn công cụ bằng chuột/bút/touch (input-map §1: mỗi hành động ≥ 2 đường dẫn).
+        foreach (var (tool, glyph, key) in new[] {
+            (InkTool.Pen, "✎", "pen"), (InkTool.Highlighter, "▮", "highlighter"), (InkTool.Eraser, "⌫", "eraser") })
+        {
+            var tb = RailButton(glyph, key, () => SetTool(tool));
+            _toolButtons[tool] = tb;
+            rail.Children.Add(tb);
+        }
+        rail.Children.Add(RailButton("↶", "undo", Undo));
+        rail.Children.Add(RailButton("↷", "redo", Redo));
+        rail.Children.Add(RailButton("✕", "clear", ClearBoard));
+        rail.Children.Add(RailButton("⤓", "export", () => _ = ExportPng()));
 
-        var swatches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 10, 6, 10) };
-        foreach (var hex in new[] { "#1F2328", "#C6363B", "#1D5BD6", "#0A7A4A", "#D97706", "#7C3AED" })
+        // 2 cột: hàng ngang 6 ô (156px) tràn rail 74px.
+        var swatches = new VariableSizedWrapGrid
+        {
+            Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 2,
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 10),
+        };
+        foreach (var (hex, key) in new[] {
+            ("#1F2328", "cBlack"), ("#C6363B", "cRed"), ("#1D5BD6", "cBlue"),
+            ("#0A7A4A", "cGreen"), ("#D97706", "cOrange"), ("#7C3AED", "cPurple") })
         {
             var b = new Button
             {
@@ -125,24 +152,30 @@ public sealed class MainWindow : Window
                 Margin = new Thickness(4),
                 Background = new SolidColorBrush(ParseColor(hex)),
                 BorderThickness = new Thickness(0),
-                FontSize = 0, Padding = new Thickness(0),
+                Padding = new Thickness(0), // không đặt FontSize = 0: WinUI 3 ném ArgumentException
             };
-            ToolTipService.SetToolTip(b, hex);
+            Loc(() =>
+            {
+                ToolTipService.SetToolTip(b, L.T(key));
+                AutomationProperties.SetName(b, L.T(key));
+            });
             b.Click += (_, _) => _color = hex;
             swatches.Children.Add(b);
         }
         rail.Children.Add(swatches);
 
         var widthRow = new StackPanel { Margin = new Thickness(16, 10, 16, 10) };
-        widthRow.Children.Add(new TextBlock
+        var widthLabel = new TextBlock
         {
-            Text = "Cỡ nét", FontSize = 9,
+            FontSize = 9,
             Foreground = new SolidColorBrush(Color.FromArgb(255, 0x7B, 0x85, 0x91)),
             HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        var slider = new Slider { Minimum = 1, Maximum = 8, Value = 3, Width = 40, Margin = new Thickness(0, 6, 0, 0) };
-        slider.ValueChanged += (_, e) => _width = e.NewValue;
-        widthRow.Children.Add(slider);
+        };
+        Loc(() => widthLabel.Text = L.T("width"));
+        widthRow.Children.Add(widthLabel);
+        _widthSlider = new Slider { Minimum = 1, Maximum = 8, Value = 3, Width = 40, Margin = new Thickness(0, 6, 0, 0) };
+        _widthSlider.ValueChanged += (_, e) => _width = e.NewValue;
+        widthRow.Children.Add(_widthSlider);
         rail.Children.Add(widthRow);
         Grid.SetColumn(rail, 0);
         root.Children.Add(rail);
@@ -166,7 +199,7 @@ public sealed class MainWindow : Window
         };
         saveState = new TextBlock
         {
-            Text = "Lưu tự động", FontSize = 12,
+            Text = L.T("autosave"), FontSize = 12,
             Foreground = new SolidColorBrush(Color.FromArgb(255, 0x5B, 0x65, 0x70)),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 0, 0),
@@ -191,8 +224,14 @@ public sealed class MainWindow : Window
             Margin = new Thickness(0, 0, 8, 0),
         };
         right.Children.Add(zoom);
-        right.Children.Add(GhostButton("Fit", ViewFit));
-        right.Children.Add(GhostButton("1:1", ViewReset));
+        right.Children.Add(GhostButton(() => L.T("fit"), "fitTip", ViewFit));
+        right.Children.Add(GhostButton(() => "1:1", "resetTip", ViewReset));
+        right.Children.Add(GhostButton(() => L.T("langBtn"), "langTip", () =>
+        {
+            L.Toggle();
+            foreach (var relabel in _relabel) relabel();
+            _saveState.Text = L.T("autosave");
+        }));
         topbar.Children.Add(right);
         stage.Children.Add(topbar);
 
@@ -210,7 +249,14 @@ public sealed class MainWindow : Window
         return root;
     }
 
-    private static Button RailButton(string glyph, string tip, Action onClick)
+    /// <summary>Gán chuỗi ngay + đăng ký để gán lại khi đổi ngôn ngữ.</summary>
+    private void Loc(Action relabel)
+    {
+        relabel();
+        _relabel.Add(relabel);
+    }
+
+    private Button RailButton(string glyph, string tipKey, Action onClick)
     {
         var b = new Button
         {
@@ -221,22 +267,45 @@ public sealed class MainWindow : Window
             Foreground = new SolidColorBrush(Color.FromArgb(255, 0xCF, 0xD5, 0xDD)),
             Content = glyph, FontSize = 18,
         };
-        ToolTipService.SetToolTip(b, tip);
+        Loc(() =>
+        {
+            ToolTipService.SetToolTip(b, L.T(tipKey));
+            AutomationProperties.SetName(b, L.T(tipKey)); // glyph-only → screen reader cần tên
+        });
         b.Click += (_, _) => onClick();
         return b;
     }
 
-    private static Button GhostButton(string text, Action onClick)
+    private Button GhostButton(Func<string> text, string tipKey, Action onClick)
     {
         var b = new Button
         {
-            Content = text, Margin = new Thickness(8, 0, 0, 0),
+            Margin = new Thickness(8, 0, 0, 0),
             Height = 30, FontSize = 12,
         };
-        ToolTipService.SetToolTip(b, text);
+        Loc(() =>
+        {
+            b.Content = text();
+            ToolTipService.SetToolTip(b, L.T(tipKey));
+        });
         b.Click += (_, _) => onClick();
         return b;
     }
+
+    private static readonly SolidColorBrush RailIdle = new(Color.FromArgb(255, 0x31, 0x37, 0x42));
+    private static readonly SolidColorBrush RailActive = new(Color.FromArgb(255, 0x1D, 0x5B, 0xD6));
+
+    private void SetTool(InkTool tool)
+    {
+        _tool = tool;
+        foreach (var (t, b) in _toolButtons)
+            b.Background = t == tool ? RailActive : RailIdle;
+    }
+
+    private void SetWidth(double w) => _widthSlider.Value = Math.Clamp(w, 1, 8); // ValueChanged cập nhật _width
+
+    private void Undo() { if (_engine.Undo()) { MarkFrame(); ScheduleSave(); } }
+    private void Redo() { if (_engine.Redo()) { MarkFrame(); ScheduleSave(); } }
 
     // ---------------- Pointer: vẽ + pan ----------------
 
@@ -263,7 +332,14 @@ public sealed class MainWindow : Window
         _live = _engine.BeginStroke(null, _tool, _color, _width);
         _live.Points.Add(new InkPoint(bp.X, bp.Y, 0, pt.Properties.Pressure));
         _overlay.CapturePointer(e.Pointer);
-        MarkFrame();
+        MarkInput();
+    }
+
+    /// <summary>Nét đang vẽ chỉ ở overlay → không vẽ lại lớp committed mỗi lần di chuột.</summary>
+    private void MarkInput()
+    {
+        if (_inputTs == 0) _inputTs = Stopwatch.GetTimestamp();
+        _overlay.Invalidate();
     }
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
@@ -282,7 +358,7 @@ public sealed class MainWindow : Window
         double dx = bp.X - last.X, dy = bp.Y - last.Y;
         if (dx * dx + dy * dy < 0.25) return; // bỏ điểm sát nhau (board units)
         _live.Points.Add(new InkPoint(bp.X, bp.Y, 0, pt.Properties.Pressure));
-        MarkFrame();
+        MarkInput();
     }
 
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
@@ -307,11 +383,19 @@ public sealed class MainWindow : Window
         if (_live is null) return;
         _live = null;
         if (_engine.CommitStroke())
-        {
-            MarkFrame();
             ScheduleSave();
-        }
         MarkFrame();
+        ReportLatency();
+    }
+
+    /// <summary>p95 độ trễ ink (500 mẫu gần nhất) lên thanh tiêu đề — mục tiêu ≤ 35 ms (RESEARCH §11).</summary>
+    private void ReportLatency()
+    {
+        if (_latMs.Count < 10) return;
+        if (_latMs.Count > 500) _latMs.RemoveRange(0, _latMs.Count - 500);
+        var sorted = _latMs.Order().ToList();
+        double p95 = sorted[(int)Math.Ceiling(sorted.Count * 0.95) - 1];
+        Title = $"WhiteBoardX — ink p95 {p95:0.0} ms (n={sorted.Count})";
     }
 
     // WinUI 3 không có WheelChanged (đó là event UWP) — CanvasControl dùng
@@ -348,9 +432,8 @@ public sealed class MainWindow : Window
 
     // ---------------- Pan/zoom helpers ----------------
 
-    private void ViewFit()
+    private (double X0, double Y0, double X1, double Y1) StrokeBounds()
     {
-        if (_engine.Strokes.Count == 0) { ViewReset(); return; }
         double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
         foreach (var s in _engine.Strokes)
             foreach (var p in s.Points)
@@ -360,6 +443,13 @@ public sealed class MainWindow : Window
                 if (p.X > x1) x1 = p.X;
                 if (p.Y > y1) y1 = p.Y;
             }
+        return (x0, y0, x1, y1);
+    }
+
+    private void ViewFit()
+    {
+        if (_engine.Strokes.Count == 0) { ViewReset(); return; }
+        var (x0, y0, x1, y1) = StrokeBounds();
         double w = _overlay.ActualWidth, h = _overlay.ActualHeight;
         if (w <= 0 || h <= 0) return;
         double pad = 60;
@@ -388,11 +478,15 @@ public sealed class MainWindow : Window
     {
         e.DrawingSession.Clear(Color.FromArgb(0, 0, 0, 0));
         ApplyView(e.DrawingSession);
-        // Nét gần nhất (để eraser "ăn" được live) + nét đang vẽ.
-        int start = Math.Max(0, _engine.Strokes.Count - 40);
-        DrawStrokes(e.DrawingSession, _engine.Strokes.Skip(start).ToList());
+        // Chỉ nét đang vẽ (eraser = màu giấy đè lên lớp committed bên dưới).
+        // Không vẽ lại nét đã commit ở đây: highlighter sẽ bị chồng alpha 2 lần.
         if (_live is not null)
             DrawStroke(e.DrawingSession, _live);
+        if (_inputTs != 0)
+        {
+            _latMs.Add(Stopwatch.GetElapsedTime(_inputTs).TotalMilliseconds);
+            _inputTs = 0;
+        }
     }
 
     /// <summary>Ma trận view: screen = board × scale + offset (khớp canvas 2D setTransform).</summary>
@@ -434,6 +528,27 @@ public sealed class MainWindow : Window
         };
 
         var pts = st.Points.Select(p => new Vector2((float)p.X, (float)p.Y)).ToList();
+
+        // Áp lực bút: chỉ Pen và chỉ khi pressure thực sự thay đổi (chuột luôn 0.5 → nét đều).
+        // Mỗi đoạn mid-point → mid-point là 1 bezier riêng với độ dày theo P của điểm điều khiển.
+        if (st.Tool == InkTool.Pen && pts.Count >= 3 && st.Points.Any(p => Math.Abs(p.P - st.Points[0].P) > 0.05))
+        {
+            var from = pts[0];
+            for (int i = 1; i < pts.Count; i++)
+            {
+                var to = i < pts.Count - 1 ? (pts[i] + pts[i + 1]) / 2 : pts[i];
+                float w = (float)(thickness * PressureFactor(st.Points[i].P));
+                using var seg = new CanvasPathBuilder(s);
+                seg.BeginFigure(from);
+                seg.AddQuadraticBezier(pts[i], to);
+                seg.EndFigure(CanvasFigureLoop.Open);
+                using var g = CanvasGeometry.CreatePath(seg);
+                s.DrawGeometry(g, brush, w, style);
+                from = to;
+            }
+            return;
+        }
+
         switch (pts.Count)
         {
             case 1:
@@ -460,11 +575,16 @@ public sealed class MainWindow : Window
         }
     }
 
+    /// <summary>P 0.5 (chuột/mặc định) → ×1; P 0 → ×0.4; P 1 → ×1.6.</summary>
+    private static double PressureFactor(double p) => 0.4 + 1.2 * Math.Clamp(p, 0, 1);
+
     private void MarkFrame()
     {
         // Win2D 1.4.0 coalesce tự động; Draw event render 2 lớp.
+        // shortcut: committed vẽ lại toàn bộ nét mỗi lần commit/pan/zoom — cache CanvasRenderTarget khi board > vài nghìn nét làm pan giật.
         _committed.Invalidate();
         _overlay.Invalidate();
+        _zoomLabel.Text = $"{_scale * 100:0}%";
     }
 
     // ---------------- Keyboard ----------------
@@ -485,17 +605,23 @@ public sealed class MainWindow : Window
                 _spaceDown = true;
                 e.Handled = true;
                 break;
+            case VirtualKey.E when CtrlDown():
+                _ = ExportPng(); e.Handled = true; break;
             case VirtualKey.P:
-                _tool = InkTool.Pen; e.Handled = true; break;
+                SetTool(InkTool.Pen); e.Handled = true; break;
             case VirtualKey.H:
-                _tool = InkTool.Highlighter; e.Handled = true; break;
+                SetTool(InkTool.Highlighter); e.Handled = true; break;
             case VirtualKey.E:
-                _tool = InkTool.Eraser; e.Handled = true; break;
+                SetTool(InkTool.Eraser); e.Handled = true; break;
+            case (VirtualKey)219: // [  (VK_OEM_4)
+                SetWidth(_width - 1); e.Handled = true; break;
+            case (VirtualKey)221: // ]  (VK_OEM_6)
+                SetWidth(_width + 1); e.Handled = true; break;
             case VirtualKey.Z when CtrlDown():
-                if (_engine.Undo()) { MarkFrame(); ScheduleSave(); }
+                if (ShiftDown()) Redo(); else Undo(); // Ctrl+Shift+Z = redo (input-map §2)
                 e.Handled = true; break;
             case VirtualKey.Y when CtrlDown():
-                if (_engine.Redo()) { MarkFrame(); ScheduleSave(); }
+                Redo();
                 e.Handled = true; break;
             case VirtualKey.S when CtrlDown():
                 _ = SaveNow(); e.Handled = true; break;
@@ -508,7 +634,7 @@ public sealed class MainWindow : Window
             case VirtualKey.NumberPad0 when ShiftDown():
                 ViewReset(); e.Handled = true; break;
             case VirtualKey.F1:
-                _saveState.Text = "P/H/E công cụ · [ ] nét · Ctrl+Z/Y · Ctrl+S · Space+kéo: pan · Ctrl+cuộn: zoom · Shift+1: Fit";
+                _saveState.Text = L.T("help");
                 e.Handled = true; break;
         }
     }
@@ -522,7 +648,7 @@ public sealed class MainWindow : Window
 
     private void ScheduleSave()
     {
-        _saveState.Text = "Sửa…";
+        _saveState.Text = L.T("editing");
         // debounce: reset timer 1.5s (do not fire khi chưa gọi).
         _saveTimer.Change(TimeSpan.FromSeconds(1.5), System.Threading.Timeout.InfiniteTimeSpan);
     }
@@ -536,7 +662,7 @@ public sealed class MainWindow : Window
             _board.Strokes = _engine.Strokes.Select(StrokeJson.FromEngine).ToList();
             _board = _store.Save(_board, _revision);
             _revision = _board.Revision;
-            _saveState.Text = "Đã lưu · " + DateTime.Now.ToString("HH:mm:ss");
+            _saveState.Text = L.T("saved", DateTime.Now.ToString("HH:mm:ss"));
         }
         catch (BoardConflictException ex)
         {
@@ -548,7 +674,7 @@ public sealed class MainWindow : Window
                 _revision = cur.Revision;
                 _engine.Load(cur.Strokes.Select(x => x.ToEngine()).ToList());
                 MarkFrame();
-                _saveState.Text = "Đã nạp bản mới hơn từ đĩa";
+                _saveState.Text = L.T("reloaded");
             }
             else
             {
@@ -559,7 +685,7 @@ public sealed class MainWindow : Window
         }
         catch
         {
-            _saveState.Text = "Lỗi lưu — thử lại";
+            _saveState.Text = L.T("saveErr");
         }
         finally
         {
@@ -580,13 +706,49 @@ public sealed class MainWindow : Window
                 _revision = doc.Revision;
             }
         }
-        _board ??= _store.Create("Bảng mới " + DateTime.Now.ToString("dd/MM/yyyy"));
+        _board ??= _store.Create(L.T("newBoard", DateTime.Now.ToString("dd/MM/yyyy")));
         _revision = _board.Revision;
         _title.Text = _board.Name;
         _engine.Load(_board.Strokes.Select(x => x.ToEngine()).ToList());
         ViewFit();
         MarkFrame();
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Xuất PNG khung bao toàn bộ nét, nền giấy, 2× cho sắc nét khi chiếu.
+    /// shortcut: lưu thẳng vào Pictures\WhiteBoardX (không hộp thoại Save As) — thêm FileSavePicker khi user cần chọn chỗ.
+    /// </summary>
+    private async Task ExportPng()
+    {
+        if (_engine.Strokes.Count == 0) { _saveState.Text = L.T("exportEmpty"); return; }
+        try
+        {
+            var (x0, y0, x1, y1) = StrokeBounds();
+            const double pad = 40; // > nửa nét dày nhất (highlighter 8×4/2)
+            var device = _committed.Device;
+            float scale = (float)Math.Min(2.0,
+                device.MaximumBitmapSizeInPixels / Math.Max(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad));
+            float w = (float)(x1 - x0 + 2 * pad), h = (float)(y1 - y0 + 2 * pad);
+            using var rt = new CanvasRenderTarget(device, w * scale, h * scale, 96);
+            using (var ds = rt.CreateDrawingSession())
+            {
+                ds.Clear(Paper);
+                ds.Transform = Matrix3x2.CreateTranslation((float)(pad - x0), (float)(pad - y0))
+                             * Matrix3x2.CreateScale(scale);
+                DrawStrokes(ds, _engine.Strokes);
+            }
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "WhiteBoardX");
+            Directory.CreateDirectory(dir);
+            var safe = string.Concat((_board?.Name ?? "board").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
+            var file = Path.Combine(dir, $"{safe}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+            await rt.SaveAsync(file, CanvasBitmapFileFormat.Png);
+            _saveState.Text = L.T("exported", file);
+        }
+        catch
+        {
+            _saveState.Text = L.T("exportErr");
+        }
     }
 
     private void ClearBoard()

@@ -36,6 +36,8 @@
 | :-- | :-- | :-- |
 | Board mới | `Ctrl+N` | tạo + autosave ngay |
 | Lưu (bắt buộc) | `Ctrl+S` | autosave đã debounce; Ctrl+S = flush ngay |
+| Xuất PNG | `Ctrl+E` / nút ⤓ trên rail | PC: lưu vào `Pictures\WhiteBoardX\` (2×, nền giấy) |
+| Đổi ngôn ngữ Việt/Anh | nút `EN`/`VI` trên topbar | PC: nhớ lựa chọn ở `Documents\WhiteBoardX\lang.txt` |
 | Đổi tên board | `F2` (khi trong danh sách) | |
 | Xóa board | `Del` (khi trong danh sách) + xác nhận | |
 | Danh sách board | `Ctrl+B` | sidebar |

@@ -22,6 +22,10 @@
          Mặc định CsWinRT '-exclude Microsoft' giấu namespace Microsoft.Graphics.Canvas,
          nên phải include lại trỏ. -->
     <CsWinRTIncludes>Microsoft.Graphics.Canvas</CsWinRTIncludes>
+    <!-- CS0436: hệ quả trực tiếp của include trên — projection sinh ra trùng kiểu với
+         Microsoft.Graphics.Canvas.Interop.dll (~12k cảnh báo/lần build, che cảnh báo thật).
+         Trình biên dịch dùng bản sinh ra, đúng ý đồ. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
