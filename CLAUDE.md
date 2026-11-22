@@ -21,6 +21,7 @@
 ## 4. Commit Message Suggestions
 - Whenever code, configuration, or documentation changes are made, always suggest clear commit message(s) aligned with the changes using Conventional Commits (e.g., `feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`).
 - Keep suggestions concise, accurate to the scope of changes, and ready for the user to copy or run.
+- DO NOT COMMIT WITHOUT MY APPROVE
 
 ## 5. Context Hygiene & Diff Discipline
 - Keep changes strictly scoped to the approved plan; avoid unrequested edits or drive-by refactors in unrelated modules.
