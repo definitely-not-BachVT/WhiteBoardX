@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 26100: Windows SDK đã cài (winget Microsoft.WindowsSDK.10.0.26100) —
+         CsWinRT cần Platform.xml + Windows.winmd của đúng phiên bản này. -->
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Unpackaged: chạy thẳng .exe, không cần Store/MSIX (PC + TV lớp học, cài đặt file). -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <AssemblyName>WhiteBoardX</AssemblyName>
+    <RootNamespace>Wbx.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Win2D 1.4.0 chỉ đóng gói một "partial" interop (Microsoft.Graphics.Canvas.Interop.dll)
+         chứa CanvasControl + một ít XAML. Toàn bộ API vẽ (Canvas, CanvasDrawingSession,
+         CanvasStrokeStyle, CanvasPathBuilder, ...) phải được CsWinRT sinh từ winmd.
+         Mặc định CsWinRT '-exclude Microsoft' giấu namespace Microsoft.Graphics.Canvas,
+         nên phải include lại trỏ. -->
+    <CsWinRTIncludes>Microsoft.Graphics.Canvas</CsWinRTIncludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Nạp winmd Win2D vào input của CsWinRT (đường dẫn ổn định qua NuGetPackageRoot). -->
+    <CsWinRTInputs Include="$(NuGetPackageRoot)microsoft.graphics.win2d\1.4.0\lib\uap10.0\Microsoft.Graphics.Canvas.winmd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\engine\WbxEngine\WbxEngine.csproj" />
+  </ItemGroup>
+
+</Project>
