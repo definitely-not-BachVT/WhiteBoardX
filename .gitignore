@@ -12,3 +12,12 @@ bin/
 obj/
 build/
 dist/
+
+# Runtime data của WhiteBoardX backend (board JSON) — không commit
+server/data/
+node_modules/
+*.log
+
+# Build logs tạm của Wbx.App
+*.binlog
+win-app/Wbx.App/build-out.txt
