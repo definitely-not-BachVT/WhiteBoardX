@@ -1,0 +1,63 @@
+# WhiteBoardX — Input Map (spec phím tắt & mapping)
+
+> Bảng spec duy nhất (RESEARCH §5.3). Mỗi hành động = 1 hàng. Ở v0.1 chỉ cột **PC (bàn phím + chuột)** hoạt động; cột stylus/TV là **dự phòng** để khi làm WinUI/TV app giữ đúng mapping (không refactor UX sau này).
+> Nguyên tắc: **mọi thao tác dùng được bằng remote TV D-pad** (không phụ thuộc chuột).
+
+## 1. Công cụ & vẽ
+
+| Hành động | Phím PC | Chuột | Stylus (MPP) | D-pad TV | Ghi chú |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| Chọn công cụ Pen | `P` | click icon | — | chọn menu | mặc định |
+| Chọn Eraser | `E` | click icon | — | | |
+| Chọn Highlighter | `H` | click icon | — | | |
+| Vẽ (stroke) | — | giữ LMB kéo | chạm + kéo | kéo ngón | pen/eraser theo công cụ hiện |
+| Đổi màu | `M` (mở palette) | click swatch | long-press icon màu | D-pad + A | palette hiện có: đen/trắng/đỏ/xanh da trời/vàng/tím |
+| Đổi cỡ nét | `[` / `]` | scroll trên canvas | 2 mức pressure | D-pad + B | 1–8 pt, mặc định 3 |
+
+## 2. Lịch sử (undo/redo)
+
+| Hành động | Phím PC | Ghi chú |
+| :-- | :-- | :-- |
+| Undo | `Ctrl+Z` | command stack (stroke + xóa theo nhóm) |
+| Redo | `Ctrl+Y` / `Ctrl+Shift+Z` | |
+
+## 3. Pan / Zoom (khổ canvas)
+
+| Hành động | Phím PC | Chuột 2-nút | Stylus | D-pad TV |
+| :-- | :-- | :-- | :-- | :-- |
+| Pan | giữ `Space` + kéo | giữ **RMB** kéo (hoặc 2 ngón touchpad) | giữ 2 ngón | kéo ngón / 2 ngón |
+| Zoom | `Ctrl + scroll` | 2 ngón | kéo 2 ngón | B+D (zoom out) / A+D (zoom in) |
+| Zoom fit | `Shift+1` | — | — | D-pad "fit" (P1) |
+| Reset view | `Shift+0` | — | — | |
+
+## 4. Board (tệp, lưu)
+
+| Hành động | Phím PC | Ghi chú |
+| :-- | :-- | :-- |
+| Board mới | `Ctrl+N` | tạo + autosave ngay |
+| Lưu (bắt buộc) | `Ctrl+S` | autosave đã debounce; Ctrl+S = flush ngay |
+| Đổi tên board | `F2` (khi trong danh sách) | |
+| Xóa board | `Del` (khi trong danh sách) + xác nhận | |
+| Danh sách board | `Ctrl+B` | sidebar |
+
+## 5. AI (dự phòng — hiện chỉ toast "sắp có")
+
+| Hành động | Phím PC | Trạng thái v0.1 |
+| :-- | :-- | :-- |
+| Nhận diện công thức (region) | `R` | toast "P0 #2" |
+| Giải + vẽ đồ thị | `S` | toast "P0 #3" |
+| Chèn khối 3D (preset) | `G` | toast "P0 #4" |
+
+## 6. Hệ thống
+
+| Hành động | Phím PC | Ghi chú |
+| :-- | :-- | :-- |
+| Help / phím tắt | `F1` / `?` | modal hiển thị file này (gọn) |
+| Fullscreen canvas | `F` | |
+| Tắt/đóng | `Alt+F4` | |
+
+## Nguyên tắc mapping (cho TV/WinUI sau này)
+1. Mỗi hành động **≥ 2 đường dẫn** (phím + chuột) để không "mắc kẹt" trên 1 input.
+2. Stylus: pressure dùng cho **nét + độ trong highlighter**, không dùng pressure để chọn công cụ (đỡ "mờ").
+3. TV: D-pad điều hướng menu, **mọi canvas op** (vẽ/pan/zoom) = ngón cảm ứng — remote chỉ làm "bộ điều khiển", không thay bàn vẽ.
+4. Không dùng phím mà browser giữ sẵn (F5, Ctrl+W) cho hành động app; `F` fullscreen chỉ toggle, không phá.

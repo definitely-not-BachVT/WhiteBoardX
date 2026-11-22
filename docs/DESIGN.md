@@ -1,0 +1,129 @@
+# WhiteBoardX — System Design (nền whiteboard, chưa có AI)
+
+> **Phạm vi:** app WhiteBoard "thường" chạy trên **PC (Windows)** — vẽ véc-tơ, undo/redo, pan/zoom, màu/gôm, lưu file board, gọi backend. Phần AI (Mathpix/SymPy/3D) là **extension point** (mục 8), chưa nằm trong thiết kế này.
+> **Trạng thái:** v0.1 — khớp với code thực tế tại `server/` + `server/public/`.
+
+---
+
+## 1. Kiến trúc 3 lớp
+
+```
+┌─────────────────────────────────────────────┐
+│ Frontend (PC app)  server/public/           │
+│  canvas véc-tơ, undo/redo, pan/zoom, công cụ │
+│  render incremental, autosave debounce       │
+└───────────────┬─────────────────────────────┘
+                │ REST /api/v1 (JSON)
+┌───────────────┴─────────────────────────────┐
+│ Backend (Node.js, zero-dep)  server/src/     │
+│  routes (versioned /api/v1) · validate · rate│
+│  limit · metrics · I/O deadline              │
+│  BoardStore: file JSON atomic (tmp+rename)   │
+└───────────────┬─────────────────────────────┘
+                │ fs (data/boards/<uuid>.json)
+┌───────────────┴─────────────────────────────┐
+│ Persistence (đĩa, local PC)                 │
+│  mỗi board = 1 file JSON, revision-based     │
+└─────────────────────────────────────────────┘
+```
+
+Nguyên tắc chọn (PC-first, khớp [[wbx-build-order]]):
+- **Zero npm dependencies**: Node core (`http`, `fs`, `crypto`) — cài 1 lệnh `node src/server.js`, không build. Giữ "luôn dùng được" kể cả khi thiếu tooling.
+- **Frontend cũng zero-dependency** (HTML + vanilla JS + Canvas 2D): render vector ink thuần, kiểm soát được p95 latency của nét vẽ (RESEARCH §4.1).
+- **Engine ink là module thuần JS** (`public/engine/`) → sau này có thể đóng gói lại native (WinUI) khi lên TV/Win app thật, khớp nguyên tắc "engine dùng chung" (RESEARCH §5.1).
+
+## 2. Data model — Board document (JSON)
+
+File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
+
+```jsonc
+{
+  "id": "uuid-v4 (server sinh)",
+  "name": "Toán 11 — Bài 3",
+  "createdAt": "ISO-8601",
+  "updatedAt": "ISO-8601",
+  "revision": 12,              // optimistic locking
+  "meta": { "width": 1920, "height": 1080 },  // canvas logical size
+  "strokes": [
+    {
+      "id": "s1", "tool": "pen",          // pen | eraser | highlighter
+      "color": "#ff0000", "width": 3,
+      "points": [[0,0,0,1], [10,10,8,0.9]]
+      // mỗi điểm: [x, y, t(ms từ đầu), p(pressure 0–1)] — t,p tuỳ chọn
+    }
+  ],
+  "objects": [ { "id": "o1", "type": "text|shape3d|...", "props": {} } ]
+}
+```
+
+- **Stroke = véc-tơ** (không raster) → pan/zoom không mờ, file nhỏ, undo rẻ.
+- Eraser ở chế độ "bẻ" nét (stroke-level erase) hay "gôm trắng" (stroke color = bg) — nền này dùng **gôm theo pixel (destination-out)** qua composite, stroke eraser lưu nguyên vẹn để undo được.
+- `objects` để trống ở v0.1 — dành cho hình chuẩn 3D/text block (P0 #4 sau này).
+
+## 3. API contract (v1)
+
+| Method | Path | Body | 2xx | Lỗi |
+| :-- | :-- | :-- | :-- | :-- |
+| GET | `/api/v1/health` | — | `{ok:true}` | — |
+| GET | `/api/v1/boards` | — | `{boards:[summary]}` | 500 |
+| POST | `/api/v1/boards` | `{name}` | `201 summary` | 400 (name), 429 (rate limit) |
+| GET | `/api/v1/boards/:id` | — | full document | 404 |
+| PUT | `/api/v1/boards/:id` | `{revision, name?, meta?, strokes?, objects?}` | `200 summary` | **409 (revision lệch, kèm `revision` server)`, 404, 429 |
+| DELETE | `/api/v1/boards/:id` | — | `{deleted:true}` | 404 |
+| GET | `/api/v1/metrics` | — | counters nội bộ | — |
+
+Quy ước:
+- **Revision = optimistic lock**: client luôn gửi `revision` hiện tại; 2 tab/thiết bị cùng sửa → bên cũ ăn **409** kèm revision server (client reload + merge theo UI, không tự "ép ghi").
+- **Allowlist write fields**: PUT chỉ nhận `name/meta/strokes/objects` + `revision` — client không ghi đè được `id/createdAt/revision` (secure-coding: không đổ body vào model).
+- **Route versioned `/api/v1`** ngay từ đầu (clean-backend #1) — client PC sẽ sống lâu hơn refactor.
+- **Giới hạn**: body ≤ 5 MB; strokes ≤ 5000/board; points ≤ 4000/stroke; writes ≤ 30/lép/phút theo IP (429) — PC-local nên trần này rất thoải mái, chỉ chống "save loop" bug.
+
+## 4. Mô hình lưu & crash safety
+
+- Ghi **atomic**: `boards/<id>.<pid>.tmp` → `rename` → `<id>.json`. Never đọc được file nửa vời (kill giữa chừng = file cũ nguyên vẹn).
+- File **corrupted** (JSON hỏng): `list` bỏ qua + log, không crash; `get` trả 404.
+- Mọi I/O fs có **deadline 4 s** (môi trường mạng đĩa/laptop ngủ); quá → lỗi 500 có kiểm soát, không treo request (clean-backend #4).
+
+## 5. Performance budget (PC, desktop Chrome/Edge)
+
+| Chỉ số | Ngưỡng | Cách đạt |
+| :-- | :-- | :-- |
+| Latency nét vẽ (pointer→pixel) | p95 ≤ 35 ms | Stroke đang vẽ render incremental trên canvas riêng (overlay), **không** re-render toàn bộ board mỗi điểm; commit vào "committed" canvas chỉ khi stroke xong |
+| Undo/redo | tức thì | Lệnh (command pattern) trên mảng stroke, không copy board |
+| Pan/zoom | 60 fps | Transform CSS/canvas (translate+scale) trên 2 canvas đã raster — không re-vector mỗi frame |
+| Autosave | debounce 1.5 s sau khi hết nét | PUT có revision; 409 → reload + tự merge (lấy strokes nhiều hơn) |
+
+## 6. Bảo mật & quyền riêng tư (nền PC)
+
+- Server **listen `127.0.0.1`** (mặc định) — không lộ ra LAN; không có auth ở v0.1 vì 1 người dùng 1 máy (khớp RESEARCH §8: board không rời thiết bị).
+- Board id = UUID server sinh; mọi access file qua validator (reject mọi id không đúng shape) → **không có path traversal**.
+- Error 500: message chung, chi tiết chỉ in log server (secure-coding: không leak stack/path).
+- **P1 (khi có tài khoản/đồng bộ):** auth + multi-tenant (row-level ownership theo §secure-coding), không thay đổi schema board.
+
+## 7. Input map (PC — chi tiết trong [input-map.md](input-map.md))
+
+Mọi hành động dùng được bằng **bàn phím + chuột**; stylus (khi có MPP) mapping 1:1 với chuột + pressure. Nguyên tắc RESEARCH §5.3 giữ nguyên: sau này **mọi thứ dùng được bằng remote TV**.
+
+## 8. Extension points cho AI (không code ở v0.1, chỉ chừa chỗ)
+
+- `objects[].type` đã sẵn sàng cho `graph2d`, `geometry3d`, `latex` — mỗi object render bằng plugin, không phá schema.
+- Backend: thêm `/api/v1/solve`, `/api/v1/recognize` (Mathpix proxy + cache + rate limit) — client gọi, không sửa schema board (laTeX lưu trong `objects`).
+- Nút "R" (nhận diện công thức) trong input-map **dự phòng** — UI hiện show toast "AI chưa có (P0 #2)".
+
+## 9. Cấu trúc thư mục
+
+```
+server/
+├── package.json          # node >= 20, zero deps
+├── src/
+│   ├── server.js         # HTTP + routing /api/v1 + static serve
+│   ├── storage.js        # BoardStore (atomic JSON, revision)
+│   └── validate.js       # schema validation + LIMITS
+├── test/store.test.js    # node:test (5 tests)
+├── public/              # Frontend (bước 3)
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js            # UI + canvas
+│   └── engine/ink.js     # pipeline ink thuần (RDP, stroke, snap)
+└── data/boards/         # runtime, git-ignored
+```
