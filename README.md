@@ -37,7 +37,7 @@ Hệ thống **WhiteBoardX** giải quyết qua 3 trụ cột:
 
 | Phân hệ | Tên Tính năng | Mô tả Chi tiết |
 | :--- | :--- | :--- |
-| **Phân hệ 1** | **Ink & Straighten Engine** | Stroke véc-tơ (x, y, t, pressure, tilt), nội suy spline, render incremental; RDP + phát hiện đường thẳng/cung tròn/elip/hình chữ nhật để **snap nét vẽ**; undo/redo, pan/zoom, màu, gôm. |
+| **Phân hệ 1** | **Ink & Straighten Engine** | Stroke véc-tơ (x, y, t, pressure, tilt), nội suy spline, render incremental; RDP + phát hiện đường thẳng/cung tròn/elip/hình chữ nhật để **snap nét vẽ**; undo/redo, pan/zoom, màu, tẩy. |
 | **Phân hệ 2** | **Math Recognition (Cloud)** | Debounce ~0.8 s (hoặc phím `R`) → Mathpix API → LaTeX → render lại sạch; fallback: overlay ghost chỉnh tay + gõ LaTeX; rate-limit + cache theo user; chế độ không mạng vẫn dùng được. |
 | **Phân hệ 3** | **Symbolic Solver + 2D Graph** | Giải phương trình/bất phương trình (đa thức ≤ bậc 4, lượng giác, mũ-log) qua **SymPy subprocess** (LGPL, không link trực tiếp); xuất các bước trung gian; đồ thị 2D với **slider tham số** a, b, c, domain, lưới/trục. |
 | **Phân hệ 4** | **Spatial Geometry Studio** | Preset khối (tứ diện, khối hộp, lăng trụ, chóp, trụ, nón, cầu, frustum) xoay/zoom (WebGL); **phác 2 hình chiếu → heuristic topology → đề xuất khối → giáo viên confirm** (bán tự động, không generative). |

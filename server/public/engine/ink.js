@@ -274,7 +274,7 @@ function rectFit(points, tol) {
 
 /**
  * Vẽ 1 stroke lên ctx (đã được transform theo view). Véc-tơ, line-cap round.
- * Eraser dùng composite destination-out (gôm theo pixel nhưng undo được vì stroke lưu nguyên).
+ * Eraser dùng composite destination-out (tẩy theo pixel nhưng undo được vì stroke lưu nguyên).
  */
 export function renderStroke(ctx, stroke, view) {
   const pts = stroke.points;

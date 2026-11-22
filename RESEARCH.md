@@ -68,7 +68,7 @@ viết tay / phác → AI nhận diện (subtle, không giật) → render lại
 
 | #   | Tính năng                                                                                                                                                                 | Ghi chú                                                                         |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1   | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, gôm + **chỉnh nét (straighten/snap)**                                                     | Nền tảng; snap = tính năng "thần", làm trong tuần 1–2                           |
+| 1   | Whiteboard vector ink (bút/pressure, chuột, cảm ứng), undo/redo, pan/zoom, màu, tẩy + **chỉnh nét (straighten/snap)**                                                     | Nền tảng; snap = tính năng "thần", làm trong tuần 1–2                           |
 | 2   | **Nhận diện công thức viết tay → LaTeX → render lại đẹp** (cloud Mathpix API; debounce ~0.8s hoặc gõ "R")                                                                 | Rủi ro #1; fallback: gõ LaTeX tay + overlay chỉnh                               |
 | 3   | **Giải + vẽ đồ thị 2D với slider tham số** (đa thức, f(x)=a·x²+bx+c, lượng giác cơ bản) — SymPy qua subprocess Python                                                     | Engine symbol, deterministic                                                    |
 | 4   | **Hình học không gian: khối 3D có sẵn + nhận diện phác → dựng 3D bán tự động** (lăng trụ, chóp, cầu, trụ, nón, frustum; nhận diện 2 hình chiếu → topology → user confirm) | **Ưu tiên hàng đầu** theo nội dung (3D cấp 3); render three.js/WebGL, xoay/zoom |
@@ -165,7 +165,7 @@ Pipeline chuẩn: **phân đoạn (stroke → symbol) → nhận diện symbol (
 
 **⚠️ Cảnh báo delivery (v1.0):** "native each platform" với 3 người × 6 tuần = **2 codebase hoàn chỉnh + giữ UX đồng bộ** — rủi ro lớn nhất của plan. Thực thi: **viết engine ink + module toán dạng dùng chung (compile cho cả 2 nền, C++/Rust)**, shell UI mới native riêng. Nếu không làm được module chung → **cắt TV khỏi 6 tuần, chỉ Windows; TV vào P1.**
 
-→ **Abstraction layer chung:** mọi UI build trên 4 loại sự kiện: `pointer` (mouse/trackpad), `ink` (stroke, pressure), `gesture` (2 ngón), `key` (keybinding). Bảng **phím tắt toàn cục** phải được viết thành spec trước khi code (VD: `E` gôm, `T` hình, `R` nhận diện công thức, `L` lock layer, `Ctrl+Z`…).
+→ **Abstraction layer chung:** mọi UI build trên 4 loại sự kiện: `pointer` (mouse/trackpad), `ink` (stroke, pressure), `gesture` (2 ngón), `key` (keybinding). Bảng **phím tắt toàn cục** phải được viết thành spec trước khi code (VD: `E` tẩy, `T` hình, `R` nhận diện công thức, `L` lock layer, `Ctrl+Z`…).
 
 ### 5.2 Lựa chọn stack (quyết định lớn #2)
 

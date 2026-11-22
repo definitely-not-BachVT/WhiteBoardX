@@ -386,7 +386,7 @@ function updateUndoButtons() {
 // ---------------- Help / toasts ----------------
 const HELP = [
   ["Công cụ & vẽ", [
-    ["Bút", "P"], ["Bút đánh dấu", "H"], ["Tẩy", "E"],
+    ["Bút", "P"], ["Bút dạ quang", "H"], ["Tẩy", "E"],
     ["Đổi màu", "M (xoay vòng)"], ["Cỡ nét", "[ / ]"],
     ["Vẽ", "LMB kéo"],
   ]],

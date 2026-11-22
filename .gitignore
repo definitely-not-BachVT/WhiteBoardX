@@ -1,5 +1,7 @@
 # Internal templates (không đăng công khai)
 docs/template_*.md
+# Design brief bàn giao Claude Design — tài liệu nội bộ
+docs/design-brief.md
 
 # OS / editor
 .DS_Store

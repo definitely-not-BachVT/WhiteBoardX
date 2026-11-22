@@ -1,6 +1,6 @@
 # WhiteBoardX — System Design (nền whiteboard, chưa có AI)
 
-> **Phạm vi:** app WhiteBoard "thường" chạy trên **PC (Windows)** — vẽ véc-tơ, undo/redo, pan/zoom, màu/gôm, lưu file board, gọi backend. Phần AI (Mathpix/SymPy/3D) là **extension point** (mục 8), chưa nằm trong thiết kế này.
+> **Phạm vi:** app WhiteBoard "thường" chạy trên **PC (Windows)** — vẽ véc-tơ, undo/redo, pan/zoom, màu/tẩy, lưu file board, gọi backend. Phần AI (Mathpix/SymPy/3D) là **extension point** (mục 8), chưa nằm trong thiết kế này.
 > **Trạng thái:** v0.1 — khớp với code thực tế tại `server/` + `server/public/`.
 
 ---
@@ -57,7 +57,7 @@ File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
 ```
 
 - **Stroke = véc-tơ** (không raster) → pan/zoom không mờ, file nhỏ, undo rẻ.
-- Eraser ở chế độ "bẻ" nét (stroke-level erase) hay "gôm trắng" (stroke color = bg) — nền này dùng **gôm theo pixel (destination-out)** qua composite, stroke eraser lưu nguyên vẹn để undo được.
+- Eraser ở chế độ "bẻ" nét (stroke-level erase) hay "tẩy trắng" (stroke color = bg) — nền này dùng **tẩy theo pixel (destination-out)** qua composite, stroke eraser lưu nguyên vẹn để undo được.
 - `objects` để trống ở v0.1 — dành cho hình chuẩn 3D/text block (P0 #4 sau này).
 
 ## 3. API contract (v1)
