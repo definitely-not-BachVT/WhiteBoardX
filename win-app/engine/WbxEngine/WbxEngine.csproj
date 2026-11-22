@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Description>WhiteBoardX — engine ink dùng chung (RDP, snap/straighten, undo/redo). Thuần C#, không phụ thuộc UI.</Description>
+  </PropertyGroup>
+
+</Project>

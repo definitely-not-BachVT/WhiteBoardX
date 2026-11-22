@@ -1,0 +1,121 @@
+using WbxEngine.Board;
+
+namespace WbxEngine.Storage;
+
+/// <summary>
+/// Lưu board dạng file JSON local (1 board = 1 file), không cần backend.
+/// - Ghi atomic (tmp + rename) → không bao giờ đọc được file nửa vời.
+/// - Revision = optimistic concurrency (giữ schema tương thích khi có backend sau này).
+/// - Không tin tên file từ bên ngoài: mọi access qua id UUID hợp lệ (chống path traversal).
+/// </summary>
+public sealed class BoardStore
+{
+    private readonly string _dir;
+
+    public BoardStore(string dir)
+    {
+        _dir = Path.GetFullPath(dir);
+        Directory.CreateDirectory(_dir);
+    }
+
+    private string FileFor(string id) => Path.Combine(_dir, $"{id}.json");
+
+    private static bool IsValidId(string id) =>
+        Guid.TryParse(id, out _);
+
+    public BoardDocument Create(string name)
+    {
+        var doc = new BoardDocument
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = string.IsNullOrWhiteSpace(name) ? "Bảng mới" : name.Trim(),
+            CreatedAt = DateTimeOffset.UtcNow.ToString("o"),
+            UpdatedAt = DateTimeOffset.UtcNow.ToString("o"),
+            Revision = 1,
+        };
+        WriteAtomic(doc);
+        return doc;
+    }
+
+    public BoardDocument? Get(string id)
+    {
+        if (!IsValidId(id)) return null;
+        var p = FileFor(id);
+        if (!File.Exists(p)) return null;
+        try { return BoardJson.Deserialize(File.ReadAllText(p)); }
+        catch { return null; } // file hỏng → coi như không có, không crash
+    }
+
+    /// <summary>Danh sách board (mới nhất trước). File hỏng bị bỏ qua.</summary>
+    public IReadOnlyList<BoardSummary> List()
+    {
+        var outSummaries = new List<BoardSummary>();
+        foreach (var file in Directory.EnumerateFiles(_dir, "*.json"))
+        {
+            var id = Path.GetFileNameWithoutExtension(file);
+            if (!IsValidId(id)) continue;
+            var doc = Get(id);
+            if (doc is null) continue;
+            outSummaries.Add(new BoardSummary(doc.Id, doc.Name, doc.UpdatedAt, doc.Revision, doc.Strokes.Count));
+        }
+        outSummaries.Sort((a, b) => string.CompareOrdinal(b.UpdatedAt, a.UpdatedAt));
+        return outSummaries;
+    }
+
+    /// <summary>
+    /// Ghi lại board (phải khớp revision hiện tại). Tăng revision + cập nhật UpdatedAt.
+    /// </summary>
+    public BoardDocument Save(BoardDocument doc, int baseRevision)
+    {
+        if (!IsValidId(doc.Id))
+            throw new ArgumentException("board id không hợp lệ", nameof(doc));
+
+        var cur = Get(doc.Id);
+        if (cur is null)
+            throw new BoardNotFoundException(doc.Id);
+        if (cur.Revision != baseRevision)
+            throw new BoardConflictException(baseRevision, cur.Revision);
+
+        doc.Revision = baseRevision + 1;
+        doc.UpdatedAt = DateTimeOffset.UtcNow.ToString("o");
+        WriteAtomic(doc);
+        return doc;
+    }
+
+    public bool Delete(string id)
+    {
+        if (!IsValidId(id)) return false;
+        var p = FileFor(id);
+        if (!File.Exists(p)) return false;
+        File.Delete(p);
+        return true;
+    }
+
+    /// <summary>Ghi atomic: tmp + rename trong cùng thư mục.</summary>
+    private void WriteAtomic(BoardDocument doc)
+    {
+        var target = FileFor(doc.Id);
+        var tmp = $"{target}.{Environment.ProcessId}.tmp";
+        File.WriteAllText(tmp, BoardJson.Serialize(doc));
+        File.Move(tmp, target, overwrite: true);
+    }
+}
+
+public sealed record BoardSummary(string Id, string Name, string UpdatedAt, int Revision, int StrokeCount)
+{
+    public string UpdatedDisplay =>
+        DateTime.TryParse(UpdatedAt, out var dt) ? dt.ToLocalTime().ToString("dd/MM HH:mm") : "—";
+}
+
+public sealed class BoardNotFoundException(string id) : Exception($"board '{id}' không tồn tại")
+{
+    public string Id { get; } = id;
+}
+
+/// <summary>Revision lệch (2 nguồn ghi cùng lúc) — client phải nạp lại + merge.</summary>
+public sealed class BoardConflictException(int clientRevision, int serverRevision)
+    : Exception($"revision conflict: client {clientRevision}, server {serverRevision}")
+{
+    public int ClientRevision { get; } = clientRevision;
+    public int ServerRevision { get; } = serverRevision;
+}
