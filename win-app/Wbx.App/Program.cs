@@ -29,7 +29,7 @@ public static class Program
 /// WinUI 3 bắt buộc có 1 Application. IXamlMetadataProvider + XamlControlsResources
 /// = style/template mặc định cho Button, Slider, ToolTip (thiếu → crash 0xC000027B).
 /// </summary>
-public sealed class App : Application, IXamlMetadataProvider
+public sealed partial class App : Application, IXamlMetadataProvider
 {
     private readonly XamlControlsXamlMetaDataProvider _provider = new();
 

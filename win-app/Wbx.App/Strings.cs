@@ -12,41 +12,134 @@ public static class L
 
     private static readonly Dictionary<string, (string Vi, string En)> T_ = new()
     {
+        // Thanh công cụ
         ["pen"] = ("Bút · P", "Pen · P"),
         ["highlighter"] = ("Bút dạ quang · H", "Highlighter · H"),
         ["eraser"] = ("Tẩy · E", "Eraser · E"),
+        ["style"] = ("Màu và cỡ nét: {0}, {1} pt · M", "Color and size: {0}, {1} pt · M"),
         ["undo"] = ("Hoàn tác · Ctrl+Z", "Undo · Ctrl+Z"),
         ["redo"] = ("Làm lại · Ctrl+Y", "Redo · Ctrl+Y"),
-        ["clear"] = ("Xoá bảng (hoàn tác được)", "Clear board (undoable)"),
-        ["export"] = ("Xuất PNG · Ctrl+E", "Export PNG · Ctrl+E"),
+        ["more"] = ("Thêm: bảng, xuất, AI, phím tắt", "More: boards, export, AI, shortcuts"),
+        ["exitPresent"] = ("Thoát trình chiếu · F", "Exit presentation · F"),
+        ["toolbar"] = ("Công cụ", "Tools"),
+        ["selected"] = ("đang chọn", "selected"),
+
+        // Bảng màu & cỡ nét
+        ["inkColor"] = ("Màu mực", "Ink color"),
+        ["width"] = ("Cỡ nét", "Stroke size"),
+        ["sizePt"] = ("Cỡ {0} pt", "Size {0} pt"),
+        ["sizeNow"] = ("Cỡ hiện tại: {0} pt", "Current size: {0} pt"),
         ["cBlack"] = ("Đen", "Black"),
         ["cRed"] = ("Đỏ", "Red"),
         ["cBlue"] = ("Xanh dương", "Blue"),
         ["cGreen"] = ("Xanh lá", "Green"),
         ["cOrange"] = ("Cam", "Orange"),
         ["cPurple"] = ("Tím", "Purple"),
-        ["width"] =("Cỡ nét", "Width"),
-        ["fit"] = ("Vừa khung", "Fit"),
+
+        // Menu Thêm
+        ["boards"] = ("Danh sách bảng", "Boards"),
+        ["newBoardCmd"] = ("Bảng mới", "New board"),
+        ["exportCmd"] = ("Xuất PNG", "Export PNG"),
+        ["clearCmd"] = ("Xoá bảng", "Clear board"),
+        ["aiSoon"] = ("AI · sắp có", "AI · coming soon"),
+        ["recognize"] = ("Nhận diện công thức", "Recognize formula"),
+        ["solve"] = ("Giải + đồ thị", "Solve & graph"),
+        ["solid"] = ("Khối 3D", "3D solid"),
+        ["system"] = ("Hệ thống", "System"),
+        ["shortcuts"] = ("Phím tắt", "Shortcuts"),
+        ["fullscreen"] = ("Toàn màn hình", "Fullscreen"),
+        ["soon"] = ("{0} — sắp có", "{0} — coming soon"),
+
+        // Topbar
+        ["zoom"] = ("Thu phóng", "Zoom"),
+        ["zoomIn"] = ("Phóng to", "Zoom in"),
+        ["zoomOut"] = ("Thu nhỏ", "Zoom out"),
         ["fitTip"] = ("Vừa khung · Shift+1", "Fit to screen · Shift+1"),
-        ["resetTip"] = ("Về 100% · Shift+0", "Reset to 100% · Shift+0"),
-        ["langBtn"] = ("EN", "VI"),
-        ["langTip"] = ("Switch to English", "Chuyển sang tiếng Việt"),
-        ["autosave"] = ("Lưu tự động", "Autosave"),
-        ["editing"] = ("Sửa…", "Editing…"),
-        ["saved"] = ("Đã lưu · {0}", "Saved · {0}"),
-        ["reloaded"] = ("Đã nạp bản mới hơn từ đĩa", "Loaded newer version from disk"),
-        ["saveErr"] = ("Lỗi lưu — bấm Ctrl+S để thử lại", "Save failed — press Ctrl+S to retry"),
-        ["newBoard"] = ("Bảng mới {0}", "New board {0}"),
-        ["exported"] = ("Đã xuất: {0}", "Exported: {0}"),
+        ["lang"] = ("Ngôn ngữ", "Language"),
+        ["canvas"] = ("Bảng vẽ", "Canvas"),
+
+        // Chip trạng thái lưu
+        ["editing"] = ("Đang sửa…", "Editing…"),
+        ["saved"] = ("Đã lưu", "Saved"),
+        ["saveErrChip"] = ("Lỗi lưu", "Save failed"),
+        ["reloadedChip"] = ("Đã nạp lại", "Reloaded"),
+
+        // Toast
+        ["saveErr"] = ("Không lưu được. Nét vẽ vẫn còn trong ứng dụng — đừng đóng cửa sổ.",
+                       "Couldn't save. Your ink is still in the app — don't close the window."),
+        ["retry"] = ("Thử lại", "Retry"),
+        ["reloaded"] = ("Bảng vừa được sửa ở cửa sổ khác — đã nạp bản mới hơn.",
+                        "This board was changed in another window — loaded the newer version."),
+        ["exported"] = ("Đã xuất PNG vào Pictures\\WhiteBoardX", "Exported PNG to Pictures\\WhiteBoardX"),
+        ["openFolder"] = ("Mở thư mục", "Open folder"),
         ["exportEmpty"] = ("Bảng trống — không có gì để xuất", "Board is empty — nothing to export"),
         ["exportErr"] = ("Lỗi xuất PNG", "PNG export failed"),
-        ["help"] = (
-            "P/H/E công cụ · [ ] cỡ nét · Ctrl+Z/Y · Ctrl+S lưu · Ctrl+E xuất PNG · Space+kéo / chuột phải: pan · Ctrl+cuộn: zoom · Shift+1: vừa khung",
-            "P/H/E tools · [ ] width · Ctrl+Z/Y · Ctrl+S save · Ctrl+E export PNG · Space+drag / right-drag: pan · Ctrl+wheel: zoom · Shift+1: fit"),
+        ["newBoard"] = ("Bảng mới {0}", "New board {0}"),
+
+        // Trình chiếu
+        ["presA"] = ("Đang trình chiếu · nhấn", "Presenting · press"),
+        ["presOr"] = ("hoặc", "or"),
+        ["presB"] = ("để thoát", "to exit"),
+
+        // Danh sách bảng
+        ["closeBoards"] = ("Đóng danh sách · Ctrl+B", "Close list · Ctrl+B"),
+        ["search"] = ("Tìm bảng…", "Search boards…"),
+        ["searchName"] = ("Tìm bảng", "Search boards"),
+        ["today"] = ("Hôm nay", "Today"),
+        ["week"] = ("Tuần này", "This week"),
+        ["older"] = ("Cũ hơn", "Older"),
+        ["openNow"] = ("Đang mở", "Open now"),
+        ["strokes"] = ("{0} nét", "{0} strokes"),
+        ["rename"] = ("Đổi tên · F2", "Rename · F2"),
+        ["delete"] = ("Xoá · Del", "Delete · Del"),
+        ["confirmDel1"] = ("Xoá ", "Delete "),
+        ["confirmDel2"] = ("? Không thể hoàn tác.", "? This can't be undone."),
+        ["cancel"] = ("Huỷ", "Cancel"),
+        ["deleteBoard"] = ("Xoá bảng", "Delete board"),
+        ["hintSelect"] = ("chọn", "select"),
+        ["hintOpen"] = ("mở", "open"),
+        ["hintRename"] = ("đổi tên", "rename"),
+        ["hintDelete"] = ("xoá", "delete"),
+        ["noBoards"] = ("Không có bảng nào khớp", "No matching boards"),
+
+        // Modal phím tắt
+        ["scSub"] = ("Mọi thao tác dưới đây cũng làm được bằng chuột hoặc chạm.",
+                     "Everything below also works with mouse or touch."),
+        ["close"] = ("Đóng · Esc", "Close · Esc"),
+        ["gTools"] = ("Công cụ & vẽ", "Tools & drawing"),
+        ["gView"] = ("Khung nhìn", "View"),
+        ["gBoard"] = ("Bảng", "Board"),
+        ["gHistory"] = ("Lịch sử", "History"),
+        ["gSystem"] = ("Hệ thống", "System"),
+        ["rPen"] = ("Bút", "Pen"),
+        ["rHl"] = ("Bút dạ quang", "Highlighter"),
+        ["rEraser"] = ("Tẩy", "Eraser"),
+        ["rStyle"] = ("Màu & cỡ nét", "Color & size"),
+        ["rSize"] = ("Giảm / tăng cỡ nét", "Smaller / larger stroke"),
+        ["rPan"] = ("Kéo bảng", "Pan"),
+        ["rZoom"] = ("Phóng to / thu nhỏ", "Zoom in / out"),
+        ["rFit"] = ("Vừa khung", "Fit to screen"),
+        ["rReset"] = ("Về 100%", "Reset to 100%"),
+        ["rSave"] = ("Lưu ngay", "Save now"),
+        ["rRename"] = ("Đổi tên (trong danh sách)", "Rename (in list)"),
+        ["rDelete"] = ("Xoá (trong danh sách)", "Delete (in list)"),
+        ["rUndo"] = ("Hoàn tác", "Undo"),
+        ["rRedo"] = ("Làm lại", "Redo"),
+        ["rSolve"] = ("Giải + vẽ đồ thị", "Solve & graph"),
+        ["rSolid"] = ("Chèn khối 3D", "Insert 3D solid"),
+        ["rHelp"] = ("Bảng phím tắt", "Shortcut sheet"),
+        ["rCloseDlg"] = ("Đóng hộp thoại", "Close dialog"),
+        ["rQuit"] = ("Thoát ứng dụng", "Quit"),
+        ["kDrag"] = ("kéo", "drag"),
+        ["kRight"] = ("Chuột phải", "Right-drag"),
+        ["kWheel"] = ("cuộn", "wheel"),
+        ["scReopen"] = ("Mở lại:", "Reopen:"),
+        ["scMenu"] = ("Cũng có trong menu Thêm › Phím tắt", "Also in More › Shortcuts"),
+        ["scTv"] = ("Remote TV: dùng D-pad (sắp có)", "TV remote: D-pad (coming soon)"),
     };
 
     public static string T(string key) => T_.TryGetValue(key, out var s) ? (Vi ? s.Vi : s.En) : key;
-    public static string T(string key, object arg) => string.Format(T(key), arg);
+    public static string T(string key, params object[] args) => string.Format(T(key), args);
 
     public static void Init(string dir)
     {
@@ -55,9 +148,9 @@ public static class L
         catch { /* thiếu/hỏng file → giữ mặc định */ }
     }
 
-    public static void Toggle()
+    public static void Set(bool vi)
     {
-        Vi = !Vi;
+        Vi = vi;
         try { if (_file is not null) File.WriteAllText(_file, Vi ? "vi" : "en"); }
         catch { /* không lưu được lựa chọn — vẫn đổi trong phiên */ }
     }
