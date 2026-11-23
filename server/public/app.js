@@ -1,9 +1,17 @@
-// WhiteBoardX — app PC (whiteboard thường, chưa AI).
-// Import: ./engine/ink.js (module dùng chung) + /api/v1 (backend Node).
-import { InkEngine, renderStroke } from "./engine/ink.js";
+// WhiteBoardX — web client (whiteboard thường, chưa AI). Giao diện theo artifact "WhiteBoardX Design System".
+// Import: ./engine/ink.js (module dùng chung) + ./i18n.js + /api/v1 (backend Node).
+import { InkEngine, renderStroke, mergeStrokes } from "./engine/ink.js";
+import { t, setLang, getLang } from "./i18n.js";
 
 const API = "/api/v1";
-const COLORS = ["#1f2328", "#c6363b", "#1d5bd6", "#0a7a4a", "#d97706", "#7c3aed"];
+const COLORS = [
+  ["cBlack", "#1f2328"], ["cRed", "#c6363b"], ["cBlue", "#1d5bd6"],
+  ["cGreen", "#0a7a4a"], ["cOrange", "#d97706"], ["cPurple", "#7c3aed"],
+];
+const SIZES = [1, 3, 5, 8];
+const MAX_WIDTH = 48;
+const IDLE_MS = 5000; // thanh công cụ mờ sau 5 s không dùng
+const WAKE_PX = 96; // hiện lại khi chuột/bút tới gần ≤ 96 px
 
 // ---------------- DOM ----------------
 const $ = (id) => document.getElementById(id);
@@ -17,13 +25,16 @@ const cctx = committed.getContext("2d");
 const engine = new InkEngine();
 let view = { scale: 1, x: 0, y: 0 }; // p_screen = p_board * scale + (x, y)  [css px]
 let currentStroke = null;
-let color = COLORS[0];
+let color = COLORS[0][1];
 let width = 3;
 let tool = "pen";
 let boardId = null;
+let boardName = "";
 let revision = 0; // server revision hiện tại
 let dirty = false;
 let saveTimer = null;
+let saving = null; // Promise của lần lưu đang chạy
+let savedState = "saved"; // trạng thái chip khi không sửa
 
 let dpr = Math.max(1, window.devicePixelRatio || 1);
 
@@ -37,9 +48,8 @@ function resizeCanvases() {
     c.style.width = r.width + "px";
     c.style.height = r.height + "px";
   }
-  view.x = 0;
-  view.y = 0;
   renderCommitted();
+  measureToolbar();
 }
 new ResizeObserver(resizeCanvases).observe(wrap);
 
@@ -63,10 +73,8 @@ function renderLive() {
   octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.clearRect(0, 0, overlay.width, overlay.height);
   applyView(octx);
-  // Vẽ các stroke đã commit nằm DƯỚI cùng + stroke đang vẽ (để eraser "ăn" được nét cũ)
-  for (const s of engine.strokes) {
-    if (engine.strokes.indexOf(s) >= engine.strokes.length - 40) renderStroke(octx, s, { scale: view.scale });
-  }
+  // Vẽ lại 40 nét gần nhất bên dưới để tẩy (destination-out) "ăn" được nét cũ khi xem trước.
+  for (const s of engine.strokes.slice(-40)) renderStroke(octx, s, { scale: view.scale });
   if (currentStroke) renderStroke(octx, currentStroke, { scale: view.scale });
 }
 
@@ -77,8 +85,8 @@ function scheduleViewRender() {
   viewRaf = requestAnimationFrame(() => {
     viewRaf = 0;
     renderCommitted();
-    renderLive();
     updateZoomLabel();
+    updateCursorSize();
   });
 }
 
@@ -94,26 +102,25 @@ function toBoard(px, py) {
 
 function startStroke(ev) {
   if (ev.button !== 0 && ev.pointerType === "mouse") return; // RMB = pan
+  closePopups();
   overlay.setPointerCapture(ev.pointerId);
   const [bx, by] = toBoard(ev.clientX, ev.clientY);
-  const now = performance.now();
   currentStroke = {
     id: crypto.randomUUID(),
     tool,
     color,
     width,
     points: [[bx, by, 0, ev.pressure ?? 0.5]],
-    _t0: now,
+    _t0: performance.now(),
   };
 }
 
 function moveStroke(ev) {
-  if (!currentStroke) return;
   const [bx, by] = toBoard(ev.clientX, ev.clientY);
   const last = currentStroke.points[currentStroke.points.length - 1];
   const dx = bx - last[0];
   const dy = by - last[1];
-  // Bỏ điểm quá sát nhau (nút) → stroke nhỏ, render nhanh.
+  // Bỏ điểm quá sát nhau → stroke nhỏ, render nhanh.
   if (dx * dx + dy * dy < 0.5) return;
   currentStroke.points.push([bx, by, Math.round(performance.now() - currentStroke._t0), ev.pressure ?? 0.5]);
   renderLive();
@@ -125,11 +132,26 @@ function endStroke() {
   delete s._t0;
   currentStroke = null;
   engine.addStroke(s); // engine có thể snap (straighten)
-  octx.setTransform(1, 0, 0, 1, 0, 0);
-  octx.clearRect(0, 0, overlay.width, overlay.height);
   renderCommitted();
   scheduleSave();
 }
+
+// ---------------- Con trỏ bút: vòng đúng cỡ nét, màu đang chọn ----------------
+const penCursor = $("penCursor");
+function updateCursorSize() {
+  const mult = tool === "highlighter" ? 4 : tool === "eraser" ? 2.5 : 1;
+  const d = Math.max(6, width * mult * view.scale);
+  penCursor.style.width = penCursor.style.height = d + "px";
+  penCursor.style.marginLeft = penCursor.style.marginTop = -d / 2 + "px";
+  penCursor.style.borderColor = tool === "eraser" ? "" : color;
+  penCursor.toggleAttribute("data-eraser", tool === "eraser");
+}
+overlay.addEventListener("pointermove", (ev) => {
+  penCursor.style.display = "block";
+  const r = wrap.getBoundingClientRect();
+  penCursor.style.transform = `translate(${ev.clientX - r.left}px, ${ev.clientY - r.top}px)`;
+});
+overlay.addEventListener("pointerleave", () => (penCursor.style.display = "none"));
 
 // ---------------- Pan / Zoom ----------------
 let panning = false;
@@ -141,7 +163,7 @@ wrap.addEventListener("pointerdown", (ev) => {
     panning = true;
     panStart = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y };
     wrap.setPointerCapture(ev.pointerId);
-    wrap.style.cursor = "grabbing";
+    overlay.style.cursor = "grabbing";
     return;
   }
   if (ev.target === overlay) startStroke(ev);
@@ -155,10 +177,10 @@ wrap.addEventListener("pointermove", (ev) => {
   }
   if (currentStroke) moveStroke(ev);
 });
-wrap.addEventListener("pointerup", (ev) => {
+wrap.addEventListener("pointerup", () => {
   if (panning) {
     panning = false;
-    wrap.style.cursor = "";
+    overlay.style.cursor = spaceDown ? "grab" : "";
     return;
   }
   endStroke();
@@ -172,26 +194,21 @@ wrap.addEventListener("contextmenu", (ev) => ev.preventDefault()); // RMB dùng 
 wrap.addEventListener("wheel", (ev) => {
   ev.preventDefault();
   if (ev.ctrlKey || ev.metaKey) {
-    // Zoom về con trỏ
     const r = wrap.getBoundingClientRect();
-    const mx = ev.clientX - r.left;
-    const my = ev.clientY - r.top;
-    const bx = (mx - view.x) / view.scale;
-    const by = (my - view.y) / view.scale;
-    const factor = Math.exp(-ev.deltaY * 0.0015);
-    view.scale = Math.min(8, Math.max(0.1, view.scale * factor));
-    view.x = mx - bx * view.scale;
-    view.y = my - by * view.scale;
+    zoomAt(Math.exp(-ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top);
   } else {
     view.x -= ev.deltaX;
     view.y -= ev.deltaY;
+    scheduleViewRender();
   }
-  scheduleViewRender();
 }, { passive: false });
 
-function zoomAtCenter(factor) {
-  const r = wrap.getBoundingClientRect();
-  const mx = r.width / 2, my = r.height / 2;
+function zoomAt(factor, mx, my) {
+  if (mx === undefined) {
+    const r = wrap.getBoundingClientRect();
+    mx = r.width / 2;
+    my = r.height / 2;
+  }
   const bx = (mx - view.x) / view.scale;
   const by = (my - view.y) / view.scale;
   view.scale = Math.min(8, Math.max(0.1, view.scale * factor));
@@ -200,22 +217,29 @@ function zoomAtCenter(factor) {
   scheduleViewRender();
 }
 
-function viewFit() {
-  if (!engine.strokes.length) return viewReset();
+/** Khung bao các nét (toạ độ bảng), null nếu trống. */
+function strokeBounds() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const s of engine.strokes)
+  for (const s of engine.strokes) {
+    if (s.tool === "eraser") continue;
+    const pad = s.width * (s.tool === "highlighter" ? 4 : 1);
     for (const p of s.points) {
-      if (p[0] < x0) x0 = p[0];
-      if (p[1] < y0) y0 = p[1];
-      if (p[0] > x1) x1 = p[0];
-      if (p[1] > y1) y1 = p[1];
+      x0 = Math.min(x0, p[0] - pad); y0 = Math.min(y0, p[1] - pad);
+      x1 = Math.max(x1, p[0] + pad); y1 = Math.max(y1, p[1] + pad);
     }
+  }
+  return x0 === Infinity ? null : { x0, y0, x1, y1 };
+}
+
+function viewFit() {
+  const b = strokeBounds();
+  if (!b) return viewReset();
   const r = wrap.getBoundingClientRect();
   const pad = 60;
-  const s = Math.min((r.width - pad * 2) / (x1 - x0 || 1), (r.height - pad * 2) / (y1 - y0 || 1));
+  const s = Math.min((r.width - pad * 2) / (b.x1 - b.x0 || 1), (r.height - pad * 2) / (b.y1 - b.y0 || 1));
   view.scale = Math.min(4, Math.max(0.1, s));
-  view.x = (r.width - (x1 - x0) * view.scale) / 2 - x0 * view.scale;
-  view.y = (r.height - (y1 - y0) * view.scale) / 2 - y0 * view.scale;
+  view.x = (r.width - (b.x1 - b.x0) * view.scale) / 2 - b.x0 * view.scale;
+  view.y = (r.height - (b.y1 - b.y0) * view.scale) / 2 - b.y0 * view.scale;
   scheduleViewRender();
 }
 
@@ -224,361 +248,690 @@ function viewReset() {
   scheduleViewRender();
 }
 
-// ---------------- Save (autosave debounce + optimistic revision) ----------------
-function setSaveState(state, text) {
-  const el = $("saveState");
-  el.dataset.state = state;
-  el.textContent = text;
+// ---------------- Lưu: debounce + revision + thử lại + gộp khi 409 ----------------
+function setChip(state) {
+  const key = { editing: "saveEditing", saving: "saveSaving", saved: "saveSaved", error: "saveError", merged: "saveMerged" }[state];
+  $("saveChip").dataset.state = state;
+  $("saveText").textContent = t(key);
 }
 
 function scheduleSave() {
   dirty = true;
-  setSaveState("saving", "Sửa…");
+  setChip("editing");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 1500);
 }
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Lưu ngay. Gọi chồng nhau thì chờ lần đang chạy rồi lưu tiếp (không bắn 2 PUT cùng revision). */
 async function saveNow() {
-  if (!boardId) return;
   clearTimeout(saveTimer);
-  const body = {
-    revision,
-    name: $("boardName").textContent,
-    strokes: engine.toJSON(),
-  };
-  try {
-    const res = await fetch(`${API}/boards/${boardId}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (res.status === 409) {
-      // 2 nguồn sửa cùng lúc → lấy bản nào "nhiều nội dung hơn" (DESIGN §3).
-      const cur = await (await fetch(`${API}/boards/${boardId}`)).json();
-      revision = cur.revision;
-      if (cur.strokes.length > engine.strokes.length) {
-        engine.load(cur.strokes);
-        renderCommitted();
-        toast("Bảng đã được cập nhật ở nơi khác — đã nạp bản mới hơn.", "error", 4000);
-      } else {
-        await saveNow(); // bản của ta mới hơn → thử lại 1 lần
-      }
-      return;
-    }
-    if (!res.ok) throw new Error(res.status);
-    revision = (await res.json()).revision;
-    dirty = false;
-    setSaveState("ok", "Đã lưu " + new Date().toLocaleTimeString());
-  } catch {
-    setSaveState("error", "Lỗi lưu — thử lại");
-    toast("Không lưu được (mất kết nối backend?). Dữ liệu vẫn trên bảng.", "error", 5000);
+  if (saving) {
+    await saving;
+    if (!dirty) return;
   }
+  saving = doSave().finally(() => (saving = null));
+  return saving;
 }
 
-// ---------------- Boards ----------------
+async function doSave() {
+  if (!boardId) return;
+  setChip("saving");
+  let merged = false;
+  // Lỗi mạng/500/429: tự thử lại 3 lần trước khi báo (artboard P0 #6).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await wait(500 * 2 ** attempt);
+    try {
+      const res = await fetch(`${API}/boards/${boardId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ revision, name: boardName, strokes: engine.toJSON() }),
+      });
+      if (res.status === 409) {
+        // Bảng được sửa ở cửa sổ khác → nạp bản server, gộp nét, ghi lại.
+        const cur = await (await fetch(`${API}/boards/${boardId}`)).json();
+        revision = cur.revision;
+        engine.strokes = mergeStrokes(cur.strokes ?? [], engine.strokes);
+        renderCommitted();
+        merged = true;
+        attempt--; // 409 không tính là lỗi
+        continue;
+      }
+      if (res.status === 400 || res.status === 404) throw Object.assign(new Error(res.status), { fatal: true });
+      if (!res.ok) throw new Error(res.status);
+      revision = (await res.json()).revision;
+      dirty = false;
+      savedState = merged ? "merged" : "saved";
+      setChip(savedState);
+      if (merged) toast(t("toastMerged"), "info", 6000);
+      else if (toastKind === "error") hideToast();
+      return;
+    } catch (e) {
+      if (e.fatal) break;
+    }
+  }
+  setChip("error");
+  toast(t("toastSaveErr"), "error", 0, t("retry"), saveNow);
+}
+
+// ---------------- Bảng ----------------
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`${method} ${path} → ${res.status}`);
+  return res.json();
+}
+
+function setBoardName(name) {
+  boardName = name;
+  $("boardName").textContent = name;
+  document.title = `${name} — WhiteBoardX`;
+}
+
 async function loadBoard(id) {
-  const res = await fetch(`${API}/boards/${id}`);
-  if (!res.ok) throw new Error("board not found");
-  const doc = await res.json();
+  if (dirty) await saveNow();
+  const doc = await api("GET", `/boards/${id}`);
   boardId = doc.id;
   revision = doc.revision;
-  $("boardName").textContent = doc.name;
+  setBoardName(doc.name);
   engine.load(doc.strokes ?? []);
+  dirty = false;
+  setChip((savedState = "saved"));
   viewReset();
-  renderCommitted();
-  closeBoards();
 }
 
 async function newBoard() {
-  const res = await fetch(`${API}/boards`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Bảng mới " + new Date().toLocaleDateString("vi") }),
+  if (dirty) await saveNow();
+  const doc = await api("POST", "/boards", {
+    name: t("defaultName", new Date().toLocaleDateString(getLang())),
   });
-  if (!res.ok) throw new Error("create failed");
-  const doc = await res.json();
   boardId = doc.id;
   revision = doc.revision;
-  $("boardName").textContent = doc.name;
+  setBoardName(doc.name);
   engine.clear();
+  dirty = false;
+  setChip((savedState = "saved"));
   viewReset();
-  renderCommitted();
-  closeBoards();
-  scheduleSave();
+  closeSidebar();
 }
 
-async function refreshBoardList() {
-  const res = await fetch(`${API}/boards`);
-  const data = await res.json();
-  const ul = $("boardList");
-  ul.textContent = "";
-  for (const b of data.boards) {
-    const li = document.createElement("li");
-    li.tabIndex = 0;
-    if (b.id === boardId) li.setAttribute("aria-current", "true");
-    const name = document.createElement("span");
-    name.className = "b-name";
-    name.textContent = b.name;
-    const meta = document.createElement("span");
-    meta.className = "b-meta";
-    meta.textContent = `${b.strokeCount} nét · ${new Date(b.updatedAt).toLocaleDateString("vi")}`;
-    const del = document.createElement("button");
-    del.className = "b-del";
-    del.textContent = "Xoá";
-    del.title = "Xoá bảng này";
-    del.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      if (!confirm(`Xoá "${b.name}"?`)) return;
-      await fetch(`${API}/boards/${b.id}`, { method: "DELETE" });
-      if (boardId === b.id) {
-        boardId = null;
-        revision = 0;
-        engine.clear();
-        renderCommitted();
-      }
-      refreshBoardList();
-    });
-    li.append(name, meta, del);
-    li.addEventListener("click", () => loadBoard(b.id));
-    ul.appendChild(li);
-  }
-  if (!data.boards.length) {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="b-meta">Chưa có bảng nào — tạo bảng mới để bắt đầu.</span>`;
-    ul.appendChild(li);
+async function renameBoard(id, name) {
+  name = name.trim().slice(0, 120);
+  if (!name) return;
+  if (id === boardId) {
+    setBoardName(name);
+    await saveNow();
+  } else {
+    const doc = await api("GET", `/boards/${id}`); // lấy revision mới nhất
+    await api("PUT", `/boards/${id}`, { revision: doc.revision, name });
   }
 }
 
-function openBoards() {
-  $("boardsPanel").hidden = false;
-  refreshBoardList();
-}
-function closeBoards() {
-  $("boardsPanel").hidden = true;
+async function deleteBoard(id, name) {
+  await api("DELETE", `/boards/${id}`);
+  toast(t("toastDeleted", name), "", 4000);
+  if (id !== boardId) return;
+  boardId = null;
+  dirty = false;
+  clearTimeout(saveTimer);
+  const { boards } = await api("GET", "/boards");
+  if (boards.length) await loadBoard(boards[0].id);
+  else await newBoard();
 }
 
-// ---------------- Tools / colors / width ----------------
-function setTool(t) {
-  tool = t;
-  for (const b of document.querySelectorAll(".tool[data-tool]"))
-    b.setAttribute("aria-pressed", String(b.dataset.tool === t));
-  overlay.style.cursor = t === "eraser" ? "cell" : "crosshair";
+// ---------------- Xuất PNG (2×, nền giấy) ----------------
+function exportPng() {
+  const b = strokeBounds();
+  if (!b) return toast(t("toastExportEmpty"), "", 3000);
+  const pad = 32, k = 2;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil((b.x1 - b.x0 + pad * 2) * k);
+  c.height = Math.ceil((b.y1 - b.y0 + pad * 2) * k);
+  const ctx = c.getContext("2d");
+  ctx.setTransform(k, 0, 0, k, (pad - b.x0) * k, (pad - b.y0) * k);
+  for (const s of engine.strokes) renderStroke(ctx, s, { scale: 1 });
+  // Tô nền SAU (destination-over) để nét tẩy không đục thủng nền giấy.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.fillStyle = "#fafaf7";
+  ctx.fillRect(0, 0, c.width, c.height);
+  const file = (boardName || "WhiteBoardX").replace(/[\\/:*?"<>|]+/g, "_") + ".png";
+  c.toBlob((blob) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(t("toastExported", file), "ok", 4000);
+  }, "image/png");
+}
+
+// ---------------- Công cụ / màu / cỡ ----------------
+function setTool(next) {
+  tool = next;
+  for (const b of document.querySelectorAll(".tb[data-tool]"))
+    b.setAttribute("aria-pressed", String(b.dataset.tool === next));
+  updateCursorSize();
 }
 function setColor(c) {
   color = c;
-  for (const s of document.querySelectorAll(".swatch"))
-    s.setAttribute("aria-checked", String(s.dataset.color === c));
+  for (const s of document.querySelectorAll(".swatch")) s.setAttribute("aria-pressed", String(s.dataset.color === c));
+  for (const d of document.querySelectorAll(".size i")) d.style.background = c;
+  updateStyleButton();
+  updateCursorSize();
 }
 function setWidth(w) {
-  width = w;
-  $("widthRange").value = w;
-  const d = $("widthDot");
-  const px = 4 + (w - 1) * 2.5;
-  d.style.width = px + "px";
-  d.style.height = px + "px";
-  d.style.left = 4 + (w - 1) * (36 / 7) + "px";
+  width = Math.min(MAX_WIDTH, Math.max(1, w));
+  for (const z of document.querySelectorAll(".size")) z.setAttribute("aria-pressed", String(+z.dataset.size === width));
+  updateStyleButton();
+  updateCursorSize();
+}
+function updateStyleButton() {
+  const d = Math.min(22, Math.max(6, 2 + width * 2));
+  const dot = $("styleDot");
+  dot.style.width = dot.style.height = d + "px";
+  dot.style.background = color;
+  const name = t(COLORS.find((c) => c[1] === color)[0]);
+  const label = t("styleAria", name, width);
+  $("styleBtn").setAttribute("aria-label", label);
+  $("styleBtn").title = label;
 }
 function updateUndoButtons() {
   $("undo").disabled = !engine.canUndo;
   $("redo").disabled = !engine.canRedo;
 }
+function buildStyleFlyout() {
+  const sw = $("swatches");
+  sw.textContent = "";
+  for (const [key, hex] of COLORS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.dataset.color = hex;
+    b.setAttribute("aria-label", t(key));
+    b.innerHTML = `<span style="background:${hex}"><svg class="ic sm"><use href="#i-check"/></svg></span>`;
+    b.addEventListener("click", () => { setColor(hex); if (tool === "eraser") setTool("pen"); closePopups(); });
+    sw.appendChild(b);
+  }
+  const sz = $("sizes");
+  sz.textContent = "";
+  for (const pt of SIZES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "size";
+    b.dataset.size = pt;
+    b.setAttribute("aria-label", t("sizeN", pt));
+    const d = 2 + pt * 2;
+    b.innerHTML = `<i style="width:${d}px;height:${d}px"></i><small>${pt} pt</small>`;
+    b.addEventListener("click", () => { setWidth(pt); closePopups(); });
+    sz.appendChild(b);
+  }
+  setColor(color);
+  setWidth(width);
+}
 
-// ---------------- Help / toasts ----------------
-const HELP = [
-  ["Công cụ & vẽ", [
-    ["Bút", "P"], ["Bút dạ quang", "H"], ["Tẩy", "E"],
-    ["Đổi màu", "M (xoay vòng)"], ["Cỡ nét", "[ / ]"],
-    ["Vẽ", "LMB kéo"],
-  ]],
-  ["Lịch sử", [
-    ["Hoàn tác", "Ctrl+Z"], ["Làm lại", "Ctrl+Y"],
-  ]],
-  ["Pan / Zoom", [
-    ["Pan", "Space + kéo · RMB kéo"], ["Zoom", "Ctrl + cuộn"],
-    ["Fit", "Shift+1"], ["Đặt lại", "Shift+0"],
-  ]],
-  ["Bảng (tệp)", [
-    ["Bảng mới", "Ctrl+N"], ["Lưu ngay", "Ctrl+S"],
-    ["Danh sách", "Ctrl+B"], ["Đổi tên", "F2"],
-  ]],
-  ["AI (chưa có — P0)", [
-    ["Nhận diện công thức", "R"], ["Giải + đồ thị", "S"], ["Khối 3D", "G"],
-  ]],
-];
+// ---------------- Flyout / menu ----------------
+function togglePopup(which) {
+  const fly = $("styleFlyout"), menu = $("moreMenu");
+  const openFly = which === "style" && fly.hidden;
+  const openMenu = which === "more" && menu.hidden;
+  fly.hidden = !openFly;
+  menu.hidden = !openMenu;
+  $("styleBtn").setAttribute("aria-expanded", String(openFly));
+  $("moreBtn").setAttribute("aria-expanded", String(openMenu));
+  if (openFly) fly.querySelector('.swatch[aria-pressed="true"]')?.focus();
+  if (openMenu) menu.querySelector("button")?.focus();
+  wakeToolbar();
+}
+function closePopups() {
+  if ($("styleFlyout").hidden && $("moreMenu").hidden) return;
+  togglePopup(null);
+}
+document.addEventListener("pointerdown", (ev) => {
+  if (!ev.target.closest(".flyout, .menu, #styleBtn, #moreBtn")) closePopups();
+});
+// Menu: ↑↓ di chuyển giữa các mục.
+$("moreMenu").addEventListener("keydown", (ev) => {
+  if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+  ev.preventDefault();
+  const items = [...$("moreMenu").querySelectorAll("button")];
+  const i = items.indexOf(document.activeElement);
+  items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+});
+
+const AI = { "ai-r": "aiRecognize", "ai-s": "aiSolve", "ai-g": "ai3d" };
+function runAction(act) {
+  closePopups();
+  if (AI[act]) return toast(t("toastAi", t(AI[act])), "", 3000);
+  ({
+    boards: toggleSidebar,
+    new: () => newBoard().catch(failed),
+    export: exportPng,
+    delete: () => openSidebar(boardId),
+    help: openHelp,
+    present: togglePresent,
+  })[act]?.();
+}
+$("moreMenu").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-act]");
+  if (b) runAction(b.dataset.act);
+});
+
+// ---------------- Thanh công cụ tự mờ ----------------
+const toolbar = $("toolbar");
+let toolbarRect = null;
+let idleTimer = 0;
+function measureToolbar() { toolbarRect = toolbar.getBoundingClientRect(); }
+function wakeToolbar() {
+  toolbar.removeAttribute("data-idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const popupOpen = !$("styleFlyout").hidden || !$("moreMenu").hidden;
+    if (!popupOpen && !toolbar.contains(document.activeElement)) toolbar.setAttribute("data-idle", "");
+    else wakeToolbar();
+  }, IDLE_MS);
+}
+window.addEventListener("pointermove", (ev) => {
+  const r = toolbarRect;
+  if (!r) return;
+  const dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right);
+  const dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom);
+  if (dx * dx + dy * dy <= WAKE_PX * WAKE_PX) wakeToolbar();
+}, { passive: true });
+toolbar.addEventListener("focusin", wakeToolbar);
+
+// ---------------- Toast (tối đa 1, cái mới thay cái cũ) ----------------
+let toastTimer = 0;
+let toastKind = "";
+function toast(msg, kind = "", ms = 4000, actionLabel, action) {
+  const el = $("toast");
+  clearTimeout(toastTimer);
+  toastKind = kind;
+  el.dataset.kind = kind;
+  $("toastText").textContent = msg;
+  const btn = $("toastAct");
+  btn.hidden = !actionLabel;
+  btn.textContent = actionLabel ?? "";
+  btn.onclick = () => { hideToast(); action?.(); };
+  el.hidden = false;
+  if (ms) toastTimer = setTimeout(hideToast, ms); // ms = 0: ở lại tới khi xử lý (lỗi lưu)
+}
+function hideToast() {
+  $("toast").hidden = true;
+  toastKind = "";
+}
+const failed = () => toast(t("toastFailed"), "error", 5000);
+
+// ---------------- Danh sách bảng (sidebar) ----------------
+let boardsCache = [];
+let activeIdx = -1; // mục đang chọn bằng phím
+let editingId = null;
+let confirmId = null;
+
+async function openSidebar(confirmBoard = null) {
+  $("sidebar").hidden = false;
+  confirmId = confirmBoard;
+  editingId = null;
+  $("sbSearch").value = "";
+  try {
+    boardsCache = (await api("GET", "/boards")).boards;
+  } catch {
+    boardsCache = [];
+    toast(t("toastOffline"), "error", 6000);
+  }
+  activeIdx = Math.max(0, boardsCache.findIndex((b) => b.id === boardId));
+  renderBoardList();
+  if (!confirmId) $("sbSearch").focus();
+}
+function closeSidebar() {
+  $("sidebar").hidden = true;
+  editingId = confirmId = null;
+}
+const toggleSidebar = () => ($("sidebar").hidden ? openSidebar() : closeSidebar());
+
+function visibleBoards() {
+  const q = $("sbSearch").value.trim().toLocaleLowerCase();
+  return q ? boardsCache.filter((b) => b.name.toLocaleLowerCase().includes(q)) : boardsCache;
+}
+
+function groupOf(d) {
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (d >= startToday) return "today";
+  if (d >= new Date(startToday - 6 * 864e5)) return "thisWeek";
+  return "older";
+}
+
+function metaFor(b) {
+  const d = new Date(b.updatedAt);
+  const g = groupOf(d);
+  const when = g === "today"
+    ? d.toLocaleTimeString(getLang(), { hour: "2-digit", minute: "2-digit" })
+    : g === "thisWeek"
+      ? d.toLocaleDateString(getLang(), { weekday: "long" })
+      : d.toLocaleDateString(getLang());
+  const parts = [when, t("strokes", b.strokeCount)];
+  if (b.id === boardId) parts.unshift(t("opened"));
+  return parts.join(" · ");
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function iconBtn(cls, icon, label, onClick) {
+  const b = el("button", cls);
+  b.type = "button";
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  b.innerHTML = `<svg class="ic sm"><use href="#i-${icon}"/></svg>`;
+  b.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
+  return b;
+}
+
+function renderBoardList() {
+  const list = $("boardList");
+  list.textContent = "";
+  const rows = visibleBoards();
+  if (!boardsCache.length) {
+    const box = el("div", "sb-empty");
+    const cta = el("button", "btn primary", t("emptyCta"));
+    cta.type = "button";
+    cta.addEventListener("click", () => newBoard().catch(failed));
+    box.append(el("b", "", t("emptyTitle")), el("span", "", t("emptyBody")), cta);
+    list.appendChild(box);
+    return;
+  }
+  if (!rows.length) {
+    list.appendChild(el("div", "sb-empty", t("noMatch", $("sbSearch").value.trim())));
+    return;
+  }
+  activeIdx = Math.min(Math.max(activeIdx, 0), rows.length - 1);
+  let lastGroup = "";
+  rows.forEach((b, i) => {
+    const g = groupOf(new Date(b.updatedAt));
+    if (g !== lastGroup) list.appendChild(el("div", "sb-group", t((lastGroup = g))));
+
+    if (b.id === editingId) {
+      const box = el("div", "sb-edit");
+      const input = el("input", "rename-input");
+      input.value = b.name;
+      input.maxLength = 120;
+      input.setAttribute("aria-label", t("boardName"));
+      input.addEventListener("keydown", async (e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") { editingId = null; renderBoardList(); }
+        if (e.key === "Enter" && input.value.trim()) {
+          try {
+            await renameBoard(b.id, input.value);
+            b.name = input.value.trim().slice(0, 120);
+          } catch { failed(); }
+          editingId = null;
+          renderBoardList();
+        }
+      });
+      box.append(input, el("span", "", t("renameHint")));
+      list.appendChild(box);
+      requestAnimationFrame(() => { input.focus(); input.select(); });
+      return;
+    }
+
+    if (b.id === confirmId) {
+      const box = el("div", "sb-confirm");
+      box.setAttribute("role", "alertdialog");
+      box.append(el("span", "", t("confirmDel", b.name)));
+      const row = el("div");
+      const cancel = el("button", "btn sm", t("cancel"));
+      const ok = el("button", "btn sm danger", t("deleteBoard"));
+      cancel.type = ok.type = "button";
+      cancel.addEventListener("click", () => { confirmId = null; renderBoardList(); });
+      ok.addEventListener("click", async () => {
+        try {
+          await deleteBoard(b.id, b.name);
+          boardsCache = boardsCache.filter((x) => x.id !== b.id);
+        } catch { failed(); }
+        confirmId = null;
+        if (!$("sidebar").hidden) renderBoardList();
+      });
+      box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); cancel.click(); } });
+      row.append(cancel, ok);
+      box.appendChild(row);
+      list.appendChild(box);
+      requestAnimationFrame(() => cancel.focus());
+      return;
+    }
+
+    const item = el("div", "sb-item");
+    item.setAttribute("role", "option");
+    item.tabIndex = -1;
+    if (b.id === boardId) item.setAttribute("aria-current", "true");
+    if (i === activeIdx) { item.setAttribute("data-active", ""); item.setAttribute("aria-selected", "true"); }
+    const text = el("div", "sb-text");
+    text.append(el("div", "sb-name", b.name), el("div", "sb-meta", metaFor(b)));
+    item.append(
+      text,
+      iconBtn("sb-act", "rename", t("rename"), () => { editingId = b.id; renderBoardList(); }),
+      iconBtn("sb-act del", "trash", t("del"), () => { confirmId = b.id; renderBoardList(); }),
+    );
+    item.addEventListener("click", () => loadBoard(b.id).then(closeSidebar).catch(failed));
+    list.appendChild(item);
+  });
+  list.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
+}
+
+$("sbSearch").addEventListener("input", () => { activeIdx = 0; renderBoardList(); });
+$("sidebar").addEventListener("keydown", (ev) => {
+  if (editingId || confirmId) return;
+  const rows = visibleBoards();
+  const cur = rows[activeIdx];
+  const inSearch = ev.target === $("sbSearch");
+  switch (ev.key) {
+    case "ArrowDown": case "ArrowUp":
+      ev.preventDefault();
+      activeIdx = (activeIdx + (ev.key === "ArrowDown" ? 1 : rows.length - 1)) % Math.max(rows.length, 1);
+      renderBoardList();
+      return;
+    case "Enter":
+      if (cur) { ev.preventDefault(); loadBoard(cur.id).then(closeSidebar).catch(failed); }
+      return;
+    case "F2":
+      if (cur) { ev.preventDefault(); editingId = cur.id; renderBoardList(); }
+      return;
+    case "Delete":
+      if (cur && !(inSearch && ev.target.value)) { ev.preventDefault(); confirmId = cur.id; renderBoardList(); }
+      return;
+    case "Escape":
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeSidebar();
+  }
+});
+
+// ---------------- Bảng phím tắt ----------------
 function buildHelp() {
+  const K = (label, ...alts) => [label, alts];
+  const groups = [
+    ["gTools", [K("toolPen", "P"), K("toolHl", "H"), K("toolEraser", "E"), K("hColorSize", "M"), K("hSize", "[", "]")]],
+    ["gView", [K("hPan", `Space+${t("kDrag")}`, t("kRmb")), K("hZoom", `Ctrl+${t("kScroll")}`), K("fit", "Shift+1"), K("reset", "Shift+0"), K("present", "F")]],
+    ["gBoard", [K("newBoard", "Ctrl+N"), K("hSaveNow", "Ctrl+S"), K("exportPng", "Ctrl+E"), K("boardList", "Ctrl+B"), K("hRenameIn", "F2"), K("hDeleteIn", "Del")]],
+    ["gHistory", [K("undo", "Ctrl+Z"), K("redo", "Ctrl+Y", "Ctrl+Shift+Z")]],
+    ["aiSoon", [K("aiRecognize", "R"), K("aiSolve", "S"), K("ai3d", "G")], true],
+    ["gSystem", [K("shortcuts", "F1", "?"), K("hCloseDlg", "Esc")]],
+  ];
   const grid = $("helpGrid");
   grid.textContent = "";
-  for (const [title, rows] of HELP) {
-    const sec = document.createElement("div");
-    sec.className = "help-section";
-    const h = document.createElement("h3");
-    h.textContent = title;
-    const dl = document.createElement("dl");
-    for (const [k, v] of rows) {
-      const row = document.createElement("div");
-      const dt = document.createElement("dt");
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v;
-      row.append(dt, dd);
-      dl.appendChild(row);
+  for (const [title, rows, muted] of groups) {
+    const sec = el("section");
+    sec.appendChild(el("h3", muted ? "muted" : "", t(title)));
+    for (const [label, alts] of rows) {
+      const row = el("div", "help-row");
+      // Nhãn công cụ có dạng "Bút · P" → bỏ phần phím tắt.
+      row.appendChild(el("span", "", t(label).split(" · ")[0].replace(/ \(.*\)$/, "")));
+      const keys = el("span", "help-keys");
+      alts.forEach((combo, i) => {
+        if (i) keys.append(" / ");
+        combo.split("+").forEach((k, j) => {
+          if (j) keys.append("+");
+          keys.appendChild(el("kbd", "", k));
+        });
+      });
+      row.appendChild(keys);
+      sec.appendChild(row);
     }
-    sec.append(h, dl);
     grid.appendChild(sec);
   }
 }
-function openHelp() { $("helpModal").hidden = false; }
-function closeHelp() { $("helpModal").hidden = true; }
-
-function toast(msg, kind = "", ms = 2600, actionLabel, action) {
-  const t = document.createElement("div");
-  t.className = "toast";
-  if (kind) t.dataset.kind = kind;
-  t.textContent = msg;
-  if (actionLabel) {
-    const b = document.createElement("button");
-    b.className = "toast-act";
-    b.textContent = actionLabel;
-    b.addEventListener("click", () => { action?.(); t.remove(); });
-    t.appendChild(b);
-  }
-  $("toasts").appendChild(t);
-  requestAnimationFrame(() => t.classList.add("show"));
-  setTimeout(() => {
-    t.classList.remove("show");
-    setTimeout(() => t.remove(), 250);
-  }, ms);
+function openHelp() {
+  closePopups();
+  if (!$("helpModal").open) $("helpModal").showModal();
 }
+$("closeHelp").addEventListener("click", () => $("helpModal").close());
+$("helpModal").addEventListener("click", (e) => { if (e.target === $("helpModal")) $("helpModal").close(); });
 
-function aiStub(n) {
-  toast({
-    2: "Nhận diện công thức là P0 #2 — chưa có ở phiên nền này.",
-    3: "Giải + đồ thị là P0 #3 (SymPy) — sắp có.",
-    4: "Khối 3D là P0 #4 (Spatial Geometry Studio) — sắp có.",
-  }[n] || "Tính năng AI sẽ đến sau (v0.1 chưa có AI).", "", 3000);
+// ---------------- Trình chiếu ----------------
+let hintTimer = 0;
+function togglePresent() {
+  const on = !document.body.classList.contains("presenting");
+  document.body.classList.toggle("presenting", on);
+  $("moreBtn").hidden = $("redo").hidden = on;
+  $("exitPresent").hidden = !on;
+  const hint = $("presentHint");
+  hint.innerHTML = t("presentHint"); // chuỗi tĩnh trong i18n.js, không có dữ liệu người dùng
+  hint.hidden = !on;
+  clearTimeout(hintTimer);
+  if (on) hintTimer = setTimeout(() => (hint.hidden = true), 4000);
+  closePopups();
+  closeSidebar();
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
+// Thoát fullscreen bằng Esc của trình duyệt → thoát luôn trình chiếu.
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && document.body.classList.contains("presenting")) togglePresent();
+});
+$("exitPresent").addEventListener("click", togglePresent);
 
-// ---------------- Keyboard ----------------
+// ---------------- Bàn phím ----------------
+function undo() { if (engine.undo()) { renderCommitted(); scheduleSave(); } }
+function redo() { if (engine.redo()) { renderCommitted(); scheduleSave(); } }
+
 window.addEventListener("keydown", (ev) => {
+  if ($("helpModal").open) return; // <dialog> tự xử lý Esc
   const tag = ev.target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (tag === "INPUT" || tag === "TEXTAREA") {
+    if (!(ev.ctrlKey && ev.key.toLowerCase() === "b")) return;
+  }
   const k = ev.key;
 
-  if (k === " ") { spaceDown = true; wrap.style.cursor = panning ? "grabbing" : "grab"; ev.preventDefault(); return; }
-  if (ev.ctrlKey || ev.metaKey) {
-    switch (k.toLowerCase()) {
-      case "z": ev.preventDefault(); engine.undo() ? (renderCommitted(), scheduleSave()) : null; return;
-      case "y": ev.preventDefault(); engine.redo() ? (renderCommitted(), scheduleSave()) : null; return;
-      case "s": ev.preventDefault(); saveNow(); return;
-      case "n": ev.preventDefault(); newBoard(); return;
-      case "b": ev.preventDefault(); $("boardsPanel").hidden ? openBoards() : closeBoards(); return;
-    }
+  // Space = kéo bảng (kể cả khi nút toolbar đang focus); trong sidebar/menu Space giữ nghĩa gốc.
+  if (k === " " && !ev.target.closest?.("#sidebar, .menu, .flyout, .topbar")) {
+    spaceDown = true;
+    overlay.style.cursor = panning ? "grabbing" : "grab";
+    ev.preventDefault();
     return;
   }
+  if (ev.ctrlKey || ev.metaKey) {
+    const handlers = {
+      z: () => (ev.shiftKey ? redo() : undo()),
+      y: redo,
+      s: saveNow,
+      n: () => newBoard().catch(failed),
+      b: toggleSidebar,
+      e: exportPng,
+      "=": () => zoomAt(1.25), "+": () => zoomAt(1.25),
+      "-": () => zoomAt(0.8),
+    };
+    const h = handlers[k.toLowerCase()];
+    if (h) { ev.preventDefault(); h(); }
+    return;
+  }
+  if (!$("sidebar").hidden && $("sidebar").contains(ev.target)) return; // sidebar tự xử lý phím
+  if (ev.altKey) return;
   switch (k) {
     case "p": case "P": setTool("pen"); break;
     case "h": case "H": setTool("highlighter"); break;
     case "e": case "E": setTool("eraser"); break;
-    case "m": case "M": {
-      const i = COLORS.indexOf(color);
-      setColor(COLORS[(i + 1) % COLORS.length]);
-      setTool("pen");
+    case "m": case "M": togglePopup("style"); break;
+    case "[": setWidth(width - 1); break;
+    case "]": setWidth(width + 1); break;
+    case "f": case "F": togglePresent(); break;
+    case "F1": case "?": ev.preventDefault(); openHelp(); break;
+    case "r": case "R": runAction("ai-r"); break;
+    case "s": case "S": runAction("ai-s"); break;
+    case "g": case "G": runAction("ai-g"); break;
+    case "!": viewFit(); break; // Shift+1 trên bàn phím US
+    case ")": viewReset(); break; // Shift+0
+    case "1": if (ev.shiftKey) viewFit(); break;
+    case "0": if (ev.shiftKey) viewReset(); break;
+    case "Escape":
+      if (!$("styleFlyout").hidden || !$("moreMenu").hidden) closePopups();
+      else if (!$("sidebar").hidden) closeSidebar();
+      else if (document.body.classList.contains("presenting")) togglePresent();
       break;
-    }
-    case "[": setWidth(Math.max(1, width - 1)); break;
-    case "]": setWidth(Math.min(8, width + 1)); break;
-    case "f": case "F":
-      if (!ev.shiftKey) {
-        document.body.classList.toggle("fullscreen");
-        requestAnimationFrame(resizeCanvases);
-      }
-      break;
-    case "F2":
-      ev.preventDefault();
-      renameBoard();
-      break;
-    case "F1":
-      ev.preventDefault(); openHelp(); return;
-    case "?": openHelp(); return;
-    case "R": aiStub(2); return;
-    case "S": aiStub(3); return;
-    case "G": aiStub(4); return;
-    case "1": if (ev.shiftKey) { ev.preventDefault(); viewFit(); } break;
-    case "0": if (ev.shiftKey) { ev.preventDefault(); viewReset(); } break;
-    case "Escape": closeHelp(); closeBoards(); break;
   }
 });
 window.addEventListener("keyup", (ev) => {
-  if (ev.key === " ") { spaceDown = false; if (!panning) wrap.style.cursor = ""; }
-});
-
-function renameBoard() {
-  if (!boardId) return toast("Tạo bảng trước (Ctrl+N) rồi đổi tên.", "", 2600);
-  const name = prompt("Tên bảng:", $("boardName").textContent);
-  if (name && name.trim()) {
-    $("boardName").textContent = name.trim().slice(0, 120);
-    scheduleSave();
+  if (ev.key === " " && spaceDown) {
+    ev.preventDefault(); // không để Space "bấm" nút toolbar đang focus
+    spaceDown = false;
+    if (!panning) overlay.style.cursor = "";
   }
-}
+});
 
 // ---------------- Wire-up ----------------
-for (const b of document.querySelectorAll(".tool[data-tool]"))
-  b.addEventListener("click", () => setTool(b.dataset.tool));
-$("undo").addEventListener("click", () => { if (engine.undo()) { renderCommitted(); scheduleSave(); } });
-$("redo").addEventListener("click", () => { if (engine.redo()) { renderCommitted(); scheduleSave(); } });
-$("clear").addEventListener("click", () => {
-  if (!engine.strokes.length) return;
-  if (!confirm("Xoá tất cả nét trên bảng? (vẫn undo được)")) return;
-  while (engine.canUndo) engine.undo();
-  renderCommitted();
-  scheduleSave();
-});
-$("boards").addEventListener("click", () => $("boardsPanel").hidden ? openBoards() : closeBoards());
-$("newBoard").addEventListener("click", newBoard);
-$("help").addEventListener("click", openHelp);
-$("closeHelp").addEventListener("click", closeHelp);
-$("helpModal").addEventListener("click", (e) => { if (e.target === $("helpModal")) closeHelp(); });
-$("rename").addEventListener("click", renameBoard);
+for (const b of document.querySelectorAll(".tb[data-tool]")) b.addEventListener("click", () => setTool(b.dataset.tool));
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+$("styleBtn").addEventListener("click", () => togglePopup("style"));
+$("moreBtn").addEventListener("click", () => togglePopup("more"));
+$("zoomIn").addEventListener("click", () => zoomAt(1.25));
+$("zoomOut").addEventListener("click", () => zoomAt(0.8));
 $("zoomFit").addEventListener("click", viewFit);
 $("zoomReset").addEventListener("click", viewReset);
-$("widthRange").addEventListener("input", (e) => setWidth(+e.target.value));
+$("closeSidebar").addEventListener("click", closeSidebar);
+$("sbNew").addEventListener("click", () => newBoard().catch(failed));
+for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => applyLang(b.dataset.lang));
 
-// Swatches
-const sw = $("swatches");
-for (const c of COLORS) {
-  const b = document.createElement("button");
-  b.className = "swatch";
-  b.style.background = c;
-  b.dataset.color = c;
-  b.setAttribute("role", "listbox");
-  b.setAttribute("aria-label", "Màu " + c);
-  b.setAttribute("aria-checked", String(c === color));
-  b.addEventListener("click", () => setColor(c));
-  sw.appendChild(b);
+function applyLang(lang) {
+  setLang(lang);
+  for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === getLang()));
+  setChip($("saveChip").dataset.state);
+  buildStyleFlyout();
+  buildHelp();
+  if (!$("sidebar").hidden) renderBoardList();
+  measureToolbar();
 }
 
 // ---------------- Boot ----------------
 (async function boot() {
-  buildHelp();
-  setWidth(width);
+  applyLang(getLang());
   setTool("pen");
-  setColor(color);
   resizeCanvases();
-  // Mở board gần nhất (hoặc tạo mới nếu chưa có).
+  wakeToolbar();
   try {
-    const data = await (await fetch(`${API}/boards`)).json();
-    if (data.boards.length) await loadBoard(data.boards[0].id);
+    const { boards } = await api("GET", "/boards");
+    if (boards.length) await loadBoard(boards[0].id);
     else await newBoard();
   } catch {
-    toast("Không kết nối được backend — kiểm tra http://127.0.0.1:8377", "error", 6000);
+    toast(t("toastOffline"), "error", 0);
   }
-  // Trộn màu nền: khi tắt tab / trước khi unload, flush save.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && dirty) saveNow();
   });
+  // Lưu lần cuối khi đóng tab. shortcut: keepalive giới hạn body 64 KB — bảng lớn hơn dựa vào visibilitychange ở trên.
   window.addEventListener("beforeunload", () => {
-    if (dirty) navigator.sendBeacon?.(`${API}/boards/${boardId}`,
-      new Blob([JSON.stringify({ revision, name: $("boardName").textContent, strokes: engine.toJSON() })],
-      { type: "application/json" }));
+    if (!dirty || !boardId) return;
+    fetch(`${API}/boards/${boardId}`, {
+      method: "PUT",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ revision, name: boardName, strokes: engine.toJSON() }),
+    }).catch(() => {});
   });
 })();

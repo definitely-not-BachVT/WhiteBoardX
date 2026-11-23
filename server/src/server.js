@@ -214,8 +214,7 @@ function buildApp(store) {
   };
 
   const app = http.createServer(async (req, res) => {
-    let ip = "unknown";
-    req.socket.on("lookup", (_e, _a, _f, host) => (ip = host));
+    const ip = req.socket.remoteAddress ?? "unknown";
 
     const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
     // API: chỉ route /api/v1 — không leak đường dẫn phía sau.

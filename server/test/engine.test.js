@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rdp, snap, InkEngine, renderStroke } from "../public/engine/ink.js";
+import { rdp, snap, InkEngine, renderStroke, mergeStrokes } from "../public/engine/ink.js";
 
 test("snap: line (wobbly)", () => {
   const line = [...Array(20)].map((_, i) => [i * 5, Math.sin(i) * 1.2]);
@@ -88,4 +88,12 @@ test("renderStroke: no throw on 1/2-pt strokes, correct composition", () => {
   renderStroke(ctx, { id: "x", tool: "pen", color: "#000", width: 2, points: [[0, 0]] }, { scale: 1 });
   renderStroke(ctx, { id: "y", tool: "eraser", color: "#000", width: 2, points: [[0, 0], [5, 5]] }, { scale: 1 });
   assert.deepEqual(ops, ["save", "stroke", "restore", "save", "stroke", "restore"]);
+});
+
+test("mergeStrokes: server order, local-only appended, shared ids keep local object", () => {
+  const a = { id: "a" }, b = { id: "b" }, c = { id: "c" };
+  const localA = { id: "a", local: true };
+  const out = mergeStrokes([a, b], [localA, c]);
+  assert.deepEqual(out.map((s) => s.id), ["a", "b", "c"]);
+  assert.equal(out[0], localA);
 });

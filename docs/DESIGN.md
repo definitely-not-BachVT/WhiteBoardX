@@ -124,6 +124,7 @@ server/
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js            # UI + canvas
+│   ├── i18n.js           # chuỗi Việt–Anh (khớp Strings.cs của PC)
 │   └── engine/ink.js     # pipeline ink thuần (RDP, stroke, snap)
 └── data/boards/         # runtime, git-ignored
 ```

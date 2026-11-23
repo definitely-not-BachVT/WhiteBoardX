@@ -310,6 +310,21 @@ export function renderStroke(ctx, stroke, view) {
   ctx.restore();
 }
 
+// ------------------------------ Merge (409) ------------------------------
+
+/**
+ * Gộp nét khi server báo 409: giữ thứ tự của bản server (thứ tự quan trọng với tẩy),
+ * nét trùng id dùng object local (giữ tham chiếu cho undo), nét chỉ có ở local nối vào cuối.
+ * shortcut: union theo id nên nét đã hoàn tác ở tab kia sẽ hiện lại; đổi sang op-log khi có sync nhiều thiết bị (P1).
+ */
+export function mergeStrokes(remote, local) {
+  const byId = new Map(local.map((s) => [s.id, s]));
+  const out = remote.map((s) => byId.get(s.id) ?? s);
+  const seen = new Set(remote.map((s) => s.id));
+  for (const s of local) if (!seen.has(s.id)) out.push(s);
+  return out;
+}
+
 // ------------------------------ Command stack ------------------------------
 
 export class InkEngine {
