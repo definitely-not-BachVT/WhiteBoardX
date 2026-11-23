@@ -62,7 +62,7 @@ function renderCommitted() {
   cctx.setTransform(1, 0, 0, 1, 0, 0);
   cctx.clearRect(0, 0, committed.width, committed.height);
   applyView(cctx);
-  for (const s of engine.strokes) renderStroke(cctx, s, { scale: view.scale });
+  for (const s of engine.strokes) renderStroke(cctx, s);
   octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.clearRect(0, 0, overlay.width, overlay.height);
   updateUndoButtons();
@@ -74,8 +74,8 @@ function renderLive() {
   octx.clearRect(0, 0, overlay.width, overlay.height);
   applyView(octx);
   // Vẽ lại 40 nét gần nhất bên dưới để tẩy (destination-out) "ăn" được nét cũ khi xem trước.
-  for (const s of engine.strokes.slice(-40)) renderStroke(octx, s, { scale: view.scale });
-  if (currentStroke) renderStroke(octx, currentStroke, { scale: view.scale });
+  for (const s of engine.strokes.slice(-40)) renderStroke(octx, s);
+  if (currentStroke) renderStroke(octx, currentStroke);
 }
 
 // Pan/zoom: re-vector (rẻ với số stroke lớp học thông thường), batch qua rAF.
@@ -393,7 +393,7 @@ function exportPng() {
   c.height = Math.ceil((b.y1 - b.y0 + pad * 2) * k);
   const ctx = c.getContext("2d");
   ctx.setTransform(k, 0, 0, k, (pad - b.x0) * k, (pad - b.y0) * k);
-  for (const s of engine.strokes) renderStroke(ctx, s, { scale: 1 });
+  for (const s of engine.strokes) renderStroke(ctx, s);
   // Tô nền SAU (destination-over) để nét tẩy không đục thủng nền giấy.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "destination-over";

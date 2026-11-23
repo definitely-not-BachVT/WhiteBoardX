@@ -83,11 +83,14 @@ test("renderStroke: no throw on 1/2-pt strokes, correct composition", () => {
     set globalAlpha(v) {}, get globalAlpha() { return 1; },
     set globalCompositeOperation(v) {}, get globalCompositeOperation() { return "source-over"; },
     set strokeStyle(v) {}, get strokeStyle() { return ""; },
-    set lineWidth(v) {}, get lineWidth() { return 0; },
+    set lineWidth(v) { widths.push(v); }, get lineWidth() { return 0; },
   };
-  renderStroke(ctx, { id: "x", tool: "pen", color: "#000", width: 2, points: [[0, 0]] }, { scale: 1 });
-  renderStroke(ctx, { id: "y", tool: "eraser", color: "#000", width: 2, points: [[0, 0], [5, 5]] }, { scale: 1 });
+  const widths = [];
+  renderStroke(ctx, { id: "x", tool: "pen", color: "#000", width: 2, points: [[0, 0]] });
+  renderStroke(ctx, { id: "y", tool: "eraser", color: "#000", width: 2, points: [[0, 0], [5, 5]] });
   assert.deepEqual(ops, ["save", "stroke", "restore", "save", "stroke", "restore"]);
+  // cỡ nét theo toạ độ board; zoom do transform của canvas lo (không nhân lần 2)
+  assert.deepEqual(widths, [2, 5]);
 });
 
 test("mergeStrokes: server order, local-only appended, shared ids keep local object", () => {

@@ -276,10 +276,10 @@ function rectFit(points, tol) {
  * Vẽ 1 stroke lên ctx (đã được transform theo view). Véc-tơ, line-cap round.
  * Eraser dùng composite destination-out (tẩy theo pixel nhưng undo được vì stroke lưu nguyên).
  */
-export function renderStroke(ctx, stroke, view) {
+export function renderStroke(ctx, stroke) {
   const pts = stroke.points;
   if (pts.length === 0) return;
-  const w = stroke.width * (stroke.tool === "highlighter" ? 4 : 1) * (view.scale ?? 1);
+  const w = stroke.width * (stroke.tool === "highlighter" ? 4 : 1);
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
