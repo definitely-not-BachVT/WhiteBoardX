@@ -27,3 +27,5 @@ win-app/Wbx.App/build-out.txt
 # Mẫu viết tay do người dùng đóng góp (có link Drive riêng) — không commit
 data/user_samples/
 __pycache__/
+tools/hwr_bench/.venv/
+tools/hwr_bench/models/

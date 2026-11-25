@@ -14,6 +14,28 @@ TOKEN = re.compile(r"(?P<num>\d(?:\s*(?:\{\s*,\s*\}|[.,])?\s*\d)*)|(?P<sqrt>s\s*
                    r"|(?P<cmd>\\[a-zA-Z]+|\\.)|(?P<ch>\S)")
 
 
+def _ungroup(s):
+    """Bỏ cặp {} chỉ để gom nhóm (không in ra), giữ {} là đối số của lệnh, mũ, chỉ số."""
+    out, stack, prev, pending = [], [], "", 0
+    for t in re.findall(r"\\[a-zA-Z]+|\\.|.", s, re.S):
+        if t.isspace():
+            out.append(t)
+            continue
+        if t == "{":
+            is_arg = bool(pending) or prev in ("^", "_", "]") or re.match(r"\\[a-zA-Z]", prev) is not None
+            stack.append((is_arg, 1 if prev in (r"\frac", r"\dfrac", r"\tfrac") else 0))
+            out.append("{" if is_arg else " ")
+            pending = 0
+        elif t == "}" and stack:
+            is_arg, pending = stack.pop()
+            out.append("}" if is_arg else " ")
+        else:
+            out.append(t)
+            pending = 0
+        prev = t
+    return "".join(out)
+
+
 def _clean(s):
     """Bỏ phần chỉ thuộc trình bày, dùng chung cho cả hai cách so."""
     for char, latex in UNICODE.items():
@@ -23,17 +45,23 @@ def _clean(s):
         word = re.sub(r"\s", "", m.group(1))
         return "\\" + word + " " if word in FUNCS else word
 
-    s = re.sub(r"\\(?:operatorname\*?|mathrm|mathit|mathbf|text)\s*\{([^{}]*)\}", unwrap, s)
-    s = re.sub(r"\\(?:left|right|displaystyle|limits|quad|qquad|big|Big)(?![a-zA-Z])", " ", s)
+    s = re.sub(r"\\(?:operatorname\*?|mathrm|mathit|mathbf|boldsymbol|text)\s*\{([^{}]*)\}", unwrap, s)
+    s = re.sub(r"\\(?:displaystyle|textstyle|scriptstyle|limits|quad|qquad|big|Big)(?![a-zA-Z])", " ", s)
+    # Hệ phương trình viết kiểu \left\{ array \right. là một với cases.
+    s = re.sub(r"\\left\s*\\\{\s*\\begin\s*\{array\}\s*\{[lcr| ]*\}(.*?)\\end\s*\{array\}\s*\\right\s*\.",
+               r"\\begin{cases}\1\\end{cases}", s, flags=re.S)
+    s = re.sub(r"\\(?:left|right)(?![a-zA-Z])", " ", s)
+    s = re.sub(r"\\(?:begin|end)\s*\{\s*(?:array|aligned|gathered)\s*\}(?:\s*\{[lcr| ]*\})?", " ", s)
     # "\\" (xuống dòng) phải được giữ, nên chỉ bỏ \[ \] và lệnh khoảng trắng khi đứng sau số chẵn dấu \.
     s = re.sub(r"(?<!\\)\\[\[\],;:! ]|[~$]", " ", s)
-    return s.strip().rstrip(".,; ")
+    if "{cases}" not in s:  # công thức viết thành nhiều dòng
+        s = re.sub(r"\\\\|&", " ", s)
+    return _ungroup(s).strip().rstrip(".,; ")
 
 
 def _tokens(s):
-    s = re.sub(r"\\(?:begin|end)\{(?:array|aligned|gathered)\}(?:\{[lcr|]*\})?|\\\\|&", " ", _clean(s))
     out = []
-    for m in TOKEN.finditer(s):
+    for m in TOKEN.finditer(_clean(s)):
         kind, text = m.lastgroup, m.group()
         if kind == "num":
             out.append(("num", re.sub(r"[\s{}]", "", text).replace(",", ".")))
@@ -215,6 +243,15 @@ CASES = [
     (r"\sin^{2}x+\cos^{2}x=1", r"\operatorname { s i n } ^ { 2 } x + \cos ^ { 2 } x = 1", "ok"),
     (r"\int\frac{1}{x}dx", r"\int \dfrac{1}{x} \, \mathrm{d} x", "ok"),
     (r"\begin{cases}x=1\\y=2\end{cases}", r"\begin{cases} x = 1 \\ y = 2 \end{cases}", "ok"),
+    # kiểu đầu ra thật của PP-FormulaNet trên data/sample_data
+    (r"\int_{0}^{1}x^{2}dx=\frac{1}{3}",
+     r"\textstyle { \int } _ { 0 } ^ { 1 } x ^ { 2 } d x = { \frac { 1 } { 3 } }", "ok"),
+    (r"x=\frac{-b\pm\sqrt{b^{2}}}{2a}",
+     r"\begin{array} { r } { x = \frac { - b \pm \sqrt { b ^ { 2 } } } { 2 a } } \end{array}", "ok"),
+    ("270 / 9 = 30", r"{ \frac { 270 } { 9 } = 30 }", "ok"),
+    (r"\begin{cases}x=1\\y=2\end{cases}",
+     r"\left\{ \begin{array} { l } { x = 1 } \\ { y = 2 } \end{array} \right.", "ok"),
+    (r"\begin{cases}x=1\\y=2\end{cases}", r"\begin{cases}x=1\\y=3\end{cases}", "wrong"),
     ("63 * 8", "63.8", "dot"),
     (r"13{,}8\cdot10{,}15", "13,8.10,15", "dot"),
     ("63 * 8", "638", "wrong"),
