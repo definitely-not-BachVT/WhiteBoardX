@@ -1,0 +1,239 @@
+"""So LaTeX model trả về với nhãn. Chạy trực tiếp file này để tự kiểm tra.
+
+compare() trả 'ok', 'dot' (chỉ lẫn dấu chấm nhân với dấu thập phân) hoặc 'wrong'.
+Nhãn đại số: so cây cú pháp (không tính giá trị). Nhãn ngoài tập đó: so chuỗi LaTeX đã chuẩn hóa.
+"""
+import re
+
+FUNCS = {"sin", "cos", "tan", "cot", "ln", "log", "lim"}
+UNICODE = {"×": r"\times ", "·": r"\cdot ", "÷": r"\div ", "−": "-"}
+COMMANDS = {r"\times": "*", r"\cdot": "*", r"\ast": "*", r"\div": "/", r"\wedge": "^",
+            r"\frac": "frac", r"\dfrac": "frac", r"\tfrac": "frac", r"\sqrt": "sqrt"}
+# Số: gộp "3 9 , 8" và "39{,}8". shortcut: "x^2 3" cũng bị gộp; model luôn bọc {} cho mũ.
+TOKEN = re.compile(r"(?P<num>\d(?:\s*(?:\{\s*,\s*\}|[.,])?\s*\d)*)|(?P<sqrt>s\s*q\s*r\s*t)"
+                   r"|(?P<cmd>\\[a-zA-Z]+|\\.)|(?P<ch>\S)")
+
+
+def _clean(s):
+    """Bỏ phần chỉ thuộc trình bày, dùng chung cho cả hai cách so."""
+    for char, latex in UNICODE.items():
+        s = s.replace(char, latex)
+
+    def unwrap(m):
+        word = re.sub(r"\s", "", m.group(1))
+        return "\\" + word + " " if word in FUNCS else word
+
+    s = re.sub(r"\\(?:operatorname\*?|mathrm|mathit|mathbf|text)\s*\{([^{}]*)\}", unwrap, s)
+    s = re.sub(r"\\(?:left|right|displaystyle|limits|quad|qquad|big|Big)(?![a-zA-Z])", " ", s)
+    # "\\" (xuống dòng) phải được giữ, nên chỉ bỏ \[ \] và lệnh khoảng trắng khi đứng sau số chẵn dấu \.
+    s = re.sub(r"(?<!\\)\\[\[\],;:! ]|[~$]", " ", s)
+    return s.strip().rstrip(".,; ")
+
+
+def _tokens(s):
+    s = re.sub(r"\\(?:begin|end)\{(?:array|aligned|gathered)\}(?:\{[lcr|]*\})?|\\\\|&", " ", _clean(s))
+    out = []
+    for m in TOKEN.finditer(s):
+        kind, text = m.lastgroup, m.group()
+        if kind == "num":
+            out.append(("num", re.sub(r"[\s{}]", "", text).replace(",", ".")))
+        elif kind == "sqrt":
+            out.append("sqrt")
+        elif kind == "cmd" and text in COMMANDS:
+            out.append(COMMANDS[text])
+        elif kind == "ch" and text.isascii() and text.isalpha():
+            out.append(("var", text))
+        elif kind == "ch" and text in "+-*/^=(){}[]:":
+            out.append("/" if text == ":" else text)
+        else:
+            raise ValueError(text)
+    return out
+
+
+def _product(factors, op, node):
+    # Tích lồng ở tử số được trải phẳng: (2/5)*(1/5) giống 2/5*1/5. Mẫu số giữ nguyên khối.
+    if op == "*" and node[0] == "mul":
+        factors.extend(node[1])
+    else:
+        factors.append((op, node))
+
+
+class _Parser:
+    def __init__(self, tokens):
+        self.t, self.i = tokens, 0
+
+    def peek(self):
+        return self.t[self.i] if self.i < len(self.t) else None
+
+    def next(self):
+        token = self.peek()
+        self.i += 1
+        return token
+
+    def expect(self, token):
+        if self.next() != token:
+            raise ValueError(token)
+
+    def equation(self):
+        sides = [self.side()]
+        while self.peek() == "=":
+            self.next()
+            sides.append(self.side())
+        if self.peek() is not None or not any(sides):
+            raise ValueError("trailing or empty")
+        return tuple(sides)
+
+    def side(self):
+        return None if self.peek() in (None, "=") else self.expr()
+
+    def expr(self):
+        sign = self.next() if self.peek() in ("+", "-") else "+"
+        terms = [(sign, self.term())]
+        while self.peek() in ("+", "-"):
+            terms.append((self.next(), self.term()))
+        if len(terms) == 1 and sign == "+":
+            return terms[0][1]
+        return ("add", tuple(terms))
+
+    def term(self):
+        factors = []
+        _product(factors, "*", self.factor())
+        while True:
+            token = self.peek()
+            if token in ("*", "/"):
+                self.next()
+                _product(factors, token, self.factor())
+            elif isinstance(token, tuple) or token in ("(", "{", "[", "frac", "sqrt"):
+                _product(factors, "*", self.power())  # nhân ẩn: 9y, (a)(b)
+            else:
+                break
+        return factors[0][1] if len(factors) == 1 else ("mul", tuple(factors))
+
+    def factor(self):
+        if self.peek() == "-":
+            self.next()
+            return ("add", (("-", self.factor()),))
+        return self.power()
+
+    def power(self):
+        node = self.atom()
+        while self.peek() == "^":
+            self.next()
+            if self.peek() == "-":
+                self.next()
+                node = ("pow", node, ("add", (("-", self.atom()),)))
+            else:
+                node = ("pow", node, self.atom())
+        return node
+
+    def atom(self):
+        token = self.next()
+        if isinstance(token, tuple):
+            return token
+        if token in ("(", "{", "["):
+            node = self.expr()
+            self.expect({"(": ")", "{": "}", "[": "]"}[token])
+            return node
+        if token == "frac":
+            factors = []
+            _product(factors, "*", self.atom())
+            _product(factors, "/", self.atom())
+            return ("mul", tuple(factors))
+        if token == "sqrt":
+            index = None
+            if self.peek() == "[":
+                self.next()
+                index = self.expr()
+                self.expect("]")
+            return ("sqrt", index, self.atom())
+        raise ValueError(token)
+
+
+def parse(s):
+    """Cây cú pháp của biểu thức đại số, hoặc None nếu ngoài tập hỗ trợ."""
+    try:
+        return _Parser(_tokens(s)).equation()
+    except (ValueError, RecursionError):
+        return None
+
+
+def strict_norm(s):
+    """Chuỗi LaTeX chuẩn hóa, dùng cho CER và cho công thức parse() không đọc được."""
+    s = _clean(s)
+    for pattern, repl in ((r"\\[dt]frac", r"\\frac"), (r"\\cdot", "."), (r"\\ast", "*"),
+                          (r"\\(?:lvert|rvert|vert|mid)", "|"), (r"\\to", r"\\rightarrow")):
+        s = re.sub(pattern + r"(?![a-zA-Z])", repl, s)
+    s = re.sub(r"\^\s*\{\s*\\prime\s*\}", "'", s)
+    s = re.sub(r"([\^_])\s*(\\[a-zA-Z]+|[^\s{\\])", r"\1{\2}", s)
+    return re.sub(r"\s", "", s).replace("{,}", ",")
+
+
+def _loosen(s):
+    return re.sub(r"(?<=\d)\s*(?:\\cdot|\{\s*,\s*\}|[.,])\s*(?=\d)", "*", s)
+
+
+def compare(label, pred):
+    tree = parse(label)
+    if tree is None:
+        return "ok" if strict_norm(label) == strict_norm(pred) else "wrong"
+    if parse(pred) == tree:
+        return "ok"
+    loose = parse(_loosen(label))
+    return "dot" if loose is not None and parse(_loosen(pred)) == loose else "wrong"
+
+
+def cer(label, pred):
+    """Khoảng cách sửa ký tự / độ dài nhãn, sau strict_norm."""
+    a, b = strict_norm(label), strict_norm(pred)
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+    return row[-1] / max(1, len(a))
+
+
+CASES = [
+    # (nhãn, model trả về, kết quả mong đợi)
+    ("12 * 13", r"1 2 \times 1 3", "ok"),
+    ("270 / 9", r"\frac { 270 } { 9 }", "ok"),
+    ("98 / (13 - 6)", r"\frac{98}{(13-6)}", "ok"),
+    ("98 / (13 - 6)", r"\frac{98}{13-6}", "ok"),
+    ("2/5 * 1/5", r"\frac{2}{5}\cdot\frac{1}{5}", "ok"),
+    ("39.8 * 24.5", r"39{,}8\times 24,5", "ok"),
+    ("(12 + 3) * (16 - 3)", "(12+3)(16-3)", "ok"),
+    ("9y + 4 = 58", r"9 \times y+4=58", "ok"),
+    ("sqrt(49) - 19", r"\sqrt{49}-19", "ok"),
+    ("sqrt(4) - 5", "s q r t ( 4 ) - 5", "ok"),
+    ("y^2 - 49 = 0", r"y ^ { 2 } - 49 = 0 .", "ok"),
+    ("9^3 - 6^3", r"9 \wedge 3 - 6 \wedge 3", "ok"),
+    ("168 / (15 - 3)", "168:(15-3)", "ok"),
+    ("6+4=", r"\[ 6 + 4 = \]", "ok"),
+    (r"(A+B)^{2}=A^{2}+2AB+B^{2}", r"\begin{array}{l}(A+B)^{2}=A^{2}\\ +2AB+B^{2}\end{array}", "ok"),
+    (r"\int_{0}^{2}2x^{6}=", r"\int _ { 0 } ^ { 2 } 2 x ^ 6 =", "ok"),
+    (r"(e^{x})'=e^{x}", r"\left(e^{x}\right)^{\prime}=e^{x}", "ok"),
+    (r"\sin^{2}x+\cos^{2}x=1", r"\operatorname { s i n } ^ { 2 } x + \cos ^ { 2 } x = 1", "ok"),
+    (r"\int\frac{1}{x}dx", r"\int \dfrac{1}{x} \, \mathrm{d} x", "ok"),
+    (r"\begin{cases}x=1\\y=2\end{cases}", r"\begin{cases} x = 1 \\ y = 2 \end{cases}", "ok"),
+    ("63 * 8", "63.8", "dot"),
+    (r"13{,}8\cdot10{,}15", "13,8.10,15", "dot"),
+    ("63 * 8", "638", "wrong"),
+    ("63 * 8", "504", "wrong"),
+    ("12 * 13", r"13\times12", "wrong"),
+    ("12 * 13", "12x13", "wrong"),
+    ("7^2 - 9^3", "7^{2}-9^{2}", "wrong"),
+    ("(38 + 5) + 11", "38+5+11", "wrong"),
+    ("1 / (2 + 9)", r"\frac{1}{2}+9", "wrong"),
+    (r"\log_{2}8=3", r"\log_{2}8=8", "wrong"),
+    ("1+1", "", "wrong"),
+    ("1+1", r"\frac{", "wrong"),
+    ("1+1", "{" * 5000, "wrong"),
+]
+
+if __name__ == "__main__":
+    for label, pred, want in CASES:
+        got = compare(label, pred)
+        assert got == want, (label, pred[:80], got, want)
+    assert cer("x+1", "x + 1") == 0 and cer("x+1", "x+7") == 1 / 3 and cer("ab", "") == 1
+    assert parse(r"\int x dx") is None
+    print(f"metric: {len(CASES)} case OK")

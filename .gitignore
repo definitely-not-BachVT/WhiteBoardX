@@ -23,3 +23,7 @@ node_modules/
 # Build logs tạm của Wbx.App
 *.binlog
 win-app/Wbx.App/build-out.txt
+
+# Mẫu viết tay do người dùng đóng góp (có link Drive riêng) — không commit
+data/user_samples/
+__pycache__/
