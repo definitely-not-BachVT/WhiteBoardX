@@ -28,3 +28,4 @@
 - Remove temporary debug statements, dead code, or unused imports introduced during implementation.
 - Never modify `.env` files, secrets, credentials, or lockfiles unless explicitly requested.
 - When summarizing completed work, keep it concise and focused on what changed, why, and how it was verified.
+- Read PROJECT.md for informations. 

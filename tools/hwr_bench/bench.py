@@ -26,6 +26,7 @@ from prepare import read_tsv, read_tsv_headerless, read_zip, write_tsv
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 PROCESSED = DATA / "user_samples" / "processed"
+STYLES = DATA / "user_samples" / "styles.tsv"  # kiểu viết phép toán của từng mẫu (gán tay)
 RESULTS = PROCESSED / "results"
 MAX_TOKENS = 256  # nhãn dài nhất chưa tới 100 token; chặn model lặp vô hạn
 
@@ -208,10 +209,16 @@ def run(args):
     print(f"{stem.name}: {len(rows)} mẫu, p50 {np.median([r['ms'] for r in rows]):.0f} ms, đỉnh RAM {peak:.0f} MB")
 
 
+SHAKY = {"unsure", "rotated", "incomplete"}
+
+
+def clean_rows(manifest):
+    return [r for r in manifest if not SHAKY & set(r["tags"].split(","))]
+
+
 def subsets(manifest):
     """Tên nhóm -> các file được tính điểm."""
-    shaky = {"unsure", "rotated", "incomplete"}
-    clean = [r for r in manifest if not shaky & set(r["tags"].split(","))]
+    clean = clean_rows(manifest)
     basic = [r for r in clean if r["group"] == "basic"]
     return {
         "basic": [r["file"] for r in basic],
@@ -226,6 +233,14 @@ def report(args):
     groups = subsets(manifest)
     print("run | " + " | ".join(f"{g} ok% (+dot%) [n={len(f)}]" for g, f in groups.items())
           + " | CER latex | p50 ms | p95 ms | RAM MB")
+    by_style = collections.defaultdict(list)  # kiểu viết -> file sạch có kiểu đó
+    if STYLES.exists():
+        clean = {r["file"] for r in clean_rows(manifest)}
+        for r in read_tsv(STYLES):
+            for style in filter(None, r["styles"].split(",")):
+                if r["file"] in clean:
+                    by_style[style].append(r["file"])
+    style_rows = []
     for path in sorted(RESULTS.glob(f"*__{args.split}__*.tsv")):
         preds = {r["file"]: r for r in read_tsv(path)}
         missing = set(labels) - set(preds)
@@ -244,6 +259,12 @@ def report(args):
         cells += [f"{100 * np.mean(rates):.1f}%" if rates else "-",
                   f"{np.percentile(times, 50):.0f}", f"{np.percentile(times, 95):.0f}", str(ram)]
         print(" | ".join(cells))
+        style_rows.append([cells[0]] + [f"{sum(verdict[f] == 'ok' for f in files)}/{len(files)}"
+                                        for files in by_style.values()])
+    if by_style:  # đúng/tổng theo kiểu viết; dưới ~25 mẫu thì chưa đủ để kết luận
+        print("\nrun | " + " | ".join(by_style))
+        for row in style_rows:
+            print(" | ".join(row))
 
 
 def main():
