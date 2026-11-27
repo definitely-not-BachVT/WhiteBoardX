@@ -210,10 +210,14 @@ def run(args):
 
 
 SHAKY = {"unsure", "rotated", "incomplete"}
+# shortcut: tạm không tính các kiểu viết này (user quyết 2026-11-27); bỏ khi làm lại với mẫu mới
+SKIP_STYLES = {"mul_star", "pow_caret", "div_colon"}
 
 
 def clean_rows(manifest):
-    return [r for r in manifest if not SHAKY & set(r["tags"].split(","))]
+    styles = {r["file"]: set(r["styles"].split(",")) for r in read_tsv(STYLES)} if STYLES.exists() else {}
+    return [r for r in manifest
+            if not SHAKY & set(r["tags"].split(",")) and not SKIP_STYLES & styles.get(r["file"], set())]
 
 
 def subsets(manifest):
