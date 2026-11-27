@@ -1,0 +1,194 @@
+# WhiteBoardX — Kế hoạch chia việc cho 3 người
+
+> Lập ngày 2026-11-27. Trạng thái: **bản nháp, chờ chốt mục 8**.
+>
+> Tài liệu này **thay thế** phần phân vai và phần nhận diện (Mathpix cloud, engine C++/Rust) trong `README.md`, `RESEARCH.md` và `docs/DESIGN.md §8`. Ba tài liệu đó chưa được cập nhật.
+
+## 1. Quyết định đang áp dụng
+
+- Windows (PC) làm trước; TV làm sau.
+- Nhận diện công thức **chạy local, không dùng cloud**. Đi kèm CPython riêng để chạy model và SymPy (SymPy chạy tiến trình con vì giấy phép LGPL; sản phẩm đóng mã nguồn).
+- Hiển thị LaTeX trong app WinUI **tự vẽ bằng Win2D**, không dùng WebView2 hay KaTeX.
+- Thứ tự tính năng AI: **nhận diện → đồ thị → 3D**.
+- Quy ước toán: dấu `.` là **nhân**, thập phân dùng `,`. Hiển thị **giữ kiểu viết** của người dùng, chỉ **chuẩn hóa khi tính toán**.
+- Thuật ngữ giao diện: "Tẩy", "Bút dạ quang". Giao diện song ngữ Việt – Anh.
+
+## 2. Ai sở hữu phần nào
+
+| | **A — AI** | **B — Backend & tính năng** | **C — Frontend** |
+|---|---|---|---|
+| Thư mục | `AI/` (mới) | `win-app/engine/`, `server/src/`, `server/test/store.test.js`, `solver/` (mới) | `win-app/Wbx.App/`, `server/public/`, `server/test/engine.test.js` |
+| Trách nhiệm | Dữ liệu, model, train, đo đạc, tiến trình nhận diện | Engine C#, lưu board, gọi tiến trình AI, giải toán, đóng gói | Giao diện WinUI và web, trải nghiệm viết, vẽ LaTeX và đồ thị |
+| Giao cho người khác | Dịch vụ nhận diện theo hợp đồng ở mục 3 | API C# cho app gọi; schema board | Bản dựng chạy được để cả nhóm thử |
+
+Cần biết trước khi nhận việc:
+
+- **App WinUI không gọi server Node.** App lưu board qua `BoardStore` (C#) trong `WbxEngine`. `server/` chỉ phục vụ web client.
+- **"Frontend" gồm hai giao diện.** WinUI là chính (PC trước), web là phụ.
+- `server/public/engine/ink.js` (web) và `WbxEngine/Ink` (C#) là **hai bản riêng** của cùng pipeline nét vẽ. Sửa hành vi nét ở một bên thì báo bên kia.
+
+## 3. Hợp đồng giao tiếp (chốt đầu tiên)
+
+Đây là **đề xuất**, B và A cùng chốt ở mốc M1. Sau đó muốn đổi phải được cả hai bên đồng ý.
+
+### 3.1. Backend (B) ↔ Dịch vụ AI (A)
+
+Tiến trình Python local. Đề xuất trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web).
+
+- **Mã hóa UTF-8** ở cả hai đầu. Console Windows mặc định cp1252, nên phía Python phải `reconfigure(encoding="utf-8")` cho stdin và stdout.
+- **Tên trường camelCase, tên công cụ viết thường** (`pen`, `eraser`, `highlighter`). `BoardJson`/`StrokeJson` trong C# hiện ghi **PascalCase** (`Points`, `"Pen"`), nên B phải đặt tùy chọn serialize riêng cho yêu cầu này. A trả lỗi có `error.code` khi nhận sai định dạng.
+- `points` và `width` theo **tọa độ board**, không theo tọa độ màn hình (không nhân tỉ lệ zoom).
+
+Yêu cầu:
+
+```json
+{"v":1,"id":"req-1","op":"recognize",
+ "strokes":[{"tool":"pen","color":"#1f2328","width":3,"points":[[10,12,0,0.5],[14,18,8,0.6]]}]}
+```
+
+Trả về:
+
+```json
+{"v":1,"id":"req-1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4",
+ "confidence":null,"model":"texteller3-int8","ms":1100}
+```
+
+```json
+{"v":1,"id":"req-1","ok":false,"error":{"code":"timeout","message":"..."}}
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `strokes` | Cùng định dạng nét trong board (camelCase): `points` là `[x,y]` hoặc `[x,y,t,p]`. Gửi **đúng thứ tự vẽ**, gồm cả nét `eraser`, vì tẩy là tẩy theo điểm ảnh. |
+| `latex` | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`). |
+| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`). Hàm này mới được thử bằng `assert`, chưa thử với app. |
+| `confidence` | `null` cho đến khi A làm được; model hiện chưa trả độ tin cậy. |
+
+**Dịch vụ AI tự dựng ảnh từ nét vẽ.** Số đo hiện có được đo trên ảnh PNG đã cắt bằng `crop_ink` (`prepare.py`). Dựng ảnh từ nét của app là đường đi khác (độ dày bút, lề, nền), nên **phải đo lại**.
+
+### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
+
+Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạn hiện có: tối đa 500 object, `props` tối đa 32 KB.
+
+```json
+{"id":"o1","type":"latex",
+ "props":{"latex":"3 . 4","latexCompute":"3\\cdot 4","x":120,"y":80,"width":160,"height":48,
+          "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
+```
+
+API C# do B cung cấp cho C (tên tạm): `RecognizeAsync(strokes, cancellationToken)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện.
+
+### 3.3. Bản giả lập (mock)
+
+A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợp đồng. Nhờ đó B và C làm song song, không chờ model.
+
+## 4. Việc của A — Hệ thống nhận diện AI (`AI/`)
+
+### Hiện trạng đã đo
+
+| | |
+|---|---|
+| Model dẫn đầu | TexTeller3 int8 (ONNX, CPU), khoảng 304 MB trên đĩa |
+| Độ đúng `test`, nhóm cơ bản | **209/251 = 83,3%** (khoảng tin cậy 95%: 78,2–87,4) |
+| Gồm cả kiểu `*`, `^`, `:` (tham khảo) | 230/286 = 80,4% |
+| Yếu nhất trong các kiểu đủ mẫu | Chia `/` 20/27, mũ viết nhỏ 35/46 |
+| Tốc độ, RAM đỉnh | khoảng 1,1 s mỗi công thức, 0,7 GB (đo trên `dev`); thời gian khởi động chưa đo |
+| So sánh trên `dev` | PP-FormulaNet-L và pix2text-mfr kém rõ rệt |
+
+### Việc cần làm (theo thứ tự)
+
+1. **Chuyển `tools/hwr_bench/` vào `AI/`.**
+   - `bench.py` (`DATA`) và `prepare.py` (thư mục mặc định) tính đường dẫn theo `parents[2]`, cần sửa theo vị trí mới.
+   - Đổi các dòng `tools/hwr_bench/.venv`, `models/` trong `.gitignore`.
+   - Tạo lại venv (venv không di chuyển được).
+   - Xong khi: `metric.py`, `normalize.py` tự kiểm đạt và `report --split dev --norm` ra đúng số cũ (69/85).
+2. **Kiểm giấy phép TexTeller** (mã nguồn và trọng số int8) trước khi đưa vào sản phẩm. Hiện **chưa kiểm**; chú thích trong `download.py` chưa được đối chiếu với nguồn gốc.
+3. **Viết mock**, rồi **dịch vụ nhận diện** theo mục 3.1: dựng ảnh từ nét, chạy model, hậu xử lý.
+4. **Đo lại** trên ảnh dựng từ nét của app.
+5. **Thu dữ liệu:**
+   - Khoảng 200 mẫu mới (ít nhất 25 mẫu mỗi kiểu), có cột **người viết**, thập phân dùng `,`.
+   - Ưu tiên chia `:`, mũ `^`, nhân viết liền, nhân `.`. Nên lưu cả nét vẽ, không chỉ ảnh.
+   - Làm **tập `test` mới**: tập hiện tại đã dùng xong cho cấu hình này.
+6. **Làm lại các kiểu đang tạm loại** `*`, `^`, `:` (`SKIP_STYLES` trong `bench.py`).
+7. **Cải thiện model** cho lỗi đọc nhầm chữ số và gạch `/` viết thẳng bị đọc thành `1`. Cần GPU. Chỉ làm sau khi chốt tiêu chí đạt (mục 8).
+
+Quy tắc đo: chỉnh trên `dev`, đo `test` một lần, không sửa quy tắc theo lỗi trên `test`. Không train trên bộ mẫu đang dùng để đo.
+
+### Cần nhận bàn giao
+
+`data/user_samples/` **không nằm trong git**: file zip gốc, `labels.tsv`, `labels_review.tsv`, và đặc biệt `fixes.tsv`, `styles.tsv` (nhãn sửa và kiểu viết, làm bằng tay). Chép tay cả thư mục cho A và giữ một bản sao lưu.
+
+Cài đặt (Python 3.13; chuỗi lệnh này chưa được thử trên máy mới):
+
+```powershell
+cd tools\hwr_bench
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python download.py texteller
+.\.venv\Scripts\python prepare.py
+.\.venv\Scripts\python bench.py run texteller --split dev
+.\.venv\Scripts\python bench.py report --split dev --norm
+```
+
+## 5. Việc của B — Backend & tính năng
+
+1. Cùng A chốt hợp đồng 3.1; cùng C chốt 3.2.
+2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
+3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
+4. **Giải toán bằng SymPy** (`solver/`): rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng.
+5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được).
+6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
+7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
+8. Khối 3D: phần suy ra hình từ nét phác. Làm sau đồ thị.
+
+Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.Tests` (Node ≥ 20, .NET 10 SDK). Lệnh `dotnet` chưa được chạy lại khi lập tài liệu.
+
+## 6. Việc của C — Frontend
+
+1. **Kiểm phần đã có trên máy thật:** vẽ bằng bút, đo độ trễ p95 (mục tiêu ≤ 35 ms); thử trình chiếu, đổi tên và xóa board.
+2. **Luồng nhận diện** (phím `R`, hiện chỉ báo "sắp có"):
+   - khoanh vùng nét cần nhận diện;
+   - trạng thái đang xử lý (khoảng 1 giây trở lên), hủy được;
+   - xem kết quả, **sửa tay hoặc gõ LaTeX** khi sai;
+   - thông báo rõ khi AI không chạy được.
+3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
+4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B).
+5. Khối 3D (sau đồ thị); công nghệ chưa chốt.
+6. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
+
+Giữ nguyên: design "WhiteBoardX Design System", `docs/input-map.md`, mọi chuỗi mới có cả Việt và Anh (`Strings.cs`, `i18n.js`).
+
+Kiểm tra: `dotnet build win-app/Wbx.App`, chạy thử app và web.
+
+## 7. Mốc phối hợp
+
+Không đặt ngày; mốc sau phụ thuộc mốc trước.
+
+| Mốc | A | B | C | Xong khi |
+|---|---|---|---|---|
+| **M0** Chuẩn bị | Nhận dữ liệu, chạy lại được số đo | Chạy được test | Chạy được app và web | Cả ba build và test được trên máy mình |
+| **M1** Hợp đồng | Chuyển vào `AI/`, giao mock | Chốt 3.1, 3.2 | Chốt 3.2 | Mock trả lời đúng hợp đồng |
+| **M2** Nối thông | Dịch vụ thật | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX |
+| **M3** Chất lượng | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử | Sửa tay, vẽ LaTeX đủ dùng | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
+| **M4** Giải và đồ thị | Cải thiện model | SymPy, dữ liệu đồ thị | Đồ thị, thanh kéo | Viết hàm số → thấy đồ thị |
+| **M5** 3D | — | Suy hình | Hiển thị, xoay | Chốt phạm vi khi tới M4 |
+
+## 8. Cần chốt
+
+| # | Câu hỏi | Đề xuất |
+|---|---|---|
+| 1 | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)? | B sở hữu; C đề xuất thay đổi phần nét qua PR |
+| 2 | Có tiếp tục phát triển web client không? | Chỉ sửa lỗi, chưa thêm AI |
+| 3 | SymPy thuộc ai, chạy chung tiến trình với model không? | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào |
+| 4 | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)? | stdin/stdout cho bản đầu |
+| 5 | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không |
+| 6 | Tên và vị trí thư mục `solver/` | Thư mục gốc của repo |
+
+## 9. Quy tắc làm việc chung
+
+- Mỗi người một nhánh tách từ `develop` (`ai/…`, `be/…`, `fe/…`), gộp bằng Pull Request, người khác xem trước khi gộp.
+- Chỉ sửa trong thư mục mình sở hữu. Cần sửa phần của người khác thì mở PR cho họ duyệt.
+- Đổi hợp đồng ở mục 3: cập nhật tài liệu này trong cùng PR, cả hai bên đồng ý.
+- Chạy test và build trước khi gộp; lỗi thì ghi rõ, không bỏ qua (`CLAUDE.md §3`).
+- Commit theo Conventional Commits. Không commit `data/user_samples/`, model, venv, khóa bí mật.
+- Việc tiếp theo cho cả nhóm: cập nhật `README.md`, `RESEARCH.md`, `docs/DESIGN.md` theo quyết định mới.
