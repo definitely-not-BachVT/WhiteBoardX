@@ -1,7 +1,7 @@
 """Đo model nhận diện công thức (ONNX, CPU) trên bộ mẫu đã chuẩn hóa.
 
   python bench.py run MODEL [--variant none] [--split dev|test|sample] [--threads N]
-  python bench.py report [--split dev]
+  python bench.py report [--split dev] [--norm]
 Mỗi lần "run" là một tiến trình riêng nên đỉnh RAM là của đúng model đó.
 """
 import argparse
@@ -22,6 +22,7 @@ from tokenizers import Tokenizer
 
 from download import MODELS, MODELS_DIR
 from metric import cer, compare
+from normalize import fix
 from prepare import read_tsv, read_tsv_headerless, read_zip, write_tsv
 
 DATA = Path(__file__).resolve().parents[2] / "data"
@@ -235,6 +236,7 @@ def report(args):
     manifest = [r for r in read_tsv(PROCESSED / "manifest.tsv") if r["split"] == args.split]
     labels = {r["file"]: r for r in manifest}
     groups = subsets(manifest)
+    print("chế độ:", "đã hậu xử lý (normalize.fix)" if args.norm else "đầu ra thô của model")
     print("run | " + " | ".join(f"{g} ok% (+dot%) [n={len(f)}]" for g, f in groups.items())
           + " | CER latex | p50 ms | p95 ms | RAM MB")
     by_style = collections.defaultdict(list)  # kiểu viết -> file sạch có kiểu đó
@@ -251,13 +253,14 @@ def report(args):
         if missing:
             print(f"{path.stem}: thiếu {len(missing)} mẫu, bỏ qua")
             continue
-        verdict = {f: compare(labels[f]["label"], preds[f]["pred"]) for f in labels}
+        texts = {f: fix(r["pred"]) if args.norm else r["pred"] for f, r in preds.items()}
+        verdict = {f: compare(labels[f]["label"], texts[f]) for f in labels}
         cells = [path.stem.replace(f"__{args.split}", "")]
         for files in groups.values():
             n = max(1, len(files))
             count = collections.Counter(verdict[f] for f in files)
             cells.append(f"{100 * count['ok'] / n:.1f} (+{100 * count['dot'] / n:.1f}) ok={count['ok']}")
-        rates = [cer(r["label"], preds[f]["pred"]) for f, r in labels.items() if r["label_type"] == "latex"]
+        rates = [cer(r["label"], texts[f]) for f, r in labels.items() if r["label_type"] == "latex"]
         times = [int(r["ms"]) for r in preds.values()]
         ram = json.loads(path.with_suffix(".json").read_text())["peak_ram_mb"]
         cells += [f"{100 * np.mean(rates):.1f}%" if rates else "-",
@@ -283,6 +286,7 @@ def main():
     r.add_argument("--limit", type=int, help="chỉ chạy N mẫu đầu (đo thử thời gian)")
     p = commands.add_parser("report")
     p.add_argument("--split", default="dev", choices=["dev", "test"])
+    p.add_argument("--norm", action="store_true", help="chấm sau khi hậu xử lý bằng normalize.fix")
     args = parser.parse_args()
     run(args) if args.command == "run" else report(args)
 
