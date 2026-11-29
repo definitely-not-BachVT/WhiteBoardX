@@ -212,6 +212,8 @@ public sealed class AiService : IDisposable
         if (_disposed) return;
         _disposed = true;
         Kill(_proc);
+        // Kill không đồng bộ: chờ thoát hẳn để tiến trình không còn giữ thư mục làm việc.
+        try { _proc?.WaitForExit(2000); } catch (Exception) { }
         _proc?.Dispose();
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WbxEngine.Ink;
 
 namespace WbxEngine.Board;
 
@@ -39,11 +40,44 @@ public static class LatexObject
             .ToDictionary(p => p.Name, p => p.Value.Clone()),
     };
 
+    private static readonly (string Open, string Close)[] Delimiters =
+        [(@"\[", @"\]"), (@"\(", @"\)"), ("$$", "$$"), ("$", "$")];
+
+    /// <summary>Bỏ cặp dấu toán bao ngoài — model luôn bọc đầu ra; board chỉ lưu phần trong.</summary>
+    public static string StripDelimiters(string latex)
+    {
+        string s = latex.Trim();
+        foreach (var (open, close) in Delimiters)
+            if (s.Length >= open.Length + close.Length && s.StartsWith(open, StringComparison.Ordinal)
+                && s.EndsWith(close, StringComparison.Ordinal))
+                return s[open.Length..^close.Length].Trim();
+        return s;
+    }
+
+    public static Rect2 Bounds(LatexProps p) => new(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
+
+    /// <summary>Lượng nội dung để chọn bản thắng khi lưu xung đột: công thức tính bằng số nét nó đã thay.</summary>
+    public static int ContentWeight(int strokeCount, IEnumerable<ObjectJson> objects) =>
+        strokeCount + objects.Sum(o => Math.Max(1, Read(o)?.SourceStrokeIds?.Count ?? 0));
+
+    /// <summary>Object latex trên cùng chứa điểm (tọa độ board), hoặc null.</summary>
+    public static ObjectJson? HitTest(IReadOnlyList<ObjectJson> objects, double x, double y)
+    {
+        for (int i = objects.Count - 1; i >= 0; i--)
+            if (Read(objects[i]) is { } p && Bounds(p).Contains(x, y))
+                return objects[i];
+        return null;
+    }
+
     /// <summary>null nếu không phải object latex hoặc props hỏng (file board sửa tay).</summary>
     public static LatexProps? Read(ObjectJson obj)
     {
         if (obj.Type != Type) return null;
-        try { return JsonSerializer.SerializeToElement(obj.Props).Deserialize<LatexProps>(Camel); }
+        try
+        {
+            var props = JsonSerializer.SerializeToElement(obj.Props).Deserialize<LatexProps>(Camel);
+            return props?.Latex is null ? null : props;
+        }
         catch (JsonException) { return null; }
     }
 }
