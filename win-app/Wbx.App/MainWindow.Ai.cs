@@ -23,7 +23,8 @@ namespace Wbx.App;
 
 /// <summary>
 /// Nhận diện công thức (design "07 · AI pattern"): R → khoanh chữ nhật → thẻ gợi ý (Chấp nhận / Sửa / Bỏ qua);
-/// chấp nhận thì nét bút được thay bằng object "latex". Chạm vào công thức để chọn, chạm đúp để sửa.
+/// chấp nhận thì nét bút được thay bằng object "latex". Chạm vào công thức để chọn (Giải / Sửa / Xoá),
+/// chạm đúp để sửa.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -63,6 +64,7 @@ public sealed partial class MainWindow
         _objectBar = FloatingCard();
         _editor = FloatingCard();
         AutomationProperties.SetLiveSetting(_aiCard, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(_objectBar, AutomationLiveSetting.Polite);
         BuildGhost();
         return _aiLayer;
     }
@@ -236,11 +238,12 @@ public sealed partial class MainWindow
         _overlay.Invalidate();
     }
 
-    /// <summary>Esc: ô sửa → nhận diện đang dở → bỏ chọn công thức.</summary>
+    /// <summary>Esc: ô sửa → nhận diện đang dở → phép giải đang chờ → bỏ chọn công thức.</summary>
     private bool CloseAi()
     {
         if (EditorOpen) { CloseEditor(); return true; }
         if (_selecting || _rec is not null) { DismissAi(); return true; }
+        if (_solving is not null) { CancelSolve(); MarkFrame(); return true; }
         if (_selectedId is null) return false;
         _selectedId = null;
         MarkFrame();
@@ -282,7 +285,7 @@ public sealed partial class MainWindow
             props.Latex = text;
             props.LatexCompute = "";
             props.Edited = true;
-            props.Result = null;
+            (props.Result, props.ResultWidth, props.ResultHeight) = (null, 0, 0); // kết quả cũ không còn đúng
             if (_engine.UpdateObject(LatexObject.Create(id, props))) ScheduleSave();
             MarkFrame();
         });
@@ -360,13 +363,31 @@ public sealed partial class MainWindow
     {
         var props = SelectedProps();
         if (props is null) { _selectedId = null; _objectBar.Visibility = Visibility.Collapsed; return; }
-        if (_objectBar.Tag as string != _selectedId + L.Vi) // chỉ dựng lại khi đổi công thức/ngôn ngữ (giữ focus)
+        bool busy = _solving?.Id == _selectedId;
+        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result);
+        bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
+        if (changed)
         {
-            _objectBar.Tag = _selectedId + L.Vi;
-            _objectBar.Child = Row(CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
-                CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            _objectBar.Tag = tag;
+            if (busy)
+            {
+                var status = Ui.Text(L.T("solving"), 14, Tok.Ink);
+                status.Margin = new Thickness(8, 0, 4, 0);
+                _objectBar.Child = Row(status,
+                    CardButton(L.T("cancel"), () => { CancelSolve(); MarkFrame(); }, tip: L.T("cancel") + " · Esc"));
+            }
+            else
+                _objectBar.Child = Row(
+                    CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
+                    CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
+                    CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái và kết quả qua thanh này.
+            AutomationProperties.SetName(_objectBar, busy ? L.T("solving")
+                : props.Result is { } result ? L.T("resultName", result) : props.Latex);
         }
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
+        if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
+            peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void OpenEditor(string latex, Rect2 anchor, Action<string> save)
@@ -468,8 +489,12 @@ public sealed partial class MainWindow
     private static void DrawObjects(CanvasDrawingSession s, IReadOnlyList<ObjectJson> objects)
     {
         foreach (var obj in objects)
-            if (LatexObject.Read(obj) is { Width: > 0, Height: > 0 } p)
-                MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
+        {
+            if (LatexObject.Read(obj) is not { Width: > 0, Height: > 0 } p) continue;
+            MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
+            if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
+                MathRenderer.Draw(s, p.Result!, new Rect(r.X0, r.Y0, r.Width, r.Height), Tok.C(0xFF1D5BD6));
+        }
     }
 
     /// <summary>Khung khoanh, vùng đang nhận diện và công thức đang chọn (vẽ ở overlay, tọa độ board).</summary>

@@ -572,7 +572,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
         p.Children.Add(MenuHeader("AI"));
         p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.Ink, ToggleRecognize));
-        p.Children.Add(MenuItem(Ico.Solve, L.T("soonTag", L.T("solve")), "S", Tok.InkSoft, () => ShowSoon("solve")));
+        p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.Ink, SolveSelected));
         p.Children.Add(MenuItem(Ico.Solid3D, L.T("soonTag", L.T("solid")), "G", Tok.InkSoft, () => ShowSoon("solid")));
         p.Children.Add(MenuHeader(L.T("system")));
         p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));

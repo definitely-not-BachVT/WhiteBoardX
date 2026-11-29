@@ -541,7 +541,7 @@ public sealed partial class MainWindow : Window
             case VirtualKey.R when !ctrl: ToggleRecognize(); break;
             case VirtualKey.Enter when _rec?.Latex is not null && !EditorOpen: AcceptRecognition(); break;
             case VirtualKey.Delete when _selectedId is not null && _sidebar.Visibility != Visibility.Visible: DeleteSelected(); break;
-            case VirtualKey.S when !ctrl: ShowSoon("solve"); break;
+            case VirtualKey.S when !ctrl: SolveSelected(); break;
             case VirtualKey.G when !ctrl: ShowSoon("solid"); break;
 
             case VirtualKey.Number1 or VirtualKey.NumberPad1 when shift: ViewFit(); break;
@@ -647,6 +647,7 @@ public sealed partial class MainWindow : Window
         _saveFailures = 0;
         _live = null;
         DismissAi();
+        CancelSolve();
         _selectedId = null;
         _title.Text = doc.Name;
         _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), doc.Objects);
