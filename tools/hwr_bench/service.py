@@ -1,9 +1,12 @@
-"""Dịch vụ nhận diện cho app: mỗi dòng stdin một yêu cầu JSON, mỗi dòng stdout một trả lời JSON.
+"""Dịch vụ nhận diện và tính cho app: mỗi dòng stdin một yêu cầu JSON, mỗi dòng stdout một trả lời JSON.
 
   {"v":1,"id":"r1","op":"ping"}
   {"v":1,"id":"r2","op":"recognize","image":"C:/.../sel.png"}
     -> {"v":1,"id":"r2","ok":true,"latex":"...","latexCompute":"...","model":"texteller3-int8","ms":1100}
-  Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"bad_request|not_found|internal","message":"..."}}
+  {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
+    -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
+  Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
+       code: bad_request, not_found, internal; riêng solve thêm unsupported, ambiguous, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json
@@ -14,14 +17,24 @@ from PIL import Image
 
 from normalize import fix, for_compute
 from recognizer import Recognizer, flatten
+from solver import Worker
 
 MODEL_NAME = "texteller3-int8"
 
 
-def handle(req, model):
+def handle(req, model, solver):
     op = req.get("op")
     if op == "ping":
         return {}
+    if op == "solve":
+        latex = req.get("latex")
+        if not isinstance(latex, str):
+            return {"error": ("bad_request", "latex must be a string")}
+        started = time.perf_counter()
+        body = solver.solve(latex)
+        if "error" in body:
+            return body
+        return {**body, "ms": round((time.perf_counter() - started) * 1000)}
     if op == "recognize":
         path = req.get("image")
         if not isinstance(path, str):
@@ -53,6 +66,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     started = time.perf_counter()
     model = Recognizer("texteller")
+    solver = Worker()
+    solver.start()  # nạp SymPy ở nền, để lần giải đầu không phải chờ
     print(json.dumps({"v": 1, "ready": True, "ms": round((time.perf_counter() - started) * 1000)}), flush=True)
     for line in sys.stdin:
         if not line.strip():
@@ -63,7 +78,7 @@ def main():
             if not isinstance(req, dict):
                 raise ValueError("request must be a JSON object")
             req_id = req.get("id")
-            body = handle(req, model)
+            body = handle(req, model, solver)
         except ValueError as e:  # gồm cả JSONDecodeError
             body = {"error": ("bad_request", str(e))}
         except Exception as e:  # một ảnh hỏng không được làm chết dịch vụ
