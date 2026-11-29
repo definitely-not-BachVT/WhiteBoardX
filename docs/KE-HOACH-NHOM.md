@@ -33,38 +33,42 @@ Cần biết trước khi nhận việc:
 
 ### 3.1. Backend (B) ↔ Dịch vụ AI (A)
 
-Tiến trình Python local. Đề xuất trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web).
+**Đã làm** (`tools/hwr_bench/service.py`, `WbxEngine/Ai/AiService.cs`). Tiến trình Python local, trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web), **mã hóa UTF-8** ở cả hai đầu. Khi sẵn sàng, dịch vụ in `{"v":1,"ready":true,"ms":N}`. Dịch vụ xử lý lần lượt từng yêu cầu; app chờ tối đa 20 s mỗi yêu cầu.
 
-- **Mã hóa UTF-8** ở cả hai đầu. Console Windows mặc định cp1252, nên phía Python phải `reconfigure(encoding="utf-8")` cho stdin và stdout.
-- **Tên trường camelCase, tên công cụ viết thường** (`pen`, `eraser`, `highlighter`). `BoardJson`/`StrokeJson` trong C# hiện ghi **PascalCase** (`Points`, `"Pen"`), nên B phải đặt tùy chọn serialize riêng cho yêu cầu này. A trả lỗi có `error.code` khi nhận sai định dạng.
-- `points` và `width` theo **tọa độ board**, không theo tọa độ màn hình (không nhân tỉ lệ zoom).
+**App tự dựng ảnh PNG** từ các nét được khoanh (nền trắng, chừa lề theo độ dày bút, tối đa 2× và 2048 px) rồi gửi **đường dẫn ảnh**, không gửi nét vẽ.
 
-Yêu cầu:
+Đo trên ảnh do app dựng (2026-11-29, 20 công thức, 1 người viết): đúng 18/20 theo cách chấm của `bench.py`, 15/20 khi phân biệt `,` với `.`, giải ra đúng 15/20; trung vị 1,3 s mỗi công thức. Phép đo chạy trên bản sao app đã vá lỗi dựng thẻ gợi ý (bản trong repo chưa sửa).
 
-```json
-{"v":1,"id":"req-1","op":"recognize",
- "strokes":[{"tool":"pen","color":"#1f2328","width":3,"points":[[10,12,0,0.5],[14,18,8,0.6]]}]}
-```
-
-Trả về:
+Nhận diện:
 
 ```json
-{"v":1,"id":"req-1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4",
- "confidence":null,"model":"texteller3-int8","ms":1100}
+{"v":1,"id":"r1","op":"recognize","image":"C:/.../wbx-sel.png"}
+{"v":1,"id":"r1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4","model":"texteller3-int8","ms":1100}
 ```
+
+Giải / tính:
 
 ```json
-{"v":1,"id":"req-1","ok":false,"error":{"code":"timeout","message":"..."}}
+{"v":1,"id":"r2","op":"solve","latex":"x+2=5"}
+{"v":1,"id":"r2","ok":true,"result":"x = 3","ms":40}
 ```
 
-| Trường         | Ý nghĩa                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `strokes`      | Cùng định dạng nét trong board (camelCase): `points` là `[x,y]` hoặc `[x,y,t,p]`. Gửi **đúng thứ tự vẽ**, gồm cả nét `eraser`, vì tẩy là tẩy theo điểm ảnh. |
-| `latex`        | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`).                                                                                                     |
-| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`). Hàm này mới được thử bằng `assert`, chưa thử với app.                                  |
-| `confidence`   | `null` cho đến khi A làm được; model hiện chưa trả độ tin cậy.                                                                                              |
+Lỗi:
 
-**Dịch vụ AI tự dựng ảnh từ nét vẽ.** Số đo hiện có được đo trên ảnh PNG đã cắt bằng `crop_ink` (`prepare.py`). Dựng ảnh từ nét của app là đường đi khác (độ dày bút, lề, nền), nên **phải đo lại**.
+```json
+{"v":1,"id":"r2","ok":false,"error":{"code":"unsupported","message":"..."}}
+```
+
+| Trường         | Ý nghĩa                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `image`        | Đường dẫn ảnh PNG do app tạo; app xoá sau khi nhận trả lời.                                               |
+| `latex` (trả)  | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`).                                                   |
+| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`).                                      |
+| `latex` (gửi)  | Cho `solve`: chuỗi tính hoặc chuỗi hiển thị, dịch vụ tự áp quy ước.                                       |
+| `result`       | LaTeX của kết quả.                                                                                        |
+| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
+
+`solve` hỗ trợ số học, rút gọn và phương trình một ẩn trên số thực; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
 
 ### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
 
@@ -76,7 +80,7 @@ Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạ
           "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
 ```
 
-API C# do B cung cấp cho C (tên tạm): `RecognizeAsync(strokes, cancellationToken)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện.
+API C# (`AiService`): `RecognizeAsync(pngPath, ct)` và `SolveAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
 
 ### 3.3. Bản giả lập (mock)
 
