@@ -77,8 +77,6 @@ public static class L
         ["solvePick"] = ("Chạm vào một công thức trên bảng rồi bấm S", "Tap a formula on the board, then press S"),
         ["solveUnsupported"] = ("Chưa tính được dạng này. Hỗ trợ: số học, rút gọn, phương trình một ẩn.",
                                 "Can't solve this form yet. Supported: arithmetic, simplifying, one-unknown equations."),
-        ["solveAmbiguous"] = ("Hỗn số hay phép nhân? Viết + hoặc . giữa số và phân số rồi giải lại.",
-                              "Mixed number or product? Put + or . between the number and the fraction, then solve again."),
         ["solveUndefined"] = ("Không xác định trên số thực (chia cho 0 hoặc căn bậc chẵn của số âm).",
                               "Undefined over the reals (division by zero or even root of a negative number)."),
         ["solveTooLarge"] = ("Số hoặc kết quả quá lớn để hiển thị.", "The numbers or the result are too large to show."),

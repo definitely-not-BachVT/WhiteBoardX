@@ -6,7 +6,7 @@
   {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
     -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
   Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
-       code: bad_request, not_found, internal; riêng solve thêm unsupported, ambiguous, undefined, too_large, timeout
+       code: bad_request, not_found, internal; riêng solve thêm unsupported, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json

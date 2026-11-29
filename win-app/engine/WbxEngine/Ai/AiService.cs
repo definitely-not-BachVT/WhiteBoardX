@@ -24,8 +24,8 @@ public sealed class AiReply
 public sealed class AiError
 {
     /// <summary>
-    /// Từ dịch vụ: bad_request, not_found, internal; giải toán thêm unsupported, ambiguous, undefined, too_large,
-    /// timeout. Từ client: unavailable, timeout, cancelled, crashed.
+    /// Từ dịch vụ: bad_request, not_found, internal; giải toán thêm unsupported, undefined, too_large, timeout.
+    /// Từ client: unavailable, timeout, cancelled, crashed.
     /// </summary>
     public string Code { get; init; } = "";
     public string Message { get; init; } = "";

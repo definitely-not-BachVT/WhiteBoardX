@@ -76,7 +76,6 @@ public sealed partial class MainWindow
         var key = error?.Code switch
         {
             "unsupported" => "solveUnsupported",
-            "ambiguous" => "solveAmbiguous",
             "undefined" => "solveUndefined",
             "too_large" => "solveTooLarge",
             "timeout" => "solveTimeout",

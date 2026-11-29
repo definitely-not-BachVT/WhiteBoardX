@@ -1,11 +1,11 @@
 """Tính biểu thức LaTeX bằng SymPy (lệnh "solve" của service.py). Chạy trực tiếp file này để tự kiểm tra.
 
-solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: unsupported, ambiguous, undefined, too_large.
+solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: unsupported, undefined, too_large.
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
 Hỗ trợ: số học (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương trình một ẩn trên tập số thực.
-Quy ước: '.' là nhân, ',' là dấu thập phân.
+Quy ước: '.' là nhân, ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi cả ba số đều nguyên dương.
 """
 import multiprocessing
 import os
@@ -23,8 +23,12 @@ LONG = 10**30      # số nguyên lớn hơn mức này hiện dạng gần đú
 
 # metric.parse() nối các dòng và các số cách nhau bởi lệnh khoảng trắng → từ chối thay vì tính sai.
 _UNSUPPORTED = re.compile(r"\\\\|\\begin|&|\d\s*(?:\\q?quad|\\[,;: ]|~)\s*\d")
-# "2\frac{1}{3}" có thể là hỗn số (2 + 1/3) hoặc phép nhân: không đoán.
-_MIXED = re.compile(r"\d\s*\\[dt]?frac\s*\{\s*\d+\s*\}\s*\{\s*\d+\s*\}")
+# Ứng viên hỗn số a\frac{b}{c}. a bắt trọn cả phần thập phân (để "2,5\frac.." không thành hỗn số 5);
+# '.' không thuộc số vì là phép nhân; root bắt "\sqrt5\frac..", ở đó 5 là đối số của căn.
+_MIXED = re.compile(r"(?P<root>\\sqrt\s*(?:\[[^\]]*\]\s*)?)?"
+                    r"(?P<a>\d(?:\s*(?:\{\s*,\s*\}|,)?\s*\d)*)"
+                    r"(?:\s|~|\\[,;:! ])*"  # khoảng trắng mảnh giữa a và phân số vẫn là viết liền
+                    r"\\[dt]?frac\s*\{(?P<b>\s*\d[\d\s]*)\}\s*\{(?P<c>\s*\d[\d\s]*)\}")
 # Như TeX: "\frac13" là 1/3, "x^23" là x² rồi tới 3 (metric.parse() sẽ gộp hai chữ số).
 _SHORT_ARGS = ((re.compile(r"(\\[dt]?frac)\s*(\d)\s*(\d)"), r"\1{\2}{\3}"),
                (re.compile(r"(\\[dt]?frac)\s*(\d)\s*(?=\{)"), r"\1{\2}"),
@@ -44,6 +48,14 @@ class _Fail(Exception):
     def __init__(self, code, message=""):
         super().__init__(message)
         self.code = code
+
+
+def _mixed(match):
+    """Hỗn số (a, b, c đều nguyên dương) -> "(a+b/c)"; còn lại giữ nguyên, tức là phép nhân."""
+    a, b, c = match["a"], match["b"], match["c"]
+    if match["root"] or "," in a or not all(re.search("[1-9]", n) for n in (a, b, c)):
+        return match.group()
+    return rf"({a}+\frac{{{b}}}{{{c}}})"
 
 
 class _Builder:
@@ -224,8 +236,7 @@ def _solve(latex):
         raise _Fail("unsupported", "multi-line or too long")
     for pattern, repl in _SHORT_ARGS:
         latex = pattern.sub(repl, latex)
-    if _MIXED.search(latex):
-        raise _Fail("ambiguous", "mixed number or product")
+    latex = _MIXED.sub(_mixed, latex)
     tree = parse(for_compute(latex))
     if tree is None:
         raise _Fail("unsupported", "cannot read the expression")
@@ -333,6 +344,26 @@ CASES = [
     (r"\sqrt{8}+\sqrt{2}=", r"= 3 \sqrt{2} \approx 4,2426"),
     (r"\sqrt[3]{-8}", "= -2"),
     (r"5^3-8^2", "= 61"),
+    # Hỗn số: chỉ khi a, b, c đều là số nguyên dương viết liền nhau
+    (r"5\frac{1}{2}", r"= \frac{11}{2} = 5,5"),
+    (r"3\frac25-1\frac{1}{5}=", r"= \frac{11}{5} = 2,2"),
+    (r"-1\frac{1}{2}+2", r"= \frac{1}{2} = 0,5"),
+    (r"2.5\frac{1}{2}", "= 11"),
+    (r"1 0\frac{1}{2}", r"= \frac{21}{2} = 10,5"),
+    (r"2\frac{1}{2}x=5", "x = 2"),
+    (r"5\,\frac{1}{2}", r"= \frac{11}{2} = 5,5"),
+    (r"5~\frac{1}{2}", r"= \frac{11}{2} = 5,5"),
+    # Còn lại là phép nhân
+    (r"5\frac{x}{2}=10", "x = 4"),
+    (r"x\frac{1}{2}=3", "x = 6"),
+    (r"5.\frac{1}{2}", r"= \frac{5}{2} = 2,5"),
+    (r"2,5\frac{1}{2}", "= 1,25"),
+    (r"2{,}5\frac{1}{2}", "= 1,25"),
+    (r"5\frac{0}{2}", "= 0"),
+    (r"5\frac{1+1}{4}", r"= \frac{5}{2} = 2,5"),
+    (r"5\left(\frac{1}{2}\right)", r"= \frac{5}{2} = 2,5"),
+    (r"5^{2}\frac{1}{5}", "= 5"),
+    (r"\sqrt4\frac{1}{2}", "= 1"),
     ("x+2=5", "x = 3"),
     ("8x-16=104", "x = 15"),
     ("3x=2", r"x = \frac{2}{3} \approx 0,6667"),
@@ -356,7 +387,7 @@ ERRORS = [
     ("1/0", "undefined"), (r"\sqrt{-4}", "undefined"), (r"\frac{x}{x-x}=1", "undefined"),
     ("9^{9^{9}}", "too_large"), ("((9^{999})^{999})^{999}", "too_large"),
     ("2x+3y=5", "unsupported"), (r"\begin{cases}x=1\\y=2\end{cases}", "unsupported"), (r"75 \\ 9", "unsupported"),
-    (r"3 \quad 4", "unsupported"), (r"2\frac{1}{2}", "ambiguous"), (r"\int x dx", "unsupported"),
+    (r"3 \quad 4", "unsupported"), (r"\int x dx", "unsupported"),
     (r"\sin x", "unsupported"), ("", "unsupported"), ("x+", "unsupported"),
     ("__import__('os')", "unsupported"), ("{" * 400, "unsupported"), ("1" * 600, "unsupported"),
 ]
