@@ -79,6 +79,8 @@ public sealed partial class MainWindow
         Grid.SetRow(host, 1);
         host.Children.Add(_committed);
         host.Children.Add(_overlay);
+        host.Children.Add(BuildAiLayer());
+        host.SizeChanged += (_, _) => PositionAiLayer();
         host.Children.Add(BuildZoomSlider());
         host.Children.Add(BuildSidebar());
         host.Children.Add(BuildToast());
@@ -245,6 +247,8 @@ public sealed partial class MainWindow
         UpdateLangButtons();
         SetSaveState(_saveState);
         SetTool(_tool);
+        RenderAiCard();
+        RenderObjectBar();
         if (_styleFlyout.Visibility == Visibility.Visible) RenderStyleFlyout();
         if (_moreMenu.Visibility == Visibility.Visible) RenderMoreMenu();
         if (_sidebar.Visibility == Visibility.Visible) RenderBoardList();
@@ -566,10 +570,10 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
-        p.Children.Add(MenuHeader(L.T("aiSoon")));
-        p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.InkSoft, () => ShowSoon("recognize")));
-        p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.InkSoft, () => ShowSoon("solve")));
-        p.Children.Add(MenuItem(Ico.Solid3D, L.T("solid"), "G", Tok.InkSoft, () => ShowSoon("solid")));
+        p.Children.Add(MenuHeader("AI"));
+        p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.Ink, ToggleRecognize));
+        p.Children.Add(MenuItem(Ico.Solve, L.T("soonTag", L.T("solve")), "S", Tok.InkSoft, () => ShowSoon("solve")));
+        p.Children.Add(MenuItem(Ico.Solid3D, L.T("soonTag", L.T("solid")), "G", Tok.InkSoft, () => ShowSoon("solid")));
         p.Children.Add(MenuHeader(L.T("system")));
         p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));
         p.Children.Add(MenuItem(Ico.Fullscreen, L.T("fullscreen"), "F", Tok.Ink, TogglePresentation));

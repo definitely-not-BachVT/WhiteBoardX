@@ -452,8 +452,9 @@ public sealed partial class MainWindow
                 (L.T("boards"), new[] { "Ctrl+B" }), (L.T("rRename"), new[] { "F2" }), (L.T("rDelete"), new[] { "Del" }) }),
             (L.T("gHistory"), false, new[] {
                 (L.T("rUndo"), new[] { "Ctrl+Z" }), (L.T("rRedo"), new[] { "Ctrl+Y", "Ctrl+Shift+Z" }) }),
-            (L.T("aiSoon"), true, new[] {
-                (L.T("recognize"), new[] { "R" }), (L.T("rSolve"), new[] { "S" }), (L.T("rSolid"), new[] { "G" }) }),
+            ("AI", false, new[] {
+                (L.T("recognize"), new[] { "R" }), (L.T("rAccept"), new[] { "Enter" }),
+                (L.T("soonTag", L.T("rSolve")), new[] { "S" }), (L.T("soonTag", L.T("rSolid")), new[] { "G" }) }),
             (L.T("gSystem"), false, new[] {
                 (L.T("rHelp"), new[] { "F1", "?" }), (L.T("rCloseDlg"), new[] { "Esc" }), (L.T("rQuit"), new[] { "Alt+F4" }) }),
         };

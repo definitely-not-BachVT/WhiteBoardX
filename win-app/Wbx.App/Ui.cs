@@ -40,6 +40,11 @@ internal static class Tok
     public static readonly SolidColorBrush AccentStrong = B(0xFF1748AB);
     public static readonly SolidColorBrush OnAccent = B(0xFFFFFFFF);
 
+    // Gợi ý AI (design "07 · AI pattern")
+    public static readonly SolidColorBrush Ghost = B(0xFF4A6FC2);
+    public static readonly SolidColorBrush GhostBg = B(0x0F1D5BD6);       // .06
+    public static readonly SolidColorBrush GhostLine = B(0x731D5BD6);     // .45
+
     // Trạng thái
     public static readonly SolidColorBrush Ok = B(0xFF0A7A4A);
     public static readonly SolidColorBrush OkSoft = B(0xFFE7F3EC);
