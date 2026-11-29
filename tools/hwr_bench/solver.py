@@ -5,7 +5,8 @@ solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: u
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
 Hỗ trợ: số học (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương trình một ẩn trên tập số thực.
-Quy ước: '.' là nhân, ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi cả ba số đều nguyên dương.
+Quy ước: '.' là nhân (trừ "0.5", xem normalize), ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi
+cả ba số đều nguyên dương.
 """
 import multiprocessing
 import os
@@ -236,8 +237,8 @@ def _solve(latex):
         raise _Fail("unsupported", "multi-line or too long")
     for pattern, repl in _SHORT_ARGS:
         latex = pattern.sub(repl, latex)
-    latex = _MIXED.sub(_mixed, latex)
-    tree = parse(for_compute(latex))
+    # for_compute() trước, để "0.5" đã thành "0,5" khi xét hỗn số.
+    tree = parse(_MIXED.sub(_mixed, for_compute(latex)))
     if tree is None:
         raise _Fail("unsupported", "cannot read the expression")
     builder = _Builder()
@@ -365,6 +366,11 @@ CASES = [
     (r"5^{2}\frac{1}{5}", "= 5"),
     (r"\sqrt4\frac{1}{2}", "= 1"),
     ("x+2=5", "x = 3"),
+    # "0.5" là số thập phân, kể cả khi model đọc nhầm dấu phẩy thành dấu chấm
+    ("0.5x+1=4", "x = 6"),
+    (r"0.5\frac{1}{2}", "= 0,25"),
+    ("2.0.5=", "= 1"),
+    ("10.5=", "= 50"),
     ("8x-16=104", "x = 15"),
     ("3x=2", r"x = \frac{2}{3} \approx 0,6667"),
     ("0,5x=2", "x = 4"),

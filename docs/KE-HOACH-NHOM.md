@@ -10,7 +10,7 @@
 - Nhận diện công thức **chạy local, không dùng cloud**. Đi kèm CPython riêng để chạy model và SymPy (SymPy chạy tiến trình con vì giấy phép LGPL; sản phẩm đóng mã nguồn).
 - Hiển thị LaTeX trong app WinUI **tự vẽ bằng Win2D**, không dùng WebView2 hay KaTeX.
 - Thứ tự tính năng AI: **nhận diện → đồ thị → 3D**.
-- Quy ước toán: dấu `.` là **nhân**, thập phân dùng `,`. Hiển thị **giữ kiểu viết** của người dùng, chỉ **chuẩn hóa khi tính toán**.
+- Quy ước toán: dấu `.` là **nhân**, thập phân dùng `,`; riêng `0.5` (số 0 đứng riêng trước dấu chấm) được hiểu là thập phân vì model hay đọc dấu phẩy thành dấu chấm. Hiển thị **giữ kiểu viết** của người dùng, chỉ **chuẩn hóa khi tính toán**.
 - Thuật ngữ giao diện: "Tẩy", "Bút dạ quang". Giao diện song ngữ Việt – Anh.
 
 ## 2. Ai sở hữu phần nào
@@ -37,7 +37,7 @@ Cần biết trước khi nhận việc:
 
 **App tự dựng ảnh PNG** từ các nét được khoanh (nền trắng, chừa lề theo độ dày bút, tối đa 2× và 2048 px) rồi gửi **đường dẫn ảnh**, không gửi nét vẽ.
 
-Đo trên ảnh do app dựng (2026-11-29, 20 công thức, 1 người viết): đúng 18/20 theo cách chấm của `bench.py`, 15/20 khi phân biệt `,` với `.`, giải ra đúng 15/20; trung vị 1,3 s mỗi công thức. Phép đo chạy trên bản sao app đã vá lỗi dựng thẻ gợi ý (bản trong repo chưa sửa).
+Đo trên ảnh do app dựng (2026-11-29, 20 công thức, 1 người viết): đúng 18/20 theo cách chấm của `bench.py`; 16/20 khi phân biệt `,` với `.` (đã tính quy tắc `0.5`), giải ra đúng 16/20; trung vị 1,1–1,3 s mỗi công thức.
 
 Nhận diện:
 
