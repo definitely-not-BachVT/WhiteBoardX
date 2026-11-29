@@ -50,6 +50,7 @@ public sealed partial class MainWindow
     private Canvas _aiLayer = null!; // không nền → không chặn bút ở ngoài các thẻ
     private Border _aiCard = null!, _objectBar = null!, _editor = null!;
     private Grid _ghost = null!;                // khung xem trước gợi ý
+    private StackPanel? _ghostHost;             // thẻ đang giữ _ghost
     private CanvasControl _ghostMath = null!;
     private TextBox _editorBox = null!;
     private Rect2 _editorAnchor;
@@ -334,13 +335,14 @@ public sealed partial class MainWindow
         else
         {
             // Một khung xem trước dùng lại: tháo khỏi thẻ cũ trước khi gắn vào thẻ mới.
-            (_ghost.Parent as Panel)?.Children.Remove(_ghost);
+            // Không dùng _ghost.Parent: thẻ cũ đã rời cây giao diện thì Parent có thể null dù vẫn đang giữ nó.
+            _ghostHost?.Children.Remove(_ghost);
             var box = MathRenderer.Box(latex);
             double k = Math.Min(0.3, 440 / Math.Max(1, box.Width)); // cỡ chữ 30, hẹp lại nếu quá dài
             _ghostMath.Width = box.Width * k + 8; // chừa 4 mỗi bên cho nét chữ nghiêng
             _ghostMath.Height = box.Height * k + 8;
             _ghostMath.Invalidate();
-            _aiCard.Child = new StackPanel
+            _aiCard.Child = _ghostHost = new StackPanel
             {
                 Spacing = 8,
                 Children =
