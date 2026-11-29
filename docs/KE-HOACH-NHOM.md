@@ -15,11 +15,11 @@
 
 ## 2. Ai sở hữu phần nào
 
-| | **A — AI** | **B — Backend & tính năng** | **C — Frontend** |
-|---|---|---|---|
-| Thư mục | `AI/` (mới) | `win-app/engine/`, `server/src/`, `server/test/store.test.js`, `solver/` (mới) | `win-app/Wbx.App/`, `server/public/`, `server/test/engine.test.js` |
-| Trách nhiệm | Dữ liệu, model, train, đo đạc, tiến trình nhận diện | Engine C#, lưu board, gọi tiến trình AI, giải toán, đóng gói | Giao diện WinUI và web, trải nghiệm viết, vẽ LaTeX và đồ thị |
-| Giao cho người khác | Dịch vụ nhận diện theo hợp đồng ở mục 3 | API C# cho app gọi; schema board | Bản dựng chạy được để cả nhóm thử |
+|                     | **A — AI**                                          | **B — Backend & tính năng**                                                    | **C — Frontend**                                                   |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Thư mục             | `AI/` (mới)                                         | `win-app/engine/`, `server/src/`, `server/test/store.test.js`, `solver/` (mới) | `win-app/Wbx.App/`, `server/public/`, `server/test/engine.test.js` |
+| Trách nhiệm         | Dữ liệu, model, train, đo đạc, tiến trình nhận diện | Engine C#, lưu board, gọi tiến trình AI, giải toán, đóng gói                   | Giao diện WinUI và web, trải nghiệm viết, vẽ LaTeX và đồ thị       |
+| Giao cho người khác | Dịch vụ nhận diện theo hợp đồng ở mục 3             | API C# cho app gọi; schema board                                               | Bản dựng chạy được để cả nhóm thử                                  |
 
 Cần biết trước khi nhận việc:
 
@@ -57,12 +57,12 @@ Trả về:
 {"v":1,"id":"req-1","ok":false,"error":{"code":"timeout","message":"..."}}
 ```
 
-| Trường | Ý nghĩa |
-|---|---|
-| `strokes` | Cùng định dạng nét trong board (camelCase): `points` là `[x,y]` hoặc `[x,y,t,p]`. Gửi **đúng thứ tự vẽ**, gồm cả nét `eraser`, vì tẩy là tẩy theo điểm ảnh. |
-| `latex` | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`). |
-| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`). Hàm này mới được thử bằng `assert`, chưa thử với app. |
-| `confidence` | `null` cho đến khi A làm được; model hiện chưa trả độ tin cậy. |
+| Trường         | Ý nghĩa                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strokes`      | Cùng định dạng nét trong board (camelCase): `points` là `[x,y]` hoặc `[x,y,t,p]`. Gửi **đúng thứ tự vẽ**, gồm cả nét `eraser`, vì tẩy là tẩy theo điểm ảnh. |
+| `latex`        | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`).                                                                                                     |
+| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`). Hàm này mới được thử bằng `assert`, chưa thử với app.                                  |
+| `confidence`   | `null` cho đến khi A làm được; model hiện chưa trả độ tin cậy.                                                                                              |
 
 **Dịch vụ AI tự dựng ảnh từ nét vẽ.** Số đo hiện có được đo trên ảnh PNG đã cắt bằng `crop_ink` (`prepare.py`). Dựng ảnh từ nét của app là đường đi khác (độ dày bút, lề, nền), nên **phải đo lại**.
 
@@ -86,14 +86,14 @@ A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợ
 
 ### Hiện trạng đã đo
 
-| | |
-|---|---|
-| Model dẫn đầu | TexTeller3 int8 (ONNX, CPU), khoảng 304 MB trên đĩa |
-| Độ đúng `test`, nhóm cơ bản | **209/251 = 83,3%** (khoảng tin cậy 95%: 78,2–87,4) |
-| Gồm cả kiểu `*`, `^`, `:` (tham khảo) | 230/286 = 80,4% |
-| Yếu nhất trong các kiểu đủ mẫu | Chia `/` 20/27, mũ viết nhỏ 35/46 |
-| Tốc độ, RAM đỉnh | khoảng 1,1 s mỗi công thức, 0,7 GB (đo trên `dev`); thời gian khởi động chưa đo |
-| So sánh trên `dev` | PP-FormulaNet-L và pix2text-mfr kém rõ rệt |
+|                                       |                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Model dẫn đầu                         | TexTeller3 int8 (ONNX, CPU), khoảng 304 MB trên đĩa                             |
+| Độ đúng `test`, nhóm cơ bản           | **209/251 = 83,3%** (khoảng tin cậy 95%: 78,2–87,4)                             |
+| Gồm cả kiểu `*`, `^`, `:` (tham khảo) | 230/286 = 80,4%                                                                 |
+| Yếu nhất trong các kiểu đủ mẫu        | Chia `/` 20/27, mũ viết nhỏ 35/46                                               |
+| Tốc độ, RAM đỉnh                      | khoảng 1,1 s mỗi công thức, 0,7 GB (đo trên `dev`); thời gian khởi động chưa đo |
+| So sánh trên `dev`                    | PP-FormulaNet-L và pix2text-mfr kém rõ rệt                                      |
 
 ### Việc cần làm (theo thứ tự)
 
@@ -164,25 +164,25 @@ Kiểm tra: `dotnet build win-app/Wbx.App`, chạy thử app và web.
 
 Không đặt ngày; mốc sau phụ thuộc mốc trước.
 
-| Mốc | A | B | C | Xong khi |
-|---|---|---|---|---|
-| **M0** Chuẩn bị | Nhận dữ liệu, chạy lại được số đo | Chạy được test | Chạy được app và web | Cả ba build và test được trên máy mình |
-| **M1** Hợp đồng | Chuyển vào `AI/`, giao mock | Chốt 3.1, 3.2 | Chốt 3.2 | Mock trả lời đúng hợp đồng |
-| **M2** Nối thông | Dịch vụ thật | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX |
-| **M3** Chất lượng | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử | Sửa tay, vẽ LaTeX đủ dùng | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
-| **M4** Giải và đồ thị | Cải thiện model | SymPy, dữ liệu đồ thị | Đồ thị, thanh kéo | Viết hàm số → thấy đồ thị |
-| **M5** 3D | — | Suy hình | Hiển thị, xoay | Chốt phạm vi khi tới M4 |
+| Mốc                   | A                                       | B                           | C                          | Xong khi                                                      |
+| --------------------- | --------------------------------------- | --------------------------- | -------------------------- | ------------------------------------------------------------- |
+| **M0** Chuẩn bị       | Nhận dữ liệu, chạy lại được số đo       | Chạy được test              | Chạy được app và web       | Cả ba build và test được trên máy mình                        |
+| **M1** Hợp đồng       | Chuyển vào `AI/`, giao mock             | Chốt 3.1, 3.2               | Chốt 3.2                   | Mock trả lời đúng hợp đồng                                    |
+| **M2** Nối thông      | Dịch vụ thật                            | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX               |
+| **M3** Chất lượng     | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử                | Sửa tay, vẽ LaTeX đủ dùng  | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
+| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị       | Đồ thị, thanh kéo          | Viết hàm số → thấy đồ thị                                     |
+| **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chốt phạm vi khi tới M4                                       |
 
 ## 8. Cần chốt
 
-| # | Câu hỏi | Đề xuất |
-|---|---|---|
-| 1 | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)? | B sở hữu; C đề xuất thay đổi phần nét qua PR |
-| 2 | Có tiếp tục phát triển web client không? | Chỉ sửa lỗi, chưa thêm AI |
-| 3 | SymPy thuộc ai, chạy chung tiến trình với model không? | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào |
-| 4 | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)? | stdin/stdout cho bản đầu |
-| 5 | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không |
-| 6 | Tên và vị trí thư mục `solver/` | Thư mục gốc của repo |
+| #   | Câu hỏi                                                                      | Đề xuất                                                                            |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)?                                  | B sở hữu; C đề xuất thay đổi phần nét qua PR                                       |
+| 2   | Có tiếp tục phát triển web client không?                                     | Chỉ sửa lỗi, chưa thêm AI                                                          |
+| 3   | SymPy thuộc ai, chạy chung tiến trình với model không?                       | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào |
+| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)?         | stdin/stdout cho bản đầu                                                           |
+| 5   | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không                           |
+| 6   | Tên và vị trí thư mục `solver/`                                              | Thư mục gốc của repo                                                               |
 
 ## 9. Quy tắc làm việc chung
 
