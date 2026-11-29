@@ -32,6 +32,12 @@ public class FormulaTests
     [InlineData(@"5^3-8^2 \geq 37,35 \times 11,35")]
     [InlineData(@"\sqrt[3]{x}\neq f'(x)^{\prime}+\log_2 8 \{ \Delta \ast \gamma \wedge \exists \div")]
     [InlineData(@"\left.\frac{1}{2}\right|_0^1 \, \mathrm{cm}")]
+    // Dạng kết quả của solver.py
+    [InlineData(@"x = \frac{2}{3} \approx 0,6667")]
+    [InlineData(@"y \in \left\{- \frac{7 \sqrt{3}}{3}; \frac{7 \sqrt{3}}{3}\right\}")]
+    [InlineData(@"x \in \mathbb{R}")]
+    [InlineData(@"x \neq 0, \; x \neq 1")]
+    [InlineData(@"= \left|{x}\right| + \sqrt[3]{x} + \operatorname{sign}{\left(x \right)} \approx 1,2 \cdot 10^{954}")]
     [InlineData("")]
     public void ParsesModelOutput_AndAllOpsAreFinite(string latex)
     {

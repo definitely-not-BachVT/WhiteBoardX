@@ -21,6 +21,9 @@ public sealed class LatexProps
     public string? Model { get; set; }
     /// <summary>Kết quả giải (LaTeX) từ phím S; null khi chưa giải.</summary>
     public string? Result { get; set; }
+    /// <summary>Khung vẽ kết quả, nằm ngay dưới công thức; 0 khi chưa có.</summary>
+    public double ResultWidth { get; set; }
+    public double ResultHeight { get; set; }
 }
 
 public static class LatexObject
@@ -54,7 +57,20 @@ public static class LatexObject
         return s;
     }
 
-    public static Rect2 Bounds(LatexProps p) => new(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
+    /// <summary>Khung cả object: công thức và kết quả (nếu có).</summary>
+    public static Rect2 Bounds(LatexProps p)
+    {
+        var formula = new Rect2(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
+        return ResultArea(p) is { } result ? formula.Union(result) : formula;
+    }
+
+    /// <summary>Chỗ vẽ kết quả giải, hoặc null khi chưa có.</summary>
+    public static Rect2? ResultArea(LatexProps p)
+    {
+        if (p.Result is null || !(p.ResultWidth > 0) || !(p.ResultHeight > 0)) return null;
+        double top = p.Y + p.Height + 0.15 * p.ResultHeight;
+        return new Rect2(p.X, top, p.X + p.ResultWidth, top + p.ResultHeight);
+    }
 
     /// <summary>Lượng nội dung để chọn bản thắng khi lưu xung đột: công thức tính bằng số nét nó đã thay.</summary>
     public static int ContentWeight(int strokeCount, IEnumerable<ObjectJson> objects) =>

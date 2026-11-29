@@ -19,6 +19,18 @@ public class SelectionAndObjectTests
         LatexObject.Create(id, new LatexProps { Latex = latex, X = x, Y = 0, Width = 50, Height = 20 });
 
     [Fact]
+    public void Bounds_IncludeResultBelowFormula()
+    {
+        var props = new LatexProps { Latex = "x+2=5", X = 10, Y = 20, Width = 50, Height = 20 };
+        Assert.Null(LatexObject.ResultArea(props));
+        (props.Result, props.ResultWidth, props.ResultHeight) = ("x = 3", 80, 20);
+        Assert.Equal(new Rect2(10, 43, 90, 63), LatexObject.ResultArea(props));
+        var obj = LatexObject.Create("f", props);
+        Assert.Equal(new Rect2(10, 20, 90, 63), LatexObject.Bounds(LatexObject.Read(obj)!)); // qua cả JSON
+        Assert.Equal("f", LatexObject.HitTest([obj], 80, 60)!.Id);                           // chạm vào kết quả
+    }
+
+    [Fact]
     public void ContentWeight_IsUnchangedWhenInkBecomesFormula()
     {
         var formula = LatexObject.Create("f", new LatexProps { Latex = "1+2", SourceStrokeIds = ["a", "b", "c", "d"] });

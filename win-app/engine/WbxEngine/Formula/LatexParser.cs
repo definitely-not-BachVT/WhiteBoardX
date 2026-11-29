@@ -191,6 +191,12 @@ public static class LatexParser
                     if (PeekCommand() is not { Name: "right" } right) throw new Unsupported();
                     _i += right.Length;
                     return new Fenced(left, body, Delimiter());
+                case "mathbb": // tập số, vd \mathbb{R} trong kết quả giải
+                    var set = RawGroup() switch
+                    {
+                        "N" => "ℕ", "Z" => "ℤ", "Q" => "ℚ", "R" => "ℝ", _ => throw new Unsupported(),
+                    };
+                    return new Symbol(set);
                 case "mathrm" or "text" or "operatorname":
                     return new Symbol(RawGroup(), name == "operatorname" ? Atom.Function : Atom.Ordinary);
                 default:

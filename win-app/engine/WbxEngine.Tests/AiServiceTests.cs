@@ -22,6 +22,11 @@ public class AiServiceTests : IDisposable
             if op == "badreply":
                 print(json.dumps({"v": 1, "id": req["id"], "ok": True, "ms": "not a number"}), flush=True)
                 continue
+            if op == "solve":
+                body = ({"ok": False, "error": {"code": "unsupported", "message": "no"}} if req["latex"] == "?"
+                        else {"ok": True, "result": "= " + req["latex"]})
+                print(json.dumps({"v": 1, "id": req["id"], **body}), flush=True)
+                continue
             out = {"v": 1, "id": req["id"], "ok": True, "latex": req.get("image", op), "latexCompute": "x", "ms": 1}
             print(json.dumps(out, ensure_ascii=False), flush=True)
         """;
@@ -60,6 +65,16 @@ public class AiServiceTests : IDisposable
         Assert.True(r.Ok, r.Error?.Message);
         Assert.Equal("C:/ảnh/bảng 1.png", r.Latex);
         Assert.Equal("x", r.LatexCompute);
+    }
+
+    [Fact]
+    public async Task Solve_ReturnsResultOrErrorCode()
+    {
+        using var ai = Service();
+        var r = await ai.SolveAsync(@"\frac{1}{2}");
+        Assert.True(r.Ok, r.Error?.Message);
+        Assert.Equal(@"= \frac{1}{2}", r.Result);
+        Assert.Equal("unsupported", (await ai.SolveAsync("?")).Error!.Code);
     }
 
     [Fact]

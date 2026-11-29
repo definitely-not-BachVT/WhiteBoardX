@@ -23,7 +23,10 @@ public sealed class AiReply
 
 public sealed class AiError
 {
-    /// <summary>Từ dịch vụ: bad_request, not_found, internal, parse, timeout (giải toán). Từ client: unavailable, timeout, cancelled, crashed.</summary>
+    /// <summary>
+    /// Từ dịch vụ: bad_request, not_found, internal; giải toán thêm unsupported, ambiguous, undefined, too_large,
+    /// timeout. Từ client: unavailable, timeout, cancelled, crashed.
+    /// </summary>
     public string Code { get; init; } = "";
     public string Message { get; init; } = "";
 }
@@ -34,7 +37,11 @@ public sealed class AiError
 /// </summary>
 public sealed class AiService : IDisposable
 {
-    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    // Dịch vụ xử lý lần lượt và một phép giải (kể cả đã hủy) giữ chỗ tối đa ~9 s: hạn phải đủ cho yêu cầu
+    // xếp hàng phía sau, nếu không client giết cả dịch vụ (phải nạp lại model) chỉ vì chờ.
+    // shortcut: Hủy chỉ ngừng chờ, Python vẫn tính nốt (tối đa 5 s); hủy liên tiếp nhiều phép nặng có thể vượt hạn
+    // và phải khởi động lại dịch vụ. Cần thì thêm op cancel hoặc xử lý giải toán ở luồng riêng.
+    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly string _python;
@@ -80,8 +87,9 @@ public sealed class AiService : IDisposable
     public Task<AiReply> RecognizeAsync(string pngPath, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "recognize", ["image"] = pngPath }, RequestTimeout, ct);
 
-    public Task<AiReply> SolveAsync(string latexCompute, CancellationToken ct = default) =>
-        SendAsync(new JsonObject { ["op"] = "solve", ["latex"] = latexCompute }, RequestTimeout, ct);
+    /// <summary>Nhận chuỗi tính hoặc chuỗi hiển thị: dịch vụ tự áp quy ước ('.' là nhân) lên cả hai.</summary>
+    public Task<AiReply> SolveAsync(string latex, CancellationToken ct = default) =>
+        SendAsync(new JsonObject { ["op"] = "solve", ["latex"] = latex }, RequestTimeout, ct);
 
     /// <summary>Gửi một yêu cầu (thêm v, id). Quá giờ thì giết tiến trình để lần sau khởi động sạch.</summary>
     public async Task<AiReply> SendAsync(JsonObject request, TimeSpan timeout, CancellationToken ct = default)
