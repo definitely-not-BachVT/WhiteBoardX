@@ -46,7 +46,7 @@ public sealed record StrokeSelection(IReadOnlyList<Stroke> Strokes, IReadOnlyLis
     }
 
     /// <summary>Tỉ lệ chiều dài nét nằm trong vùng (lấy mẫu đều trên từng đoạn; nét đã snap chỉ còn 2 điểm).</summary>
-    private static double InsideFraction(Stroke s, Rect2 area)
+    internal static double InsideFraction(Stroke s, Rect2 area)
     {
         const int Steps = 16;
         double inside = 0, total = 0;

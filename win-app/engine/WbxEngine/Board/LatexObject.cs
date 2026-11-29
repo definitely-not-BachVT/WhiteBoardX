@@ -72,6 +72,15 @@ public static class LatexObject
         return new Rect2(p.X, top, p.X + p.ResultWidth, top + p.ResultHeight);
     }
 
+    /// <summary>Bản sao object latex đã dời đi; kết quả giải đi theo vì nằm theo X/Y.</summary>
+    public static ObjectJson Moved(ObjectJson obj, double dx, double dy)
+    {
+        var p = Read(obj)!;
+        p.X += dx;
+        p.Y += dy;
+        return Create(obj.Id, p);
+    }
+
     /// <summary>Lượng nội dung để chọn bản thắng khi lưu xung đột: công thức tính bằng số nét nó đã thay.</summary>
     public static int ContentWeight(int strokeCount, IEnumerable<ObjectJson> objects) =>
         strokeCount + objects.Sum(o => Math.Max(1, Read(o)?.SourceStrokeIds?.Count ?? 0));

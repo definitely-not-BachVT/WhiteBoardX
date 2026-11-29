@@ -31,7 +31,8 @@ public sealed partial class MainWindow
 
     private Grid _dock = null!;
     private Border _toolbar = null!;
-    private readonly Dictionary<InkTool, (Button Btn, Border Chip, FrameworkElement Icon)> _tools = new();
+    private readonly Dictionary<(Mode, InkTool), (Button Btn, Border Chip, FrameworkElement Icon)> _tools = new();
+    private CanvasHost _canvasHost = null!;
     private Button _styleBtn = null!;
     private Ellipse _styleDot = null!;
     private Button _undoBtn = null!, _redoBtn = null!, _moreBtn = null!, _exitBtn = null!;
@@ -75,7 +76,7 @@ public sealed partial class MainWindow
         _topbar = BuildTopbar();
         _root.Children.Add(_topbar);
 
-        var host = new CanvasHost { Background = Tok.PaperB };
+        var host = _canvasHost = new CanvasHost { Background = Tok.PaperB };
         Grid.SetRow(host, 1);
         host.Children.Add(_committed);
         host.Children.Add(_overlay);
@@ -294,16 +295,19 @@ public sealed partial class MainWindow
         _dock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        foreach (var (tool, icon, key) in new[] {
-            (InkTool.Pen, Ico.Pen, "pen"), (InkTool.Highlighter, Ico.Highlighter, "highlighter"), (InkTool.Eraser, Ico.Eraser, "eraser") })
+        foreach (var (mode, tool, icon, key) in new[] {
+            (Mode.Select, default(InkTool), Ico.Select, "select"), (Mode.Hand, default(InkTool), Ico.Hand, "hand"),
+            (Mode.Draw, InkTool.Pen, Ico.Pen, "pen"), (Mode.Draw, InkTool.Highlighter, Ico.Highlighter, "highlighter"),
+            (Mode.Draw, InkTool.Eraser, Ico.Eraser, "eraser") })
         {
+            if (mode == Mode.Draw && tool == InkTool.Pen) bar.Children.Add(Ui.Separator()); // chọn/di chuyển | vẽ
             var chip = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22) };
             var ic = Ui.Icon(icon, 24, Tok.ChromeText);
             chip.Child = ic;
             var b = ChromeButton(chip);
-            b.Click += (_, _) => SetTool(tool);
+            b.Click += (_, _) => { if (mode == Mode.Draw) SetTool(tool); else SetMode(mode); };
             Loc(() => Tip(b, L.T(key)));
-            _tools[tool] = (b, chip, ic);
+            _tools[(mode, tool)] = (b, chip, ic);
             bar.Children.Add(b);
         }
         bar.Children.Add(Ui.Separator());
@@ -412,23 +416,37 @@ public sealed partial class MainWindow
     private void SetTool(InkTool tool)
     {
         _tool = tool;
-        foreach (var (t, (b, chip, icon)) in _tools)
+        SetMode(Mode.Draw);
+    }
+
+    /// <summary>Đổi chế độ con trỏ; chế độ vẽ dùng công cụ <see cref="_tool"/> đang nhớ.</summary>
+    private void SetMode(Mode mode)
+    {
+        _mode = mode;
+        if (mode != Mode.Select && ClearPick()) MarkFrame();
+        var current = (mode, mode == Mode.Draw ? _tool : default);
+        foreach (var (k, (b, chip, icon)) in _tools)
         {
-            bool on = t == tool;
+            bool on = k == current;
             chip.Background = on ? Tok.Accent : Tok.Transparent;
             Ui.SetIconStroke(icon, on ? Tok.OnAccent : Tok.ChromeText);
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
         }
+        UpdateChromeState();   // cỡ đang chọn đổi theo công cụ
+        if (_styleFlyout.Visibility == Visibility.Visible) RenderStyleFlyout();
         WakeToolbar();
+        UpdateCursor();
         _overlay.Invalidate(); // vòng con trỏ đổi theo công cụ
     }
 
-    /// <summary>[ ] / Ctrl ± bước qua Tok.Steps (1 → 48 pt), vượt 4 ô 1/3/5/8 của bảng chọn cỡ.</summary>
+    /// <summary>[ ] / Ctrl ± bước qua thang cỡ của công cụ (bút 1 → 48 pt, tẩy 1 → 80 pt), vượt 4 ô của bảng chọn.</summary>
     private void StepWidth(int dir)
     {
-        int i = Array.IndexOf(Tok.Steps, _width);
-        if (i < 0) i = Array.FindIndex(Tok.Steps, s => s > _width) - (dir > 0 ? 1 : 0);
-        _width = Tok.Steps[Math.Clamp(i + dir, 0, Tok.Steps.Length - 1)];
+        var steps = _tool == InkTool.Eraser ? Tok.EraserSteps : Tok.Steps;
+        double width = ToolWidth;
+        int i = Array.IndexOf(steps, width);
+        if (i < 0) i = Array.FindIndex(steps, s => s > width) - (dir > 0 ? 1 : 0);
+        ToolWidth = steps[Math.Clamp(i + dir, 0, steps.Length - 1)];
         UpdateChromeState();
         if (_styleFlyout.Visibility == Visibility.Visible) RenderStyleFlyout();
         WakeToolbar();
@@ -446,10 +464,10 @@ public sealed partial class MainWindow
             b.IsEnabled = can;
             b.Opacity = can ? 1 : 0.38;
         }
-        double d = Math.Clamp(2 + _width * 2, 6, 20); // cỡ > 8 không làm phình nút
+        double d = Math.Clamp(2 + ToolWidth * 2, 6, 20); // cỡ > 8 không làm phình nút
         _styleDot.Width = _styleDot.Height = d;
         _styleDot.Fill = new SolidColorBrush(Ui.ParseHex(_color));
-        Tip(_styleBtn, L.T("style", ColorName(_color), _width));
+        Tip(_styleBtn, L.T("style", ColorName(_color), ToolWidth));
     }
 
     private static string ColorName(string hex) =>
@@ -499,17 +517,22 @@ public sealed partial class MainWindow
         }
         panel.Children.Add(swatches);
         panel.Children.Add(new Border { Height = 1, Background = Tok.LinePaper });
-        panel.Children.Add(FlyoutHeader(L.T("width"), "[ ]"));
+        bool eraser = _tool == InkTool.Eraser;
+        var presets = eraser ? Tok.EraserSizes : Tok.Sizes;
+        panel.Children.Add(FlyoutHeader(L.T(eraser ? "eraserWidth" : "width"), "[ ]"));
 
         var sizes = new Grid { ColumnSpacing = 4 };
-        for (int i = 0; i < Tok.Sizes.Length; i++)
+        for (int i = 0; i < presets.Length; i++)
         {
             sizes.ColumnDefinitions.Add(new ColumnDefinition());
-            double pt = Tok.Sizes[i];
-            bool on = pt == _width;
-            double d = 2 + pt * 2;
+            double pt = presets[i];
+            bool on = pt == ToolWidth;
+            // Tẩy: vòng rỗng, cỡ chỉ tượng trưng vì đường kính thật không vừa ô 48.
+            double d = eraser ? 8 + i * 5 : 2 + pt * 2;
             var face = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            face.Children.Add(new Ellipse { Width = d, Height = d, Fill = new SolidColorBrush(Ui.ParseHex(_color)) });
+            face.Children.Add(eraser
+                ? new Ellipse { Width = d, Height = d, Stroke = Tok.InkSoft, StrokeThickness = 1.5 }
+                : new Ellipse { Width = d, Height = d, Fill = new SolidColorBrush(Ui.ParseHex(_color)) });
             face.Children.Add(new TextBlock
             {
                 Text = $"{pt} pt", FontSize = 11, FontFamily = Tok.Mono, Foreground = Tok.InkSoft,
@@ -527,15 +550,15 @@ public sealed partial class MainWindow
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Tip(b, L.T("sizePt", pt));
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
-            b.Click += (_, _) => { _width = pt; UpdateChromeState(); CloseFlyouts(); };
+            b.Click += (_, _) => { ToolWidth = pt; UpdateChromeState(); CloseFlyouts(); };
             Grid.SetColumn(b, i);
             sizes.Children.Add(b);
         }
         panel.Children.Add(sizes);
-        if (Array.IndexOf(Tok.Sizes, _width) < 0) // cỡ ngoài 4 ô (từ [ ] / Ctrl ±)
+        if (Array.IndexOf(presets, ToolWidth) < 0) // cỡ ngoài 4 ô (từ [ ] / Ctrl ±)
             panel.Children.Add(new TextBlock
             {
-                Text = L.T("sizeNow", _width), FontSize = 12, Foreground = Tok.InkSoft,
+                Text = L.T("sizeNow", ToolWidth), FontSize = 12, Foreground = Tok.InkSoft,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
         _styleFlyout.Child = panel;

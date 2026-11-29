@@ -441,6 +441,7 @@ public sealed partial class MainWindow
         var groups = new (string Title, bool Muted, (string Label, string[] Combos)[] Rows)[]
         {
             (L.T("gTools"), false, new[] {
+                (L.T("rSelectTool"), new[] { "V" }), (L.T("rDeletePick"), new[] { "Del" }), (L.T("rHand"), new[] { "Q" }),
                 (L.T("rPen"), new[] { "P" }), (L.T("rHl"), new[] { "H" }), (L.T("rEraser"), new[] { "E" }),
                 (L.T("rStyle"), new[] { "M" }), (L.T("rSize"), new[] { "[", "]" }),
                 (L.T("rSize"), new[] { "Ctrl+=", "Ctrl+−" }) }), // Kbd tách theo '+', nên hiện phím "=" (cùng phím với +)
@@ -503,7 +504,14 @@ public sealed partial class MainWindow
         tv.HorizontalAlignment = HorizontalAlignment.Right;
         footer.Children.Add(tv);
 
-        _modalCard.Child = new StackPanel { Children = { header, body, footer } };
+        // Cửa sổ thấp: phần phím tắt cuộn được, tiêu đề và chân hộp thoại luôn thấy.
+        var middle = new ScrollViewer { Content = body };
+        Grid.SetRow(middle, 1);
+        Grid.SetRow(footer, 2);
+        var layout = new Grid { Children = { header, middle, footer } };
+        foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+            layout.RowDefinitions.Add(new RowDefinition { Height = height });
+        _modalCard.Child = layout;
         AutomationProperties.SetName(_modalCard, L.T("shortcuts"));
     }
 

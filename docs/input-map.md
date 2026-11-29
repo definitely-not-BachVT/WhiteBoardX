@@ -10,9 +10,12 @@
 | Chọn công cụ Pen | `P`                            | click icon         | —                   | chọn menu | mặc định                                                             |
 | Chọn Eraser      | `E`                            | click icon         | —                   |           |                                                                      |
 | Chọn Highlighter | `H`                            | click icon         | —                   |           |                                                                      |
+| Chọn & di chuyển | `V`                            | kéo khung chỗ trống; kéo vùng đã chọn | chạm + kéo | | nét bút, dạ quang, công thức nằm ≥ ½ trong khung; chạm đúp công thức để sửa |
+| Xoá vùng chọn    | `Delete`                       | nút "Xoá"           | nút "Xoá"           |           | một bước hoàn tác; `Esc` bỏ chọn                                     |
+| Bàn tay (pan)    | `Q`                            | click icon, giữ LMB kéo | chạm + kéo      |           | không vẽ, không chọn công thức                                       |
 | Vẽ (stroke)      | —                              | giữ LMB kéo        | chạm + kéo          | kéo ngón  | pen/eraser theo công cụ hiện                                         |
 | Đổi màu          | `M` (mở palette)               | click swatch       | long-press icon màu | D-pad + A | palette hiện có: đen/trắng/đỏ/xanh da trời/vàng/tím                  |
-| Đổi cỡ nét       | `[` / `]`, `Ctrl +` / `Ctrl −` | scroll trên canvas | 2 mức pressure      | D-pad + B | 1–48 pt (bảng chọn 1/3/5/8; phím đi tiếp 12/16/24/32/48), mặc định 3 |
+| Đổi cỡ nét       | `[` / `]`, `Ctrl +` / `Ctrl −` | scroll trên canvas | 2 mức pressure      | D-pad + B | bút: 1–48 pt (bảng chọn 1/3/5/8; phím đi tiếp 12/16/24/32/48), mặc định 3. Tẩy có cỡ riêng: 1–80 pt (bảng chọn 8/16/32/48), mặc định 8; vùng xoá = cỡ × 2,5 |
 
 ## 2. Lịch sử (undo/redo)
 
@@ -26,7 +29,7 @@
 | Hành động  | Phím PC                                         | Chuột 2-nút                            | Stylus     | D-pad TV                       |
 | :--------- | :---------------------------------------------- | :------------------------------------- | :--------- | :----------------------------- |
 | Pan        | giữ `Space` + kéo                               | giữ **RMB** kéo (hoặc 2 ngón touchpad) | giữ 2 ngón | kéo ngón / 2 ngón              |
-| Zoom       | `Ctrl + scroll`, thanh trượt góc dưới-phải (PC) | 2 ngón                                 | kéo 2 ngón | B+D (zoom out) / A+D (zoom in) |
+| Zoom       | `Ctrl+scroll` (xuống: thu nhỏ), thanh trượt PC  | 2 ngón                                 | kéo 2 ngón | B+D (zoom out) / A+D (zoom in) |
 | Zoom fit   | `Shift+1`                                       | —                                      | —          | D-pad "fit" (P1)               |
 | Reset view | `Shift+0`                                       | —                                      | —          |                                |
 

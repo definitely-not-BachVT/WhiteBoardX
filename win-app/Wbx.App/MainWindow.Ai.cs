@@ -34,6 +34,8 @@ public sealed partial class MainWindow
         public CancellationTokenSource Cts { get; } = new();
         public string? Latex { get; set; } // null = đang chờ model
         public string LatexCompute { get; set; } = "";
+        /// <summary>Chuỗi hiện trên thẻ gợi ý: cách app sẽ tính (dấu nhân hiện ⋅), để thấy ca đọc sai trước khi nhận.</summary>
+        public string? Preview => Latex is null || LatexCompute.Length == 0 ? Latex : LatexCompute;
         public string? Model { get; set; }
     }
 
@@ -75,7 +77,7 @@ public sealed partial class MainWindow
         _ghostMath = new CanvasControl { Margin = new Thickness(10, 4, 10, 4) };
         _ghostMath.Draw += (c, e) =>
         {
-            if (_rec?.Latex is { } latex)
+            if (_rec?.Preview is { } latex)
                 MathRenderer.Draw(e.DrawingSession, latex, new Rect(4, 4, c.Size.Width - 8, c.Size.Height - 8), Tok.C(0xFF4A6FC2));
         };
         _ghost = new Grid
@@ -113,6 +115,7 @@ public sealed partial class MainWindow
         DismissAi();
         if (wasSelecting) return;
         _selecting = true;
+        ClearPick();
         _selectedId = null;
         ShowToast(L.T("selectHint"), ToastKind.Info);
         // Nạp model (~2 s) trong lúc người dùng đang kéo khung.
@@ -239,13 +242,13 @@ public sealed partial class MainWindow
         _overlay.Invalidate();
     }
 
-    /// <summary>Esc: ô sửa → nhận diện đang dở → phép giải đang chờ → bỏ chọn công thức.</summary>
+    /// <summary>Esc: ô sửa → nhận diện đang dở → phép giải đang chờ → bỏ chọn.</summary>
     private bool CloseAi()
     {
         if (EditorOpen) { CloseEditor(); return true; }
         if (_selecting || _rec is not null) { DismissAi(); return true; }
         if (_solving is not null) { CancelSolve(); MarkFrame(); return true; }
-        if (_selectedId is null) return false;
+        if (!ClearPick() && _selectedId is null) return false;
         _selectedId = null;
         MarkFrame();
         return true;
@@ -292,12 +295,21 @@ public sealed partial class MainWindow
         });
     }
 
+    /// <summary>Xoá vùng chọn của công cụ Select, hoặc công thức đang chọn.</summary>
     private void DeleteSelected()
     {
-        if (_selectedId is not { } id) return;
+        if (_pick is null && _selectedId is null) return;
         CloseEditor();
+        bool changed;
+        if (_pick is { } pick)
+        {
+            DismissAi(); // có thể xoá nét đang được nhận diện
+            ClearPick();
+            changed = _engine.Remove(pick);
+        }
+        else changed = _engine.RemoveObject(_selectedId!);
         _selectedId = null;
-        if (_engine.RemoveObject(id)) ScheduleSave();
+        if (changed) ScheduleSave();
         MarkFrame();
     }
 
@@ -337,7 +349,7 @@ public sealed partial class MainWindow
             // Một khung xem trước dùng lại: tháo khỏi thẻ cũ trước khi gắn vào thẻ mới.
             // Không dùng _ghost.Parent: thẻ cũ đã rời cây giao diện thì Parent có thể null dù vẫn đang giữ nó.
             _ghostHost?.Children.Remove(_ghost);
-            var box = MathRenderer.Box(latex);
+            var box = MathRenderer.Box(_rec.Preview!);
             double k = Math.Min(0.3, 440 / Math.Max(1, box.Width)); // cỡ chữ 30, hẹp lại nếu quá dài
             _ghostMath.Width = box.Width * k + 8; // chừa 4 mỗi bên cho nét chữ nghiêng
             _ghostMath.Height = box.Height * k + 8;
@@ -353,7 +365,7 @@ public sealed partial class MainWindow
                         CardButton("✕", DismissAi, tip: L.T("dismiss"))),
                 },
             };
-            AutomationProperties.SetName(_aiCard, L.T("suggestion", latex));
+            AutomationProperties.SetName(_aiCard, L.T("suggestion", _rec.Preview!));
         }
         _aiCard.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (FrameworkElementAutomationPeer.FromElement(_aiCard) is { } peer)
@@ -364,7 +376,9 @@ public sealed partial class MainWindow
     private void RenderObjectBar()
     {
         var props = SelectedProps();
-        if (props is null) { _selectedId = null; _objectBar.Visibility = Visibility.Collapsed; return; }
+        if (props is null) _selectedId = null;
+        if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
+        if (props is null) { RenderPickBar(_pick!); return; }
         bool busy = _solving?.Id == _selectedId;
         var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result);
         bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
@@ -386,6 +400,23 @@ public sealed partial class MainWindow
             // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái và kết quả qua thanh này.
             AutomationProperties.SetName(_objectBar, busy ? L.T("solving")
                 : props.Result is { } result ? L.T("resultName", result) : props.Latex);
+        }
+        _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
+        if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
+            peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// <summary>Thanh nổi của vùng chọn nhiều thứ hoặc chỉ có nét: nút Xoá cho chuột, bút và chạm.</summary>
+    private void RenderPickBar(BoardSelection pick)
+    {
+        int count = pick.Picks.Sum(p => p.Taken.Count) + pick.ObjectIds.Count;
+        var tag = string.Join('|', "pick", L.Vi, count);
+        bool changed = _objectBar.Tag as string != tag;
+        if (changed)
+        {
+            _objectBar.Tag = tag;
+            _objectBar.Child = Row(CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            AutomationProperties.SetName(_objectBar, L.T("pickName", count));
         }
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
@@ -448,7 +479,9 @@ public sealed partial class MainWindow
     {
         if (_editor.Visibility == Visibility.Visible) PlaceBeside(_editor, _editorAnchor);
         if (_aiCard.Visibility == Visibility.Visible && _rec is not null) PlaceBeside(_aiCard, _rec.Selection.Bounds);
-        if (_objectBar.Visibility == Visibility.Visible && SelectedProps() is { } p) PlaceAbove(_objectBar, LatexObject.Bounds(p));
+        if (_objectBar.Visibility != Visibility.Visible) return;
+        if (SelectedProps() is { } p) PlaceAbove(_objectBar, LatexObject.Bounds(p));
+        else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
     }
 
     private Rect ToScreen(Rect2 r) => new(
@@ -514,6 +547,8 @@ public sealed partial class MainWindow
         }
         if (_selStart is not null) Region(_selRect, dash: true);
         if (_rec is not null) Region(_rec.Selection.Bounds.Inflate(10 / _scale), dash: true);
-        if (SelectedProps() is { } p) Region(LatexObject.Bounds(p).Inflate(6 / _scale), dash: false);
+        if (_pickFrom is not null) Region(_pickArea, dash: true);
+        if (SelectedProps() is { } p) Region(Dragged(LatexObject.Bounds(p)).Inflate(6 / _scale), dash: false);
+        else if (_pick is { } pick) Region(Dragged(pick.Bounds).Inflate(6 / _scale), dash: false);
     }
 }

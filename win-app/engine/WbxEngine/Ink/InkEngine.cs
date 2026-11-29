@@ -26,6 +26,10 @@ public sealed class InkEngine
     private sealed record ObjectCmd(
         IReadOnlyList<(int Index, Stroke Stroke)> Removed, ObjectJson? Before, ObjectJson? After, int ObjectIndex) : Command;
     private sealed record ClearCmd(IReadOnlyList<Stroke> Strokes, IReadOnlyList<ObjectJson> Objects) : Command;
+    /// <summary>Di chuyển hoặc xoá vùng chọn: giữ danh sách trước và sau.</summary>
+    // shortcut: mỗi bước giữ tham chiếu tới mọi nét — đổi sang lưu phần thay đổi khi bảng có hàng chục nghìn nét.
+    private sealed record EditCmd(
+        Stroke[] StrokesBefore, Stroke[] StrokesAfter, ObjectJson[] ObjectsBefore, ObjectJson[] ObjectsAfter) : Command;
 
     private readonly Stack<Command> _undo = new();
     private readonly Stack<Command> _redo = new();
@@ -80,6 +84,9 @@ public sealed class InkEngine
                     Strokes.InsertRange(0, clear.Strokes);
                     Objects.InsertRange(0, clear.Objects);
                     break;
+                case EditCmd edit:
+                    Restore(edit.StrokesBefore, edit.ObjectsBefore);
+                    break;
             }
             _redo.Push(cmd);
             return true;
@@ -107,6 +114,9 @@ public sealed class InkEngine
                 case ClearCmd clear:
                     foreach (var s in clear.Strokes) Strokes.Remove(s);
                     foreach (var o in clear.Objects) Objects.Remove(o);
+                    break;
+                case EditCmd edit:
+                    Restore(edit.StrokesAfter, edit.ObjectsAfter);
                     break;
             }
             _undo.Push(cmd);
@@ -242,6 +252,63 @@ public sealed class InkEngine
             Objects.Clear();
             return true;
         }
+    }
+
+    /// <summary>
+    /// Dời vùng chọn, một bước hoàn tác. Đoạn được chọn lên trên cùng nên nét tẩy cũ ở chỗ mới không cắt nó; nét
+    /// tẩy ở nguyên chỗ. Trả về vùng chọn mới; null nếu đang vẽ dở hoặc vùng chọn đã cũ.
+    /// </summary>
+    public BoardSelection? Move(BoardSelection selection, double dx, double dy)
+    {
+        lock (_gate)
+        {
+            if (!Holds(selection)) return null;
+            var lifted = selection.Lifted(Strokes).Select(s =>
+            {
+                var moved = s.Clone();
+                moved.Points = moved.Points.Select(p => p with { X = p.X + dx, Y = p.Y + dy }).ToList();
+                return moved;
+            }).ToList();
+            var strokes = selection.Remaining(Strokes).Concat(lifted).ToArray();
+            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? LatexObject.Moved(o, dx, dy) : o)
+                .ToArray();
+            Do(strokes, objects);
+            return BoardSelection.Create(lifted.Select(s => new StrokePick(s, [s], [])).ToList(), selection.ObjectIds, Objects);
+        }
+    }
+
+    /// <summary>Xoá vùng chọn, một bước hoàn tác. false nếu đang vẽ dở hoặc vùng chọn đã cũ.</summary>
+    public bool Remove(BoardSelection selection)
+    {
+        lock (_gate)
+        {
+            if (!Holds(selection)) return false;
+            Do(selection.Remaining(Strokes).ToArray(),
+                Objects.Where(o => !selection.ObjectIds.Contains(o.Id)).ToArray());
+            return true;
+        }
+    }
+
+    private bool Holds(BoardSelection selection) =>
+        _live is null
+        && selection.Picks.All(p => Strokes.Contains(p.Source))
+        && selection.ObjectIds.All(id => Objects.Any(o => o.Id == id));
+
+    private void Do(Stroke[] strokes, ObjectJson[] objects)
+    {
+        var cmd = new EditCmd(Strokes.ToArray(), strokes, Objects.ToArray(), objects);
+        Restore(strokes, objects);
+        _undo.Push(cmd);
+        _redo.Clear();
+    }
+
+    private void Restore(Stroke[] strokes, ObjectJson[] objects)
+    {
+        Strokes.Clear();
+        Strokes.AddRange(strokes);
+        if (_live is not null) Strokes.Add(_live); // nét đang vẽ dở luôn ở cuối
+        Objects.Clear();
+        Objects.AddRange(objects);
     }
 
     private void Do(ObjectCmd cmd)
