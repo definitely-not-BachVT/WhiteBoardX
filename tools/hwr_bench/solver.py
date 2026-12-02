@@ -4,10 +4,13 @@ solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: u
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
-Hỗ trợ: số học (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương trình một ẩn trên tập số thực.
+Hỗ trợ: số học (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương trình một ẩn trên tập số thực, và
+hệ 2–4 phương trình đa thức bậc ≤ 3 với 1–4 ẩn, viết trong môi trường cases (xem normalize.fix).
 Quy ước: '.' là nhân (trừ "0.5", xem normalize), ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi
 cả ba số đều nguyên dương.
 """
+import itertools
+import math
 import multiprocessing
 import os
 import re
@@ -15,13 +18,22 @@ import sys
 import threading
 
 from metric import parse
-from normalize import for_compute
+from normalize import fix, for_compute
 
 MAX_INPUT = 500
 MAX_EXPONENT = 1000
 MAX_BITS = 20_000  # lũy thừa số cho kết quả lớn hơn mức này (~6000 chữ số) thì từ chối
 LONG = 10**30      # số nguyên lớn hơn mức này hiện dạng gần đúng
+MAX_RESULT = 300   # ký tự LaTeX
+MAX_SYSTEM = 4     # số phương trình và số ẩn tối đa của một hệ
+MAX_DEGREE = 3     # bậc của mỗi phương trình sau khi quy đồng
+# shortcut: hệ bậc 3 nhiều ẩn mà mỗi ẩn có rất nhiều giá trị thực sẽ vượt trần dù ít nghiệm; cần thì lọc dần từng ẩn.
+MAX_COMBINATIONS = 5000
+DIGITS = 60        # số chữ số khi thử nghiệm của hệ
 
+# Cả công thức là một hệ.
+_SYSTEM = re.compile(r"\s*(?:\\\[|\$\$?)?\s*\\begin\{cases\}((?:(?!\\begin|\\end).)*)\\end\{cases\}"
+                     r"\s*(?:\\\]|\$\$?)?\s*[.,]?\s*", re.S)
 # metric.parse() nối các dòng và các số cách nhau bởi lệnh khoảng trắng → từ chối thay vì tính sai.
 _UNSUPPORTED = re.compile(r"\\\\|\\begin|&|\d\s*(?:\\q?quad|\\[,;: ]|~)\s*\d")
 # Ứng viên hỗn số a\frac{b}{c}. a bắt trọn cả phần thập phân (để "2,5\frac.." không thành hỗn số 5);
@@ -119,13 +131,16 @@ def _real(value):
     return value
 
 
+def _short(text):
+    if len(text) > MAX_RESULT:
+        raise _Fail("too_large", "long result")
+    return text
+
+
 def _latex(expr):
     if any(abs(n.p) >= LONG or n.q >= LONG for n in expr.atoms(sp.Rational)):
         raise _Fail("too_large", "huge coefficient")
-    text = sp.latex(expr)
-    if len(text) > 300:
-        raise _Fail("too_large", "long result")
-    return text
+    return _short(sp.latex(expr))
 
 
 def _terminating(value):
@@ -232,17 +247,134 @@ def _solve_equation(left, right, builder):
     return rf"{name} {relation} \left\{{{inside}\right\}}"
 
 
-def _solve(latex):
-    if len(latex) > MAX_INPUT or _UNSUPPORTED.search(latex):
-        raise _Fail("unsupported", "multi-line or too long")
+def _is_root(poly, values):
+    terms = [coefficient * math.prod(v**k for v, k in zip(values, powers)) for powers, coefficient in poly.terms()]
+    # Sai số cho phép tỉ lệ với độ lớn các số hạng, để nghiệm rất lớn không bị loại nhầm.
+    return abs(sum(terms)) <= sp.Float("1e-30") * max(1, sum(abs(t) for t in terms))
+
+
+def _numeric(value):
+    return sp.re(sp.N(value, DIGITS))
+
+
+def _polynomial_points(equations, unknowns):
+    """Mọi nghiệm thực của hệ phi tuyến. Không dùng solve_poly_system: nó trả rỗng sai khi gặp bậc cao."""
+    if not all(p.domain.is_ZZ or p.domain.is_QQ for p in equations):
+        raise _Fail("unsupported", "irrational coefficients in a nonlinear system")
+    expressions = [p.as_expr() for p in equations]
+    basis = sp.groebner(expressions, *unknowns, order="grevlex")
+    if basis.exprs == [1]:
+        return []
+    if not basis.is_zero_dimensional:
+        raise _Fail("unsupported", "infinitely many solutions")
+    candidates = []  # mỗi ẩn: mọi giá trị thực có thể, lấy từ đa thức chỉ còn ẩn đó
+    for x in unknowns:
+        order = [u for u in unknowns if u != x] + [x]
+        only_x = [g for g in sp.groebner(expressions, *order, order="lex").exprs if g.free_symbols <= {x}]
+        candidates.append(list(dict.fromkeys(sp.Poly(only_x[-1], x).real_roots())))
+    if math.prod(len(c) for c in candidates) > MAX_COMBINATIONS:
+        raise _Fail("too_large", "too many combinations")
+    pairs = [[(root, _numeric(root)) for root in roots] for roots in candidates]
+    return [tuple(root for root, _ in combo) for combo in itertools.product(*pairs)
+            if all(_is_root(p, [number for _, number in combo]) for p in equations)]
+
+
+def _undefined_at(denominator, unknowns, point):
+    exact = all(v.is_Rational for v in point)
+    value = denominator.xreplace(dict(zip(unknowns, point if exact else map(_numeric, point))))
+    if value.has(sp.zoo, sp.nan):
+        return True
+    return value == 0 if value.is_Rational else abs(sp.N(value, DIGITS)) < sp.Float("1e-30")
+
+
+def _points(unknowns, points, decimal):
+    """Tập nghiệm của hệ: "(x; y) = (2; 1)", "(x; y) \\in {...}" hoặc "\\in \\emptyset"."""
+    def group(items):
+        inside = "; ".join(items)
+        return inside if len(unknowns) == 1 else rf"\left({inside}\right)"
+
+    label = group(str(x) for x in unknowns)
+    if not points:
+        return label + r" \in \emptyset"
+    if len(points) > 8:
+        raise _Fail("too_large", "too many solutions")
+    points = sorted(points, key=lambda point: [_numeric(v) for v in point])
+    plain = all(_is_plain(v) for point in points for v in point)
+    shown = [group(_item(v, decimal) for v in point) for point in points]
+    if len(shown) == 1:
+        relation = "=" if plain else r"\approx"
+        return _short(f"{label} {relation} {shown[0]}")
+    relation = r"\in" if plain else r"\approx"
+    inside = "; ".join(shown)
+    return _short(rf"{label} {relation} \left\{{{inside}\right\}}")
+
+
+def _solve_system(rows):
+    if not 2 <= len(rows) <= MAX_SYSTEM:
+        raise _Fail("unsupported", "number of equations")
+    builder = _Builder()
+    numerators = []
+    for row in rows:
+        sides = _read(row, builder)
+        if len(sides) != 2 or None in sides:
+            raise _Fail("unsupported", "every line must be one equation")
+        numerators.append(sp.together(sides[0] - sides[1]).as_numer_denom()[0])
+    if builder.radicands:
+        raise _Fail("unsupported", "roots of unknowns")
+    if not 1 <= len(builder.names) <= MAX_SYSTEM:
+        raise _Fail("unsupported", "number of unknowns")
+    unknowns = [sp.Symbol(name, real=True) for name in sorted(builder.names)]
+    equations = []
+    for numerator in numerators:
+        if not numerator.is_polynomial(*unknowns):
+            raise _Fail("unsupported", "not a polynomial equation")
+        poly = sp.Poly(numerator, *unknowns)
+        if poly.is_zero:
+            continue
+        if poly.total_degree() > MAX_DEGREE:
+            raise _Fail("unsupported", "degree too high")
+        equations.append(poly)
+    if all(p.total_degree() <= 1 for p in equations):
+        found = sp.linsolve([p.as_expr() for p in equations], unknowns) if equations else [tuple(unknowns)]
+        points = list(found)  # rỗng, hoặc đúng một bộ (có thể còn ẩn tự do)
+        if points and any(v.free_symbols for v in points[0]):
+            if builder.denominators:
+                raise _Fail("unsupported", "infinitely many solutions with unknown denominators")
+            pairs = list(zip(unknowns, points[0]))
+            parts = [f"{x} = {_latex(value)}" for x, value in pairs if value != x]
+            parts += [rf"{x} \in \mathbb{{R}}" for x, value in pairs if value == x]
+            return _short(r", \; ".join(parts))
+    else:
+        points = _polynomial_points(equations, unknowns)
+    points = [point for point in points
+              if not any(_undefined_at(d, unknowns, point) for d in builder.denominators)]
+    return _points(unknowns, points, builder.decimal)
+
+
+def _read(latex, builder):
+    """Một công thức một dòng -> giá trị từng vế (None = vế để trống)."""
+    if _UNSUPPORTED.search(latex):
+        raise _Fail("unsupported", "multi-line or column layout")
     for pattern, repl in _SHORT_ARGS:
         latex = pattern.sub(repl, latex)
     # for_compute() trước, để "0.5" đã thành "0,5" khi xét hỗn số.
     tree = parse(_MIXED.sub(_mixed, for_compute(latex)))
     if tree is None:
         raise _Fail("unsupported", "cannot read the expression")
+    return [None if node is None else _real(builder.build(node)) for node in tree]
+
+
+def _solve(latex):
+    if len(latex) > MAX_INPUT:
+        raise _Fail("unsupported", "too long")
+    system = _SYSTEM.fullmatch(fix(latex))
+    if system:
+        rows = [row for row in system[1].split(r"\\") if row.strip()]
+        if len(rows) != 1:
+            return _solve_system(rows)
+        latex = rows[0]  # ngoặc nhọn quanh một phương trình: giải như phương trình đơn
     builder = _Builder()
-    sides = [_real(builder.build(node)) for node in tree if node is not None]
+    sides = [side for side in _read(latex, builder) if side is not None]
     if not builder.names:
         values = [_real(sp.simplify(side)) for side in sides]
         return _equals(values[0], builder.decimal) if len(values) == 1 else _compare(values, builder.decimal)
@@ -259,7 +391,8 @@ def solve(latex):
         return {"result": _solve(latex)}
     except _Fail as e:
         return {"error": (e.code, str(e))}
-    except (NotImplementedError, TypeError, ValueError, ZeroDivisionError) as e:  # SymPy bó tay
+    except (NotImplementedError, TypeError, ValueError, ZeroDivisionError,
+            sp.polys.polyerrors.BasePolynomialError) as e:  # SymPy bó tay
         return {"error": ("unsupported", f"{type(e).__name__}: {e}")}
     except (MemoryError, OverflowError, RecursionError) as e:
         return {"error": ("too_large", type(e).__name__)}
@@ -387,23 +520,83 @@ CASES = [
     ("2x-3x", "= - x"),
     ("x^23-3x^2", "= 0"),
     (r"9^{999}", r"\approx 1,9"),  # chỉ so phần đầu
+    # Hệ phương trình. Hai dòng đầu là đầu ra thật của TexTeller, sau khi app bỏ \[ \].
+    (r"\{\begin{matrix}\frac{999+2x}{6y}=100^{2}\\ 2x+3y=572\end{matrix}",
+     r"\left(x; y\right) = \left(\frac{11439001}{40002}; \frac{1571}{60003}\right)"),
+    (r"\left\{\begin{aligned} & 8x+y=75\\ & 9x+2y=3x+5\end{aligned}\right.",
+     r"\left(x; y\right) = \left(\frac{29}{2}; -41\right)"),
+    (r"\[\begin{cases}x+y=5\\ x-y=1\end{cases}\]", r"\left(x; y\right) = \left(3; 2\right)"),
+    (r"\begin{cases}x=1\\y=2\end{cases}", r"\left(x; y\right) = \left(1; 2\right)"),
+    (r"\begin{cases}0,5x+y=4\\ x-2.y=0\end{cases}", r"\left(x; y\right) = \left(4; 2\right)"),
+    (r"\begin{cases}0.5x=1,25\\ y=2.x\end{cases}", r"\left(x; y\right) = \left(2,5; 5\right)"),
+    (r"\begin{cases}x=2\frac12\\ y=x\end{cases}",
+     r"\left(x; y\right) = \left(\frac{5}{2}; \frac{5}{2}\right)"),
+    (r"\begin{cases}\frac{x}{2}+\frac{y}{3}=4\\ x-y=3\end{cases}", r"\left(x; y\right) = \left(6; 3\right)"),
+    (r"\begin{cases}\frac{1}{x}+\frac{1}{y}=\frac{5}{6}\\ x+y=5\end{cases}",
+     r"\left(x; y\right) \in \left\{\left(2; 3\right); \left(3; 2\right)\right\}"),
+    (r"\begin{cases}x+y=5\\ x.y=6\end{cases}",
+     r"\left(x; y\right) \in \left\{\left(2; 3\right); \left(3; 2\right)\right\}"),
+    (r"\begin{cases}x^{2}+y^{2}=25\\ x-y=1\end{cases}",
+     r"\left(x; y\right) \in \left\{\left(-3; -4\right); \left(4; 3\right)\right\}"),
+    (r"\begin{cases}x^2+y^2=2\\ x+y=2\end{cases}", r"\left(x; y\right) = \left(1; 1\right)"),
+    (r"\begin{cases}x^2+y^2=1\\ x=y\end{cases}",
+     r"\left(x; y\right) \in \left\{\left(- \frac{\sqrt{2}}{2}; - \frac{\sqrt{2}}{2}\right); "
+     r"\left(\frac{\sqrt{2}}{2}; \frac{\sqrt{2}}{2}\right)\right\}"),
+    (r"\begin{cases}y=x^3\\ y=4x\end{cases}",
+     r"\left(x; y\right) \in \left\{\left(-2; -8\right); \left(0; 0\right); \left(2; 8\right)\right\}"),
+    (r"\begin{cases}y=x^3-3x\\ y=-1\end{cases}",
+     r"\left(x; y\right) \approx \left\{\left(-1,8794; -1\right); \left(0,3473; -1\right); "
+     r"\left(1,5321; -1\right)\right\}"),
+    (r"\begin{cases}x=1000000000\\ y=x^3\end{cases}",
+     r"\left(x; y\right) = \left(1000000000; 1000000000000000000000000000\right)"),
+    (r"\begin{cases}x^3-x-10^{29}=0\\ y=10^{9}x^3\end{cases}",
+     r"\left(x; y\right) \approx \left(4641588833,6"),  # chỉ so phần đầu; số hạng cỡ 10^38
+    (r"\begin{cases}x^2+y^2=-1\\ x=y\end{cases}", r"\left(x; y\right) \in \emptyset"),
+    (r"\begin{cases}x+y=1\\ 2x+2y=3\end{cases}", r"\left(x; y\right) \in \emptyset"),
+    (r"\begin{cases}x+y=1\\ 2x+2y=2\end{cases}", r"x = 1 - y, \; y \in \mathbb{R}"),
+    (r"\begin{cases}x=x\\ y=y\end{cases}", r"x \in \mathbb{R}, \; y \in \mathbb{R}"),
+    (r"\begin{cases}x+y+z=6\\ x-y=0\\ z=3\end{cases}",
+     r"\left(x; y; z\right) = \left(\frac{3}{2}; \frac{3}{2}; 3\right)"),
+    (r"\begin{cases}a+b=3\\ b+c=5\\ c+d=7\\ d=4\end{cases}",
+     r"\left(a; b; c; d\right) = \left(1; 2; 3; 4\right)"),
+    (r"\begin{cases}x^2=4\\ x=2\end{cases}", "x = 2"),
+    (r"\begin{cases}x=1\\ x=2\end{cases}", r"x \in \emptyset"),
+    (r"\begin{cases}\sqrt{2}x+y=1\\ y=1\end{cases}", r"\left(x; y\right) = \left(0; 1\right)"),
+    # Nghiệm làm mẫu bằng 0 bị loại
+    (r"\begin{cases}\frac{x^2-1}{x-1}=y\\ y=2\end{cases}", r"\left(x; y\right) \in \emptyset"),
+    (r"\begin{cases}\frac{y}{x}=0\\ x=y\end{cases}", r"\left(x; y\right) \in \emptyset"),
+    (r"\begin{cases}\frac{y}{x-1}=0\\ x^2+y^2=1\end{cases}", r"\left(x; y\right) = \left(-1; 0\right)"),
+    (r"\begin{cases}x+2=5\end{cases}", "x = 3"),
 ]
 
 ERRORS = [
     ("1/0", "undefined"), (r"\sqrt{-4}", "undefined"), (r"\frac{x}{x-x}=1", "undefined"),
     ("9^{9^{9}}", "too_large"), ("((9^{999})^{999})^{999}", "too_large"),
-    ("2x+3y=5", "unsupported"), (r"\begin{cases}x=1\\y=2\end{cases}", "unsupported"), (r"75 \\ 9", "unsupported"),
+    ("2x+3y=5", "unsupported"), (r"\begin{matrix}x=1\\y=2\end{matrix}", "unsupported"), (r"75 \\ 9", "unsupported"),
     (r"3 \quad 4", "unsupported"), (r"\int x dx", "unsupported"),
     (r"\sin x", "unsupported"), ("", "unsupported"), ("x+", "unsupported"),
     ("__import__('os')", "unsupported"), ("{" * 400, "unsupported"), ("1" * 600, "unsupported"),
+    *((rf"\begin{{cases}}{body}\end{{cases}}", code) for body, code in (
+        ("", "unsupported"),
+        (r"x^4=1\\ y=x", "unsupported"), (r"x^3y=1\\ x=1", "unsupported"),
+        (r"x=1\\ y=1\\ z=1\\ x=y\\ y=z", "unsupported"), (r"a+b+c+d+f=1\\ a=1", "unsupported"),
+        (r"1=1\\ 2=2", "unsupported"), (r"\sqrt{x}+y=1\\ y=0", "unsupported"), (r"2^x=4\\ y=1", "unsupported"),
+        (r"x=1 & x>0\\ y=2", "unsupported"), (r"x=1 & 2\\ y=2", "unsupported"),
+        (r"x=3 \quad 4\\ y=2", "unsupported"), (r"x>1\\ y=2", "unsupported"),
+        (r"x+1\\ y=2", "unsupported"), (r"x=\\ y=2", "unsupported"), (r"x=y=1\\ y=2", "unsupported"),
+        (r"xy=1\\ 2xy=2", "unsupported"), (r"\frac{x}{y}=1\\ x=y", "unsupported"),
+        (r"x^2=\sqrt{2}\\ y=x", "unsupported"),
+        (r"x^3=x\\ y^3=y", "too_large"), (r"x^{9999}=1\\ y=1", "too_large"),
+        (r"x=\frac{1}{0}\\ y=1", "undefined"))),
 ]
 
 
 def _self_check():
+    prefix_only = {r"9^{999}", r"\begin{cases}x^3-x-10^{29}=0\\ y=10^{9}x^3\end{cases}"}
     for latex, want in CASES:
         got = solve(latex)
         text = got.get("result", "")
-        assert text.startswith(want) if latex == r"9^{999}" else text == want, (latex, got, want)
+        assert text.startswith(want) if latex in prefix_only else text == want, (latex, got, want)
     for latex, code in ERRORS:
         got = solve(latex)
         assert got.get("error", ("",))[0] == code, (latex[:40], got, code)

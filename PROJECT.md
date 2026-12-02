@@ -49,7 +49,9 @@ Thị trường bảng trắng giáo dục & toán học hiện tại bị phân
   * **Tầng Cloud LLM (Online, tùy chọn):** Chỉ kích hoạt khi cần đọc hiểu đề bài văn bản dài, suy luận ngữ nghĩa phức tạp hoặc gợi ý phương pháp sư phạm.
 
 #### Gap 5: Định vị "AI Co-pilot cho người dạy" thay vì "Bot thay thế giáo viên"
-* **Vấn đề thị trường:** Nhóm AI Tutor hiện tại tập trung vào học sinh tự học 1-1, bỏ ngỏ công cụ tăng tốc năng suất cho giáo viên, gia sư và người dạy trực tuyến.
+* **Vấn đề thị trường:** Nhóm AI Tutor hiện
+* 
+*  tại tập trung vào học sinh tự học 1-1, bỏ ngỏ công cụ tăng tốc năng suất cho giáo viên, gia sư và người dạy trực tuyến.
 * **Cơ hội của chúng ta:** Tập trung vào các thao tác hỗ trợ âm thầm nhưng cực nhanh: chuyển chữ viết tay xấu thành LaTeX đẹp, phát hiện và nhắc nhẹ khi biến đổi nhầm dấu, tự bung hình phác thảo 2D thành khối 3D minh họa ngay lúc đang giảng.
 
 ---
