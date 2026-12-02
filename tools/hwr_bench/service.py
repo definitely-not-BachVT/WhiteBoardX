@@ -5,8 +5,12 @@
     -> {"v":1,"id":"r2","ok":true,"latex":"...","latexCompute":"...","model":"texteller3-int8","ms":1100}
   {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
     -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
+  {"v":1,"id":"r4","op":"graph","latex":"y=ax^2"}
+    -> {"v":1,"id":"r4","ok":true,"curves":[{"row":0,"y":<cây>}],"params":["a"],"points":[],"ms":30}
+       cây: {"n":số} | {"p":tử,"q":mẫu} | {"v":tên} | {"op":add|mul|pow|sin|cos|tan|cot|exp|ln|abs,"args":[...]};
+       đường thẳng đứng của hệ: {"row":i,"x":số}; points: giao điểm của hệ (chỉ khi giải được)
   Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
-       code: bad_request, not_found, internal; riêng solve thêm unsupported, undefined, too_large, timeout
+       code: bad_request, not_found, internal; riêng solve/graph thêm unsupported, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json
@@ -26,12 +30,12 @@ def handle(req, model, solver):
     op = req.get("op")
     if op == "ping":
         return {}
-    if op == "solve":
+    if op in ("solve", "graph"):
         latex = req.get("latex")
         if not isinstance(latex, str):
             return {"error": ("bad_request", "latex must be a string")}
         started = time.perf_counter()
-        body = solver.solve(latex)
+        body = solver.call(op, latex, 5.0)
         if "error" in body:
             return body
         return {**body, "ms": round((time.perf_counter() - started) * 1000)}

@@ -1,6 +1,7 @@
-"""Tính biểu thức LaTeX bằng SymPy (lệnh "solve" của service.py). Chạy trực tiếp file này để tự kiểm tra.
+"""Tính biểu thức LaTeX bằng SymPy (lệnh "solve" và "graph" của service.py). Chạy trực tiếp file này để tự kiểm tra.
 
 solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: unsupported, undefined, too_large.
+graph(latex)  -> các đường cần vẽ dạng cây JSON (app tự tính khi kéo tham số), tham số, giao điểm của hệ.
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
@@ -108,6 +109,16 @@ class _Builder:
                 if body.free_symbols:
                     self.radicands.append(body)
             return sp.real_root(body, index) if body.is_number else sp.root(body, index)
+        # Ba loại dưới chỉ có khi parse(funcs=True), tức là khi vẽ đồ thị.
+        if kind == "fn":
+            arg = self.build(node[2])
+            if node[1] == "log":  # lớp 12 ở VN: log là cơ số 10, ln là cơ số e
+                return sp.log(arg) / sp.log(10)
+            return {"sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "cot": sp.cot, "ln": sp.log, "exp": sp.exp}[node[1]](arg)
+        if kind == "abs":
+            return sp.Abs(self.build(node[1]))
+        if kind == "const":
+            return sp.pi
         raise _Fail("unsupported", kind)
 
     def power(self, base, exponent):
@@ -310,6 +321,17 @@ def _points(unknowns, points, decimal):
 
 
 def _solve_system(rows):
+    builder, unknowns, points = _system_points(rows)
+    if points and any(v.free_symbols for v in points[0]):
+        pairs = list(zip(unknowns, points[0]))
+        parts = [f"{x} = {_latex(value)}" for x, value in pairs if value != x]
+        parts += [rf"{x} \in \mathbb{{R}}" for x, value in pairs if value == x]
+        return _short(r", \; ".join(parts))
+    return _points(unknowns, points, builder.decimal)
+
+
+def _system_points(rows):
+    """(builder, ẩn, các nghiệm thực). Vô số nghiệm: đúng một bộ còn chứa ẩn tự do."""
     if not 2 <= len(rows) <= MAX_SYSTEM:
         raise _Fail("unsupported", "number of equations")
     builder = _Builder()
@@ -340,25 +362,22 @@ def _solve_system(rows):
         if points and any(v.free_symbols for v in points[0]):
             if builder.denominators:
                 raise _Fail("unsupported", "infinitely many solutions with unknown denominators")
-            pairs = list(zip(unknowns, points[0]))
-            parts = [f"{x} = {_latex(value)}" for x, value in pairs if value != x]
-            parts += [rf"{x} \in \mathbb{{R}}" for x, value in pairs if value == x]
-            return _short(r", \; ".join(parts))
+            return builder, unknowns, points
     else:
         points = _polynomial_points(equations, unknowns)
     points = [point for point in points
               if not any(_undefined_at(d, unknowns, point) for d in builder.denominators)]
-    return _points(unknowns, points, builder.decimal)
+    return builder, unknowns, points
 
 
-def _read(latex, builder):
+def _read(latex, builder, funcs=False):
     """Một công thức một dòng -> giá trị từng vế (None = vế để trống)."""
     if _UNSUPPORTED.search(latex):
         raise _Fail("unsupported", "multi-line or column layout")
     for pattern, repl in _SHORT_ARGS:
         latex = pattern.sub(repl, latex)
     # for_compute() trước, để "0.5" đã thành "0,5" khi xét hỗn số.
-    tree = parse(_MIXED.sub(_mixed, for_compute(latex)))
+    tree = parse(_MIXED.sub(_mixed, for_compute(latex)), funcs)
     if tree is None:
         raise _Fail("unsupported", "cannot read the expression")
     return [None if node is None else _real(builder.build(node)) for node in tree]
@@ -385,10 +404,109 @@ def _solve(latex):
     return _solve_equation(sides[0], sides[1], builder)
 
 
-def solve(latex):
+MAX_PARAMS = 4   # số thanh kéo tham số
+MAX_NODES = 400  # nút cây gửi sang app, cho mọi đường cộng lại
+MAX_POINTS = 16
+# "f(x) = …" là hàm số theo x, không phải tích f·x.
+_FUNCTION_OF_X = re.compile(r"^\s*(?:\\\[|\$\$?)?\s*[a-zA-Z]\s*(?:\\left\s*)?\(\s*x\s*(?:\\right\s*)?\)\s*=")
+_NODE_NAMES = None  # kiểu SymPy -> tên phép trong cây; dựng khi đã nạp SymPy
+
+
+def _tree(expr, count):
+    """Biểu thức SymPy -> cây JSON mà app tính được. Ngoài danh sách cho phép thì từ chối, không đoán."""
+    global _NODE_NAMES
+    if _NODE_NAMES is None:
+        _NODE_NAMES = {sp.Add: "add", sp.Mul: "mul", sp.Pow: "pow", sp.sin: "sin", sp.cos: "cos", sp.tan: "tan",
+                       sp.cot: "cot", sp.exp: "exp", sp.log: "ln", sp.Abs: "abs"}
+    count[0] += 1
+    if count[0] > MAX_NODES:
+        raise _Fail("too_large", "expression too long")
+    if expr.is_number:
+        # Mũ hữu tỉ giữ tử/mẫu: app cần biết mẫu lẻ để căn bậc lẻ của số âm vẫn ra số thực.
+        if expr.is_Rational and expr.q != 1 and abs(expr.p) < 2**53 and expr.q < 2**53:
+            return {"p": int(expr.p), "q": int(expr.q)}
+        value = sp.N(expr, 20)
+        if value.is_real is not True or value.is_finite is not True or abs(value) > 1e300:
+            raise _Fail("undefined", "not a finite real number")
+        return {"n": float(value)}
+    if expr.is_Symbol:
+        return {"v": expr.name}
+    if expr.func not in _NODE_NAMES:
+        raise _Fail("unsupported", f"cannot draw {expr.func.__name__}")
+    return {"op": _NODE_NAMES[expr.func], "args": [_tree(a, count) for a in expr.args]}
+
+
+def _curves(F, x, y, row, count):
+    """Đường của F = 0: các nhánh y = g(x) (bậc theo y ≤ 2), hoặc các đường thẳng đứng x = c khi không có y."""
+    numerator = sp.together(F).as_numer_denom()[0]
+    if not numerator.has(y):
+        if not numerator.is_polynomial(x) or numerator.free_symbols - {x}:
+            raise _Fail("unsupported", "vertical lines need a polynomial in x")
+        roots = sp.Poly(numerator, x).real_roots()
+        if len(roots) > 8:
+            raise _Fail("too_large", "too many vertical lines")
+        return [{"row": row, "x": float(_numeric(r))} for r in dict.fromkeys(roots)]
+    coefficients = sp.Poly(numerator, y).all_coeffs()  # y nằm trong hàm (sin y, √y) -> PolynomialError
+    if len(coefficients) == 2:
+        branches = [-coefficients[1] / coefficients[0]]
+    elif len(coefficients) == 3:
+        # shortcut: chỗ hệ số của y² bằng 0 (vd x·y² + y = 1 tại x = 0) bị bỏ trống; cần thì thêm nhánh bậc nhất.
+        a, b, c = coefficients
+        root = sp.sqrt(sp.expand(b**2 - 4 * a * c))
+        branches = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+    else:
+        raise _Fail("unsupported", "degree in y above 2")
+    return [{"row": row, "y": _tree(branch, count)} for branch in branches]
+
+
+def _graph(latex):
+    if len(latex) > MAX_INPUT:
+        raise _Fail("unsupported", "too long")
+    latex = fix(latex)
+    system = _SYSTEM.fullmatch(latex)
+    rows = [row for row in system[1].split(r"\\") if row.strip()] if system else [latex]
+    if not 1 <= len(rows) <= MAX_SYSTEM:
+        raise _Fail("unsupported", "number of equations")
+    x, y, e = (sp.Symbol(name, real=True) for name in "xye")
+    single = len(rows) == 1
+    curves, names, count = [], set(), [0]
+    for i, row in enumerate(rows):
+        builder = _Builder()
+        sides = [s.subs(e, sp.E) for s in _read(_FUNCTION_OF_X.sub("y=", row, count=1) if single else row,
+                                                builder, funcs=True) if s is not None]
+        names |= builder.names - {"e"}  # khi vẽ, e là hằng số Euler
+        if single and len(sides) == 1 and not sides[0].has(y):
+            if not sides[0].free_symbols:
+                raise _Fail("unsupported", "nothing to draw: no x")
+            F = y - sides[0]  # biểu thức theo x: vẽ y = biểu thức
+        elif len(sides) == 2:
+            F = sides[0] - sides[1]
+        else:
+            raise _Fail("unsupported", "every line must be one equation")
+        if single and not F.has(y):
+            raise _Fail("unsupported", "an equation in x only: solve it with S")
+        curves += _curves(F, x, y, i, count)
+    params = sorted(names - {"x", "y"})
+    if params and not single:
+        raise _Fail("unsupported", "systems are drawn only in x and y")
+    if len(params) > MAX_PARAMS:
+        raise _Fail("unsupported", "too many parameters")
+    points = []
+    if not single:  # giao điểm: dùng đúng cách giải hệ của phím S; giải không được thì chỉ vẽ đường
+        try:
+            _, unknowns, found = _system_points(rows)
+            if [str(u) for u in unknowns] == ["x", "y"] and not (found and found[0][0].free_symbols | found[0][1].free_symbols):
+                points = sorted([float(_numeric(a)), float(_numeric(b))] for a, b in found)[:MAX_POINTS]
+        except (_Fail, NotImplementedError, TypeError, ValueError, ZeroDivisionError,
+                sp.polys.polyerrors.BasePolynomialError):
+            pass
+    return {"curves": curves, "params": params, "points": points}
+
+
+def _guarded(compute, latex):
     _load()
     try:
-        return {"result": _solve(latex)}
+        return compute(latex)
     except _Fail as e:
         return {"error": (e.code, str(e))}
     except (NotImplementedError, TypeError, ValueError, ZeroDivisionError,
@@ -396,6 +514,15 @@ def solve(latex):
         return {"error": ("unsupported", f"{type(e).__name__}: {e}")}
     except (MemoryError, OverflowError, RecursionError) as e:
         return {"error": ("too_large", type(e).__name__)}
+
+
+def graph(latex):
+    """{"curves": [{"row", "y": cây} | {"row", "x": số}], "params": [...], "points": [[x, y]...]} hoặc {"error"}."""
+    return _guarded(_graph, latex)
+
+
+def solve(latex):
+    return _guarded(lambda text: {"result": _solve(text)}, latex)
 
 
 def _exit_with_parent():
@@ -411,11 +538,11 @@ def _worker_main(conn):
     conn.send("ready")
     while True:
         try:
-            latex = conn.recv()
+            op, latex = conn.recv()
         except (EOFError, OSError):  # tiến trình cha đã thoát
             return
         try:
-            body = solve(latex)
+            body = (graph if op == "graph" else solve)(latex)
         except Exception as e:
             body = {"error": ("internal", f"{type(e).__name__}: {e}")}
         conn.send(body)
@@ -440,6 +567,12 @@ class Worker:
         self.ready = False
 
     def solve(self, latex, timeout=5.0):
+        return self.call("solve", latex, timeout)
+
+    def graph(self, latex, timeout=5.0):
+        return self.call("graph", latex, timeout)
+
+    def call(self, op, latex, timeout):
         self.start()
         try:
             if not self.ready:
@@ -447,7 +580,7 @@ class Worker:
                     return {"error": ("timeout", "solver is still starting")}
                 self.conn.recv()
                 self.ready = True
-            self.conn.send(latex)
+            self.conn.send((op, latex))
             if not self.conn.poll(timeout):
                 self.close()
                 return {"error": ("timeout", f"no result in {timeout:g} s")}
@@ -591,7 +724,89 @@ ERRORS = [
 ]
 
 
+def _value(tree, env):
+    """Tính cây của graph() tại một điểm: mẫu cho bộ tính bên app (C#). NaN = không xác định."""
+    if "n" in tree:
+        return tree["n"]
+    if "p" in tree:
+        return tree["p"] / tree["q"]
+    if "v" in tree:
+        return env[tree["v"]]
+    args = [_value(a, env) for a in tree["args"]]
+    op = tree["op"]
+    try:
+        if op == "add":
+            return math.fsum(args)
+        if op == "mul":
+            return math.prod(args)
+        if op == "pow":
+            base, exponent = args
+            q = tree["args"][1].get("q", 1)
+            if base < 0 and q % 2 == 1 and q > 1:  # căn bậc lẻ của số âm: số thực
+                return (-1) ** tree["args"][1]["p"] * abs(base) ** exponent
+            return base ** exponent if base >= 0 or exponent == int(exponent) else math.nan
+        if op == "abs":
+            return abs(args[0])
+        if op == "cot":
+            return 1 / math.tan(args[0])
+        return {"sin": math.sin, "cos": math.cos, "tan": math.tan, "exp": math.exp, "ln": math.log}[op](args[0])
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return math.nan
+
+
+GRAPHS = [
+    # (đầu vào, tham số, số đường, [(x, tham số, các giá trị y mong đợi theo thứ tự đường)], giao điểm)
+    ("y=x^2", [], 1, [(3, {}, [9])], []),
+    (r"f(x)=\frac{1}{x}", [], 1, [(2, {}, [0.5])], []),
+    (r"\[y=2x+1\]", [], 1, [(1, {}, [3])], []),
+    ("2x+1", [], 1, [(1, {}, [3])], []),
+    ("y=ax^2+bx+c", ["a", "b", "c"], 1, [(2, {"a": 1, "b": 0, "c": 1}, [5])], []),
+    ("x^2+y^2=25", [], 2, [(3, {}, [-4, 4]), (6, {}, [math.nan, math.nan])], []),
+    ("x^2+y^2=r^2", ["r"], 2, [(0, {"r": 2}, [-2, 2])], []),
+    ("xy=1", [], 1, [(4, {}, [0.25])], []),
+    (r"y=\sin x", [], 1, [(math.pi / 2, {}, [1])], []),
+    (r"y=\sin^{2}x+\cos^{2}x", [], 1, [(0.7, {}, [1])], []),
+    (r"y=\ln|x|", [], 1, [(-math.e, {}, [1])], []),
+    (r"y=\log x", [], 1, [(100, {}, [2])], []),
+    (r"y=e^{x}", [], 1, [(1, {}, [math.e])], []),
+    (r"y=\sqrt[3]{x}", [], 1, [(-8, {}, [-2])], []),
+    (r"y=\sqrt{x}", [], 1, [(-1, {}, [math.nan]), (4, {}, [2])], []),
+    (r"y=2\pi x", [], 1, [(1, {}, [2 * math.pi])], []),
+    (r"y=\tan x", [], 1, [(math.pi / 4, {}, [1])], []),
+    ("y=2", [], 1, [(5, {}, [2])], []),
+    (r"\begin{cases}x+y=5\\ x-y=1\end{cases}", [], 2, [(0, {}, [5, -1])], [[3, 2]]),
+    (r"\begin{cases}x^2+y^2=25\\ x-y=1\end{cases}", [], 3, [(0, {}, [-5, 5, -1])], [[-3, -4], [4, 3]]),
+    (r"\begin{cases}y=\sin x\\ y=0\end{cases}", [], 2, [(0, {}, [0, 0])], []),  # giải không được: không có giao điểm
+]
+
+GRAPH_ERRORS = [
+    ("x+2=5", "unsupported"), ("5", "unsupported"), ("2+3=", "unsupported"), ("y^3=x", "unsupported"),
+    (r"\sin y=x", "unsupported"), ("y=a+b+c+d+f", "unsupported"), (r"y=\int x", "unsupported"),
+    (r"\begin{cases}y=ax\\ y=1\end{cases}", "unsupported"), (r"\begin{cases}a+b=1\\ a-b=0\end{cases}", "unsupported"),
+    (r"\begin{cases}y^3=x\\ y=1\end{cases}", "unsupported"), ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"),
+]
+
+
+def _graph_check():
+    for latex, params, n, samples, points in GRAPHS:
+        got = graph(latex)
+        assert "error" not in got, (latex, got)
+        assert got["params"] == params and len(got["curves"]) == n, (latex, got)
+        for x, env, want in samples:
+            values = [c["x"] if "x" in c else _value(c["y"], {"x": x, **env}) for c in got["curves"]]
+            assert all(math.isnan(a) if math.isnan(b) else math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+                       for a, b in zip(values, want)), (latex, x, values, want)
+        assert len(got["points"]) == len(points) and all(
+            math.isclose(a, b, abs_tol=1e-9) for p, q in zip(got["points"], points) for a, b in zip(p, q)), (latex, got)
+    vertical = graph(r"\begin{cases}x=2\\ y=x^2\end{cases}")
+    assert vertical["curves"][0] == {"row": 0, "x": 2.0} and vertical["points"] == [[2.0, 4.0]], vertical
+    for latex, code in GRAPH_ERRORS:
+        got = graph(latex)
+        assert got.get("error", ("",))[0] == code, (latex, got, code)
+
+
 def _self_check():
+    _graph_check()
     prefix_only = {r"9^{999}", r"\begin{cases}x^3-x-10^{29}=0\\ y=10^{9}x^3\end{cases}"}
     for latex, want in CASES:
         got = solve(latex)
@@ -606,9 +821,11 @@ def _self_check():
         assert worker.solve("1+1=", timeout=0)["error"][0] == "timeout"
         assert worker.process is None, "tiến trình quá giờ phải bị giết"
         assert worker.solve("2+2=") == {"result": "= 4"}, "gọi sau phải khởi động lại được"
+        assert worker.graph("y=x")["curves"] == [{"row": 0, "y": {"v": "x"}}]
     finally:
         worker.close()
-    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, worker OK")
+    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, "
+          f"{len(GRAPHS) + 1} graph, {len(GRAPH_ERRORS)} graph error, worker OK")
 
 
 if __name__ == "__main__":
