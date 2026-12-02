@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WbxEngine.Graph;
 using WbxEngine.Ink;
 
 namespace WbxEngine.Board;
@@ -24,6 +25,10 @@ public sealed class LatexProps
     /// <summary>Khung vẽ kết quả, nằm ngay dưới công thức; 0 khi chưa có.</summary>
     public double ResultWidth { get; set; }
     public double ResultHeight { get; set; }
+    /// <summary>Đồ thị từ phím G; null khi chưa vẽ. Khung đặt bên phải công thức.</summary>
+    public GraphData? Graph { get; set; }
+    public double GraphWidth { get; set; }
+    public double GraphHeight { get; set; }
 }
 
 public static class LatexObject
@@ -61,8 +66,19 @@ public static class LatexObject
     public static Rect2 Bounds(LatexProps p)
     {
         var formula = new Rect2(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
-        return ResultArea(p) is { } result ? formula.Union(result) : formula;
+        if (ResultArea(p) is { } result) formula = formula.Union(result);
+        return GraphArea(p) is { } graph ? formula.Union(graph) : formula;
     }
+
+    /// <summary>Chỗ vẽ đồ thị (bên phải công thức, canh trên), hoặc null khi chưa có.</summary>
+    public static Rect2? GraphArea(LatexProps p)
+    {
+        if (p.Graph is null || !(p.GraphWidth > 0) || !(p.GraphHeight > 0)) return null;
+        double left = p.X + p.Width + GraphGap;
+        return new Rect2(left, p.Y, left + p.GraphWidth, p.Y + p.GraphHeight);
+    }
+
+    public const double GraphGap = 24;
 
     /// <summary>Chỗ vẽ kết quả giải, hoặc null khi chưa có.</summary>
     public static Rect2? ResultArea(LatexProps p)

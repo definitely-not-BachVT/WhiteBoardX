@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WbxEngine.Graph;
 
 namespace WbxEngine.Ai;
 
@@ -14,6 +15,10 @@ public sealed class AiReply
     public string? Latex { get; init; }
     public string? LatexCompute { get; init; }
     public string? Result { get; init; }
+    /// <summary>Op "graph": các đường, tham số, giao điểm của hệ.</summary>
+    public List<GraphCurve>? Curves { get; init; }
+    public List<string>? Params { get; init; }
+    public List<double[]>? Points { get; init; }
     public string? Model { get; init; }
     public int Ms { get; init; }
     public AiError? Error { get; init; }
@@ -90,6 +95,9 @@ public sealed class AiService : IDisposable
     /// <summary>Nhận chuỗi tính hoặc chuỗi hiển thị: dịch vụ tự áp quy ước ('.' là nhân) lên cả hai.</summary>
     public Task<AiReply> SolveAsync(string latex, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "solve", ["latex"] = latex }, RequestTimeout, ct);
+
+    public Task<AiReply> GraphAsync(string latex, CancellationToken ct = default) =>
+        SendAsync(new JsonObject { ["op"] = "graph", ["latex"] = latex }, RequestTimeout, ct);
 
     /// <summary>Gửi một yêu cầu (thêm v, id). Quá giờ thì giết tiến trình để lần sau khởi động sạch.</summary>
     public async Task<AiReply> SendAsync(JsonObject request, TimeSpan timeout, CancellationToken ct = default)
