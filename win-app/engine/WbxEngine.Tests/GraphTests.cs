@@ -130,6 +130,12 @@ public class GraphTests
 
         Assert.Null(GraphPlot.Build(Data("""{"op":"bad"}"""), 1.5));
         Assert.Null(GraphPlot.Build(new GraphData { Curves = [new GraphCurve()] }, 1.5));
+
+        // File board bị sửa: row âm bị từ chối; khung khổng lồ bị bỏ qua, tự chọn lại khung.
+        Assert.Null(GraphPlot.Build(new GraphData { Curves = [new GraphCurve { Row = -1, X = 1 }] }, 1.5));
+        data.View = [-1e308, 0, 1e308, 1];
+        var fallback = GraphPlot.Build(data, 1.5)!.View;
+        Assert.True(double.IsFinite(fallback.Width) && fallback.Width < 1e9);
     }
 
     [Theory]

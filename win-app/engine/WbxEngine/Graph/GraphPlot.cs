@@ -46,6 +46,7 @@ public static class GraphPlot
         var verticals = new List<(int Row, double X)>();
         foreach (var c in data.Curves)
         {
+            if (c.Row < 0) return null; // file board sửa tay: row âm làm lệch chỉ số màu/kiểu nét
             if (c.X is { } vx && double.IsFinite(vx)) verticals.Add((c.Row, vx));
             else if (GraphExpr.TryParse(c.Y) is { } expr) branches.Add((c.Row, x => GraphExpr.Eval(expr, x, values)));
             else return null;
@@ -54,8 +55,9 @@ public static class GraphPlot
             .Select(p => new Pt(p[0], p[1])).ToList();
 
         Rect2 view;
+        // Khung lưu trong board chỉ dùng khi cỡ hợp lý: khung khổng lồ (tràn thành ∞) làm vòng vẽ lưới chạy mãi.
         if (data.View is [var vx0, var vy0, var vx1, var vy1] && new[] { vx0, vy0, vx1, vy1 }.All(double.IsFinite)
-            && vx1 > vx0 && vy1 > vy0)
+            && vx1 - vx0 is > 1e-9 and < 1e9 && vy1 - vy0 is > 1e-9 and < 1e9)
             view = new Rect2(vx0, vy0, vx1, vy1);
         else
         {

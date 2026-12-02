@@ -124,8 +124,9 @@ internal static class GraphRenderer
 
     private static IEnumerable<double> Ticks(double lo, double hi, double step)
     {
+        // Kiểm bằng số thực trước khi ép sang long (ép số khổng lồ bị tràn): khung hỏng thì không vẽ lưới.
+        if (!(step > 0) || !double.IsFinite(lo / step) || !double.IsFinite(hi / step) || (hi - lo) / step > 200) yield break;
         long first = (long)Math.Ceiling(lo / step), last = (long)Math.Floor(hi / step);
-        if (last - first > 200) yield break; // khung hỏng: không vẽ hàng nghìn vạch
         for (long k = first; k <= last; k++) yield return k * step;
     }
 
