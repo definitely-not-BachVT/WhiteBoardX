@@ -208,7 +208,7 @@ public sealed partial class MainWindow
         var text = editedLatex ?? latex;
         bool edited = text != latex;
         // Chuỗi thô (không dựng được) hiện cỡ nhỏ, tránh một dòng LaTeX khổng lồ.
-        var size = MathRenderer.SizeFor(text, Math.Clamp(area.Height, 28, LatexParser.TryParse(text) is null ? 40 : 240));
+        var size = MathRenderer.SizeFor(text, Math.Clamp(area.Height, 28, LatexParser.TryParse(text) switch { null => 40, Fenced { Body: Lines } => 480, _ => 240 }));
         var props = new LatexProps
         {
             Latex = text,

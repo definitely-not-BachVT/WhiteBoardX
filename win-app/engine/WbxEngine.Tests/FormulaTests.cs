@@ -59,6 +59,11 @@ public class FormulaTests
     [Theory]
     [InlineData(@"\begin{matrix}a\\ b\end{matrix}")]
     [InlineData(@"\left\{\begin{aligned} & 8x+y=75\end{aligned}\right.")]
+    [InlineData(@"\begin{cases}x=1\\ y=2")]
+    [InlineData(@"\begin{cases}x=1 & y\end{cases}")]
+    [InlineData(@"\begin{cases}\end{cases}")]
+    [InlineData(@"\begin{cases}x\end{matrix}")]
+    [InlineData(@"x\\y")]
     [InlineData(@"\unknown{1}")]
     [InlineData(@"\frac{1}")]
     [InlineData("x^")]
@@ -149,5 +154,15 @@ public class FormulaTests
         var sigma = Glyph(sum, "∑");
         Assert.True(Glyph(sum, "2").Baseline < sigma.Baseline - 80);
         Assert.True(Glyph(sum, "1").Baseline > sigma.Baseline);
+    }
+
+    [Fact]
+    public void Cases_StacksLeftAligned_AndBraceStretches()
+    {
+        var box = Layout(@"\begin{cases} & x+1=3 \\ y-2 & =4 \\ \end{cases}");
+        var x = Glyph(box, Italic('x' - 'a')); var y = Glyph(box, Italic('y' - 'a'));
+        Assert.Equal(x.X, y.X, 6);
+        Assert.True(y.Baseline > x.Baseline + 40);
+        Assert.True(Glyph(box, "{").ScaleY > 1.5);
     }
 }

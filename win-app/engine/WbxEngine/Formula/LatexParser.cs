@@ -14,6 +14,8 @@ public sealed record Radical(Node Body, Node? Index) : Node;
 /// <summary>\left … \right; dấu rỗng = "\right.".</summary>
 public sealed record Fenced(string Left, Node Body, string Right) : Node;
 public sealed record Space(double Em) : Node;
+/// <summary>Các dòng xếp dọc, canh trái (thân của egin{cases}).</summary>
+public sealed record Lines(IReadOnlyList<Node> Rows) : Node;
 
 /// <summary>
 /// Parser cho tập con LaTeX mà model nhận diện xuất ra. Gặp thứ ngoài tập (môi trường, lệnh lạ, ngoặc lệch)
@@ -78,6 +80,7 @@ public static class LatexParser
     private sealed class Reader(string s)
     {
         private int _i;
+        private int _cases; // đang trong egin{cases}: cho phép '&' căn lề
 
         public bool AtEnd { get { SkipSpaces(); return _i >= s.Length; } }
 
@@ -103,10 +106,17 @@ public static class LatexParser
         {
             if (depth > MaxDepth) throw new Unsupported();
             var items = new List<Node>();
-            while (!AtEnd && s[_i] != '}' && s[_i] != stop && PeekCommand()?.Name != "right")
+            while (!AtEnd && s[_i] != '}' && s[_i] != stop && PeekCommand()?.Name is not ("right" or "\\" or "end"))
             {
                 char c = s[_i];
-                if (c is '^' or '_')
+                if (c == '&' && _cases > 0)
+                {
+                    // Như solver: '&' chỉ bỏ được khi đứng đầu dòng hoặc sát '='; chỗ khác là cột/điều kiện → chuỗi thô.
+                    _i++;
+                    bool nextEq = !AtEnd && s[_i] == '=', afterEq = items.Count > 0 && items[^1] is Symbol { Text: "=" };
+                    if (items.Count > 0 && !nextEq && !afterEq) throw new Unsupported();
+                }
+                else if (c is '^' or '_')
                 {
                     _i++;
                     var arg = Argument(depth + 1);
@@ -191,6 +201,25 @@ public static class LatexParser
                     if (PeekCommand() is not { Name: "right" } right) throw new Unsupported();
                     _i += right.Length;
                     return new Fenced(left, body, Delimiter());
+                case "begin":
+                    if (RawGroup() != "cases") throw new Unsupported();
+                    _cases++;
+                    var rows = new List<Node>();
+                    while (true)
+                    {
+                        var line = Row(depth + 1);
+                        if (line is not Row { Items.Count: 0 }) rows.Add(line);
+                        if (PeekCommand() is not { } sep) throw new Unsupported();
+                        _i += sep.Length;
+                        if (sep.Name == "end")
+                        {
+                            if (RawGroup() != "cases") throw new Unsupported();
+                            break;
+                        }
+                        if (sep.Name != "\\") throw new Unsupported();
+                    }
+                    _cases--;
+                    return rows.Count == 0 ? throw new Unsupported() : new Fenced("{", new Lines(rows), "");
                 case "mathbb": // tập số, vd \mathbb{R} trong kết quả giải
                     var set = RawGroup() switch
                     {

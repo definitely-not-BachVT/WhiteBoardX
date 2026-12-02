@@ -56,6 +56,7 @@ public static class MathLayout
             Script s => ScriptBox(s, size),
             Radical r => RadicalBox(r, size),
             Fenced f => FencedBox(f, size),
+            Lines l => LinesBox(l, size),
             Space s => new MathBox(s.Em * size, 0, 0, []),
             _ => throw new ArgumentOutOfRangeException(nameof(node)),
         };
@@ -189,6 +190,24 @@ public static class MathLayout
                 new LineOp(left + hook, top, width, top, line),
             ];
             return new MathBox(width, Math.Max(box.Ascent, -top + line), Math.Max(box.Descent, bottom), [.. box.Ops, .. sign]);
+        }
+
+        /// <summary>Các dòng canh trái, cách đều; tâm khối nằm trên trục toán để ngoặc kéo dọc cân đối.</summary>
+        private MathBox LinesBox(Lines l, double size)
+        {
+            var rows = l.Rows.Select(r => Box(r, size)).ToList();
+            double gap = 0.35 * size, y = 0, width = rows.Max(r => r.Width), top = 0, bottom = 0, desc0 = 0;
+            var baselines = new List<double>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                double asc = Math.Max(rows[i].Ascent, 0.7 * size), desc = Math.Max(rows[i].Descent, 0.2 * size);
+                if (i == 0) { y = 0; top = -asc; } else y += gap + desc0 + asc;
+                baselines.Add(y);
+                desc0 = desc;
+                bottom = y + desc;
+            }
+            double shift = -Axis * size - (top + bottom) / 2;
+            return Place(width, rows.Select((r, i) => (r, 0.0, baselines[i] + shift)).ToList());
         }
 
         private MathBox FencedBox(Fenced f, double size)
