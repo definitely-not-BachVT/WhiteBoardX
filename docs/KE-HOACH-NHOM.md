@@ -53,6 +53,14 @@ Giải / tính:
 {"v":1,"id":"r2","ok":true,"result":"x = 3","ms":40}
 ```
 
+Đồ thị (phím `G`):
+
+```json
+{"v":1,"id":"r3","op":"graph","latex":"y=ax^2"}
+{"v":1,"id":"r3","ok":true,"curves":[{"row":0,"y":{"op":"mul","args":[{"v":"a"},{"op":"pow","args":[{"v":"x"},{"n":2.0}]}]}}],
+ "params":["a"],"points":[],"ms":30}
+```
+
 Lỗi:
 
 ```json
@@ -66,9 +74,15 @@ Lỗi:
 | `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`).                                      |
 | `latex` (gửi)  | Cho `solve`: chuỗi tính hoặc chuỗi hiển thị, dịch vụ tự áp quy ước.                                       |
 | `result`       | LaTeX của kết quả.                                                                                        |
-| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
+| `curves`       | Các đường của `graph`: `{"row","y":cây}` là nhánh y theo x; `{"row","x":số}` là đường thẳng đứng của hệ. `row` là dòng của hệ. |
+| cây biểu thức  | `{"n":số}`, `{"p":tử,"q":mẫu}` (giữ mẫu để căn bậc lẻ của số âm ra số thực), `{"v":tên}`, `{"op":add\|mul\|pow\|sin\|cos\|tan\|cot\|exp\|ln\|abs,"args":[...]}`; tối đa 400 nút. Mẫu cách tính: `solver._value`. |
+| `params`       | Chữ cái ngoài x, y, e, π: tham số có thanh kéo (tối đa 4, chỉ công thức một dòng).                          |
+| `points`       | Giao điểm của hệ `[[x,y],...]`, lấy từ đúng cách giải của `solve`; giải không được thì rỗng.               |
+| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`graph` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
 
-`solve` hỗ trợ số học, rút gọn và phương trình một ẩn trên số thực; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
+`solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
+
+`graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
 
 ### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
 
@@ -80,7 +94,9 @@ Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạ
           "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
 ```
 
-API C# (`AiService`): `RecognizeAsync(pngPath, ct)` và `SolveAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
+API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)` và `GraphAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
+
+Vẽ đồ thị xong, object có thêm `graph` (`curves`, `params`, `points` như 3.1, cộng `values`: vị trí thanh kéo, mặc định 1; `view`: khung `[x0,y0,x1,y1]` chốt lúc vẽ), `graphWidth`, `graphHeight`. Khung đồ thị nằm bên phải công thức (cách 24), đi theo công thức khi kéo, xoá, hoàn tác. App đọc lại cây bằng `WbxEngine/Graph/GraphExpr.cs` và từ chối cây ngoài ngữ pháp (file board có thể bị sửa tay). Web chưa vẽ đồ thị nhưng giữ nguyên object khi lưu.
 
 ### 3.3. Bản giả lập (mock)
 
@@ -140,7 +156,7 @@ python -m venv .venv
 2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
 3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
 4. **Giải toán bằng SymPy** (`solver/`): rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng.
-5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được).
+5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được). **Đã làm** (2026-12-02): op `graph` (`solver.graph`), cây biểu thức và bộ tính C# (`WbxEngine/Graph/`), lấy mẫu có ngắt tiệm cận và tìm mép miền xác định.
 6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
 7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
 8. Khối 3D: phần suy ra hình từ nét phác. Làm sau đồ thị.
@@ -156,7 +172,7 @@ Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.T
    - xem kết quả, **sửa tay hoặc gõ LaTeX** khi sai;
    - thông báo rõ khi AI không chạy được.
 3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
-4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B).
+4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Chưa có: pan/zoom và đổi cỡ đồ thị, đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
 5. Khối 3D (sau đồ thị); công nghệ chưa chốt.
 6. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
 
@@ -174,7 +190,7 @@ Không đặt ngày; mốc sau phụ thuộc mốc trước.
 | **M1** Hợp đồng       | Chuyển vào `AI/`, giao mock             | Chốt 3.1, 3.2               | Chốt 3.2                   | Mock trả lời đúng hợp đồng                                    |
 | **M2** Nối thông      | Dịch vụ thật                            | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX               |
 | **M3** Chất lượng     | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử                | Sửa tay, vẽ LaTeX đủ dùng  | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
-| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị       | Đồ thị, thanh kéo          | Viết hàm số → thấy đồ thị                                     |
+| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị       | Đồ thị, thanh kéo          | Viết hàm số → thấy đồ thị (WinUI: đạt, chưa thử tay trên máy thật) |
 | **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chốt phạm vi khi tới M4                                       |
 
 ## 8. Cần chốt
