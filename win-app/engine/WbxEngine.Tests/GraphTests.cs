@@ -96,6 +96,11 @@ public class GraphTests
         Assert.Equal(circle.Width / 1.5, circle.Height, 6);
         Assert.True(circle.Y0 <= -5 && circle.Y1 >= 5);
 
+        // Đường tròn cắt đường thẳng y = x − 1: khoảng y vượt khung 1:1 → nới trục x, vẫn 1:1.
+        var withLine = GraphPlot.Build(Data(Half(1), Half(-1), """{"op":"add","args":[{"v":"x"},{"n":-1}]}"""), 1.5)!.View;
+        Assert.True(withLine.Width > 20);
+        Assert.Equal(withLine.Width / 1.5, withLine.Height, 6);
+
         var cube = GraphPlot.Build(Data("""{"op":"pow","args":[{"v":"x"},{"n":3}]}"""), 1.5)!.View;
         Assert.True(cube.Height > cube.Width / 1.5, "x³ cao hơn khung 1:1: tự co trục y");
 
@@ -117,6 +122,11 @@ public class GraphTests
         data.Values["a"] = -2;
         var moved = GraphPlot.Build(data, 1.5)!.Lines[0].Pieces[0];
         Assert.Equal(-2 * moved[^1].X, moved[^1].Y, 9);
+
+        data.View = [-1, -2, 3, 4]; // khung đã chốt: tham số đổi không làm khung nhảy
+        Assert.Equal(new Ink.Rect2(-1, -2, 3, 4), GraphPlot.Build(data, 1.5)!.View);
+        data.View = [0, 0, 0, 0]; // khung hỏng: tự chọn lại
+        Assert.True(GraphPlot.Build(data, 1.5)!.View.Width > 0);
 
         Assert.Null(GraphPlot.Build(Data("""{"op":"bad"}"""), 1.5));
         Assert.Null(GraphPlot.Build(new GraphData { Curves = [new GraphCurve()] }, 1.5));

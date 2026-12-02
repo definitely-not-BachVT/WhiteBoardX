@@ -109,6 +109,7 @@ internal static class Ico
     public const string Rename = "M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z M13 20h7";
     public const string Recognize = "M16 5H7l5 7-5 7h9 M19 3v4 M17 5h4";
     public const string Solve = "M4 4v16h16 M7 16c3-9 6-9 10-2";
+    public const string Graph = "M4 4v16h16 M7.5 7c1.5 9 7.5 9 9.5 0";
     public const string Solid3D = "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9";
     public const string Done = "M5 12.5l4.5 4.5L19 7.5";
     public const string Close = "M6 6l12 12 M18 6L6 18";

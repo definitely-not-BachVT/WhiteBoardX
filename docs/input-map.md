@@ -51,7 +51,8 @@
 | :--------------------------- | :------ | :-------------- |
 | Nhận diện công thức (region) | `R`     | toast "P0 #2"   |
 | Giải + vẽ đồ thị             | `S`     | toast "P0 #3"   |
-| Chèn khối 3D (preset)        | `G`     | toast "P0 #4"   |
+| Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
+| Chèn khối 3D (preset)        | (chưa gán) | toast "P0 #4" |
 
 ## 6. Hệ thống
 

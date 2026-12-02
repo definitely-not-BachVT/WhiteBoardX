@@ -290,6 +290,7 @@ public sealed partial class MainWindow
             props.LatexCompute = "";
             props.Edited = true;
             (props.Result, props.ResultWidth, props.ResultHeight) = (null, 0, 0); // kết quả cũ không còn đúng
+            (props.Graph, props.GraphWidth, props.GraphHeight) = (null, 0, 0);
             if (_engine.UpdateObject(LatexObject.Create(id, props))) ScheduleSave();
             MarkFrame();
         });
@@ -380,7 +381,7 @@ public sealed partial class MainWindow
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
         bool busy = _solving?.Id == _selectedId;
-        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result);
+        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result, props.Graph is { } g ? string.Join(',', g.Params) + g.Curves.Count : "");
         bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
         if (changed)
         {
@@ -393,13 +394,25 @@ public sealed partial class MainWindow
                     CardButton(L.T("cancel"), () => { CancelSolve(); MarkFrame(); }, tip: L.T("cancel") + " · Esc"));
             }
             else
-                _objectBar.Child = Row(
+            {
+                var buttons = Row(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
+                    CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
-            // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái và kết quả qua thanh này.
-            AutomationProperties.SetName(_objectBar, busy ? L.T("solving")
-                : props.Result is { } result ? L.T("resultName", result) : props.Latex);
+                if (props.Graph is { Params.Count: > 0 } graph)
+                {
+                    var stack = new StackPanel();
+                    stack.Children.Add(buttons);
+                    stack.Children.Add(ParamSliders(_selectedId!, graph));
+                    _objectBar.Child = stack;
+                }
+                else _objectBar.Child = buttons;
+            }
+            // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái, kết quả và đồ thị qua thanh này.
+            var name = busy ? L.T("solving") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
+            if (!busy && props.Graph is { } drawn) name += ". " + DescribeGraph(drawn);
+            AutomationProperties.SetName(_objectBar, name);
         }
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
@@ -529,6 +542,7 @@ public sealed partial class MainWindow
             MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
             if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
                 MathRenderer.Draw(s, p.Result!, new Rect(r.X0, r.Y0, r.Width, r.Height), Tok.C(0xFF1D5BD6));
+            GraphRenderer.Draw(s, obj.Id, p);
         }
     }
 

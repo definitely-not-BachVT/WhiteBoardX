@@ -88,6 +88,14 @@ public static class L
                             "Stopped because it took too long. Try a simpler expression."),
         ["solveUnavailable"] = ("Không chạy được AI. Công thức vẫn còn nguyên.",
                                 "The AI couldn't start. Your formula is unchanged."),
+        // Đồ thị
+        ["graph"] = ("Vẽ đồ thị công thức", "Graph the formula"),
+        ["graphBtn"] = ("Đồ thị", "Graph"),
+        ["graphUnsupported"] = ("Chưa vẽ được dạng này. Hỗ trợ: y = f(x), f(x) = …, phương trình có y bậc ≤ 2, hệ hai ẩn x, y.",
+                                "Can't graph this form yet. Supported: y = f(x), f(x) = …, equations up to y², systems in x and y."),
+        ["paramName"] = ("Tham số {0}", "Parameter {0}"),
+        ["graphName"] = ("Đồ thị {0} đường.", "Graph with {0} curves."),
+        ["graphPoints"] = ("Giao điểm: {0}.", "Intersections: {0}."),
         ["solveFailed"] = ("Không tính được, hãy thử lại. Công thức vẫn còn nguyên.",
                            "Couldn't solve it, try again. Your formula is unchanged."),
 
@@ -173,6 +181,7 @@ public static class L
         ["rAccept"] = ("Chấp nhận gợi ý", "Accept suggestion"),
         ["soonTag"] = ("{0} (sắp có)", "{0} (soon)"),
         ["rSolid"] =("Chèn khối 3D", "Insert 3D solid"),
+        ["rGraph"] = ("Vẽ đồ thị công thức đang chọn", "Graph selected formula"),
         ["rHelp"] = ("Bảng phím tắt", "Shortcut sheet"),
         ["rCloseDlg"] = ("Đóng hộp thoại", "Close dialog"),
         ["rQuit"] = ("Thoát ứng dụng", "Quit"),

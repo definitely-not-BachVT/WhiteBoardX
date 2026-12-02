@@ -18,6 +18,8 @@ public sealed class GraphData
     public List<string> Params { get; set; } = new();
     public List<double[]> Points { get; set; } = new();
     public Dictionary<string, double> Values { get; set; } = new();
+    /// <summary>Khung nhìn [x0, y0, x1, y1] chốt lúc vẽ lần đầu, để kéo tham số không làm khung nhảy; null = tự chọn.</summary>
+    public double[]? View { get; set; }
 
     public double ValueOf(string param) => Values.TryGetValue(param, out double v) && double.IsFinite(v) ? v : 1;
 }
@@ -51,11 +53,22 @@ public static class GraphPlot
         var points = data.Points.Where(p => p is [var px, var py] && double.IsFinite(px) && double.IsFinite(py))
             .Select(p => new Pt(p[0], p[1])).ToList();
 
-        var (x0, x1) = XRange(verticals.Select(v => v.X).Concat(points.Select(p => p.X)));
-        var (y0, y1) = YRange(branches.Select(b => b.F), points, x0, x1, aspect);
-        var view = new Rect2(x0, y0, x1, y1);
+        Rect2 view;
+        if (data.View is [var vx0, var vy0, var vx1, var vy1] && new[] { vx0, vy0, vx1, vy1 }.All(double.IsFinite)
+            && vx1 > vx0 && vy1 > vy0)
+            view = new Rect2(vx0, vy0, vx1, vy1);
+        else
+        {
+            var (x0, x1) = XRange(verticals.Select(v => v.X).Concat(points.Select(p => p.X)));
+            var (y0, y1) = YRange(branches.Select(b => b.F), points, x0, x1, aspect);
+            // Cao hơn khung 1:1 không quá 3 lần (vd đường tròn cắt đường thẳng): nới trục x để giữ 1:1, đường tròn không méo.
+            double span = (y1 - y0) * aspect, mid = (x0 + x1) / 2;
+            if (span > x1 - x0 && span <= 3 * (x1 - x0)) (x0, x1) = (mid - span / 2, mid + span / 2);
+            view = new Rect2(x0, y0, x1, y1);
+        }
+        var (left, right, bottom, top) = (view.X0, view.X1, view.Y0, view.Y1);
         var lines = branches.Select(b => new PlotLine(b.Row, Pieces(b.F, view))).ToList();
-        return new Plot(view, NiceStep((x1 - x0) / 8), NiceStep((y1 - y0) / 6), lines, verticals, points);
+        return new Plot(view, NiceStep((right - left) / 8), NiceStep((top - bottom) / 6), lines, verticals, points);
     }
 
     /// <summary>[−10, 10], nới ra cho giao điểm và đường thẳng đứng nằm ngoài.</summary>
