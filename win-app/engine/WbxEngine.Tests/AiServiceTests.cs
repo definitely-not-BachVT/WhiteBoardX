@@ -32,6 +32,11 @@ public class AiServiceTests : IDisposable
                         "params": ["a"], "points": [[2.0, 4.0]]}
                 print(json.dumps({"v": 1, "id": req["id"], "ok": True, **body}), flush=True)
                 continue
+            if op == "table":
+                body = {"derivative": "2 x", "signs": ["-", "+"], "columns": [{"x": "-\\infty", "y": "+\\infty"},
+                        {"x": "0", "d": "0", "y": "0"}, {"x": "+\\infty", "y": "+\\infty"}]}
+                print(json.dumps({"v": 1, "id": req["id"], "ok": True, **body}), flush=True)
+                continue
             out = {"v": 1, "id": req["id"], "ok": True, "latex": req.get("image", op), "latexCompute": "x", "ms": 1}
             print(json.dumps(out, ensure_ascii=False), flush=True)
         """;
@@ -92,6 +97,18 @@ public class AiServiceTests : IDisposable
         Assert.Equal([2.0, 4.0], Assert.Single(r.Points!));
         Assert.NotNull(WbxEngine.Graph.GraphExpr.TryParse(r.Curves![0].Y));
         Assert.Equal(2.0, r.Curves[1].X);
+    }
+
+    [Fact]
+    public async Task Table_ReturnsDerivativeColumnsAndSigns()
+    {
+        using var ai = Service();
+        var r = await ai.TableAsync("y=x^2");
+        Assert.True(r.Ok, r.Error?.Message);
+        Assert.Equal("2 x", r.Derivative);
+        Assert.Equal(["-", "+"], r.Signs);
+        Assert.Equal("0", r.Columns![1].D);
+        Assert.True(new WbxEngine.Table.TableData { Derivative = r.Derivative!, Columns = r.Columns, Signs = r.Signs! }.IsValid());
     }
 
     [Fact]

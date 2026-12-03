@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WbxEngine.Graph;
 using WbxEngine.Ink;
+using WbxEngine.Table;
 
 namespace WbxEngine.Board;
 
@@ -29,6 +30,10 @@ public sealed class LatexProps
     public GraphData? Graph { get; set; }
     public double GraphWidth { get; set; }
     public double GraphHeight { get; set; }
+    /// <summary>Bảng biến thiên từ phím B; null khi chưa có. Khung đặt dưới công thức (và dưới kết quả giải).</summary>
+    public TableData? Table { get; set; }
+    public double TableWidth { get; set; }
+    public double TableHeight { get; set; }
 }
 
 public static class LatexObject
@@ -62,13 +67,24 @@ public static class LatexObject
         return s;
     }
 
-    /// <summary>Khung cả object: công thức và kết quả (nếu có).</summary>
+    /// <summary>Khung cả object: công thức, kết quả, đồ thị và bảng biến thiên (nếu có).</summary>
     public static Rect2 Bounds(LatexProps p)
     {
         var formula = new Rect2(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
         if (ResultArea(p) is { } result) formula = formula.Union(result);
+        if (TableArea(p) is { } table) formula = formula.Union(table);
         return GraphArea(p) is { } graph ? formula.Union(graph) : formula;
     }
+
+    /// <summary>Chỗ vẽ bảng biến thiên: dưới công thức, dưới cả kết quả giải nếu có; hoặc null khi chưa có.</summary>
+    public static Rect2? TableArea(LatexProps p)
+    {
+        if (p.Table is null || !(p.TableWidth > 0) || !(p.TableHeight > 0)) return null;
+        double top = (ResultArea(p)?.Y1 ?? p.Y + p.Height) + TableGap;
+        return new Rect2(p.X, top, p.X + p.TableWidth, top + p.TableHeight);
+    }
+
+    public const double TableGap = 16;
 
     /// <summary>Chỗ vẽ đồ thị (bên phải công thức, canh trên), hoặc null khi chưa có.</summary>
     public static Rect2? GraphArea(LatexProps p)
