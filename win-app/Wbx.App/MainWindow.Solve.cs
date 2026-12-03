@@ -6,7 +6,8 @@ namespace Wbx.App;
 
 /// <summary>
 /// Giải công thức: chọn một công thức rồi bấm S (hoặc nút "Giải") → dịch vụ tính bằng SymPy,
-/// kết quả vẽ ngay bên dưới và hoàn tác được. Phím G (nút "Đồ thị") đi cùng đường, kết quả là đồ thị bên phải.
+/// kết quả vẽ ngay bên dưới và hoàn tác được. Phím G (nút "Đồ thị") và B (nút "BBT") đi cùng đường, kết quả là
+/// đồ thị bên phải hoặc bảng biến thiên bên dưới.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -16,13 +17,17 @@ public sealed partial class MainWindow
         public CancellationTokenSource Cts { get; } = new();
     }
 
+    private enum AiOp { Solve, Graph, Table }
+
     private Solving? _solving; // tối đa một yêu cầu giải đang chờ
 
-    private void SolveSelected() => RunOnSelected(graph: false);
+    private void SolveSelected() => RunOnSelected(AiOp.Solve);
 
-    private void GraphSelected() => RunOnSelected(graph: true);
+    private void GraphSelected() => RunOnSelected(AiOp.Graph);
 
-    private async void RunOnSelected(bool graph)
+    private void TableSelected() => RunOnSelected(AiOp.Table);
+
+    private async void RunOnSelected(AiOp op)
     {
         if (_selectedId is not { } id || SelectedProps() is not { } props)
         {
@@ -38,15 +43,21 @@ public sealed partial class MainWindow
         try
         {
             var latex = props.LatexCompute.Length > 0 ? props.LatexCompute : props.Latex;
-            var reply = graph ? await _ai.GraphAsync(latex, solving.Cts.Token) : await _ai.SolveAsync(latex, solving.Cts.Token);
+            var reply = await (op switch
+            {
+                AiOp.Graph => _ai.GraphAsync(latex, solving.Cts.Token),
+                AiOp.Table => _ai.TableAsync(latex, solving.Cts.Token),
+                _ => _ai.SolveAsync(latex, solving.Cts.Token),
+            });
             if (solving != _solving) return; // đã hủy hoặc đã giải công thức khác
             _solving = null;
             // Công thức đã bị xoá hoặc đổi trong lúc chờ thì bỏ cả kết quả lẫn thông báo lỗi.
             if (_engine.Objects.FirstOrDefault(o => o.Id == id) is { } obj
                 && LatexObject.Read(obj) is { } current && current.Latex == props.Latex)
             {
-                if (!reply.Ok) ShowSolveError(reply.Error, graph);
-                else if (graph) ApplyGraph(id, current, reply);
+                if (!reply.Ok) ShowSolveError(reply.Error, op);
+                else if (op == AiOp.Graph) ApplyGraph(id, current, reply);
+                else if (op == AiOp.Table) ApplyTable(id, current, reply);
                 else ApplyResult(id, current, reply.Result);
             }
         }
@@ -75,12 +86,12 @@ public sealed partial class MainWindow
         if (_engine.UpdateObject(LatexObject.Create(id, p))) ScheduleSave();
     }
 
-    private void ShowSolveError(AiError? error, bool graph = false)
+    private void ShowSolveError(AiError? error, AiOp op = AiOp.Solve)
     {
         if (error?.Code == "cancelled") return;
         var key = error?.Code switch
         {
-            "unsupported" => graph ? "graphUnsupported" : "solveUnsupported",
+            "unsupported" => op switch { AiOp.Graph => "graphUnsupported", AiOp.Table => "tableUnsupported", _ => "solveUnsupported" },
             "undefined" => "solveUndefined",
             "too_large" => "solveTooLarge",
             "timeout" => "solveTimeout",

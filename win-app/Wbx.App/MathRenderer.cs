@@ -4,7 +4,9 @@ using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using Windows.Foundation;
 using Windows.UI;
+using System.Text.Json;
 using WbxEngine.Formula;
+using WbxEngine.Table;
 
 namespace Wbx.App;
 
@@ -48,13 +50,26 @@ internal static class MathRenderer
     public static MathBox Box(string latex)
     {
         if (Boxes.TryGetValue(latex, out var box)) return box;
-        if (Boxes.Count >= CacheLimit || Glyphs.Count >= CacheLimit)
-        {
-            foreach (var layout in Glyphs.Values) layout.Dispose();
-            Glyphs.Clear();
-            Boxes.Clear();
-        }
+        TrimCache();
         return Boxes[latex] = MathLayout.Layout(latex, Ref, new Measurer());
+    }
+
+    private static void TrimCache()
+    {
+        if (Boxes.Count < CacheLimit && Glyphs.Count < CacheLimit) return;
+        foreach (var layout in Glyphs.Values) layout.Dispose();
+        Glyphs.Clear();
+        Boxes.Clear();
+    }
+
+    /// <summary>Bảng biến thiên dàn ở cùng cỡ chuẩn với công thức; null nếu dữ liệu hỏng.</summary>
+    public static MathBox? Box(TableData table)
+    {
+        string key = "table|" + JsonSerializer.Serialize(table);
+        if (Boxes.TryGetValue(key, out var box)) return box;
+        TrimCache();
+        if (TableLayout.Layout(table, Ref, new Measurer()) is not { } built) return null;
+        return Boxes[key] = built;
     }
 
     /// <summary>Kích thước khung khi công thức cao <paramref name="height"/>.</summary>
@@ -71,9 +86,11 @@ internal static class MathRenderer
         return SizeFor(newLatex, Box(newLatex).Height * k);
     }
 
-    public static void Draw(CanvasDrawingSession s, string latex, Rect area, Color color)
+    public static void Draw(CanvasDrawingSession s, string latex, Rect area, Color color) => Draw(s, Box(latex), area, color);
+
+    /// <summary>Co giãn đều hộp đã dàn (công thức hoặc bảng biến thiên) vào khung.</summary>
+    public static void Draw(CanvasDrawingSession s, MathBox box, Rect area, Color color)
     {
-        var box = Box(latex);
         float k = (float)Math.Min(area.Width / Math.Max(1, box.Width), area.Height / box.Height);
         if (!(k > 0)) return;
         var view = s.Transform;

@@ -455,7 +455,8 @@ public sealed partial class MainWindow
                 (L.T("rUndo"), new[] { "Ctrl+Z" }), (L.T("rRedo"), new[] { "Ctrl+Y", "Ctrl+Shift+Z" }) }),
             ("AI", false, new[] {
                 (L.T("recognize"), new[] { "R" }), (L.T("rAccept"), new[] { "Enter" }),
-                (L.T("rSolve"), new[] { "S" }), (L.T("rGraph"), new[] { "G" }) }),
+                (L.T("rSolve"), new[] { "S" }), (L.T("rGraph"), new[] { "G" }),
+                (L.T("rTable"), new[] { "B" }) }),
             (L.T("gSystem"), false, new[] {
                 (L.T("rHelp"), new[] { "F1", "?" }), (L.T("rCloseDlg"), new[] { "Esc" }), (L.T("rQuit"), new[] { "Alt+F4" }) }),
         };

@@ -610,6 +610,7 @@ public sealed partial class MainWindow : Window
                 break;
             case VirtualKey.S when !ctrl: SolveSelected(); break;
             case VirtualKey.G when !ctrl: GraphSelected(); break;
+            case VirtualKey.B when !ctrl: TableSelected(); break;
 
             case VirtualKey.Number1 or VirtualKey.NumberPad1 when shift: ViewFit(); break;
             case VirtualKey.Number0 or VirtualKey.NumberPad0 when shift: ViewReset(); break;
