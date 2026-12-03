@@ -5,58 +5,62 @@
 
 ## 1. Công cụ & vẽ
 
-| Hành động | Phím PC | Chuột | Stylus (MPP) | D-pad TV | Ghi chú |
-| :-- | :-- | :-- | :-- | :-- | :-- |
-| Chọn công cụ Pen | `P` | click icon | — | chọn menu | mặc định |
-| Chọn Eraser | `E` | click icon | — | | |
-| Chọn Highlighter | `H` | click icon | — | | |
-| Vẽ (stroke) | — | giữ LMB kéo | chạm + kéo | kéo ngón | pen/eraser theo công cụ hiện |
-| Đổi màu | `M` (mở palette) | click swatch | long-press icon màu | D-pad + A | palette hiện có: đen/trắng/đỏ/xanh da trời/vàng/tím |
-| Đổi cỡ nét | `[` / `]`, `Ctrl +` / `Ctrl −` | scroll trên canvas | 2 mức pressure | D-pad + B | 1–48 pt (bảng chọn 1/3/5/8; phím đi tiếp 12/16/24/32/48), mặc định 3 |
+| Hành động        | Phím PC                        | Chuột              | Stylus (MPP)        | D-pad TV  | Ghi chú                                                              |
+| :--------------- | :----------------------------- | :----------------- | :------------------ | :-------- | :------------------------------------------------------------------- |
+| Chọn công cụ Pen | `P`                            | click icon         | —                   | chọn menu | mặc định                                                             |
+| Chọn Eraser      | `E`                            | click icon         | —                   |           |                                                                      |
+| Chọn Highlighter | `H`                            | click icon         | —                   |           |                                                                      |
+| Chọn & di chuyển | `V`                            | kéo khung chỗ trống; kéo vùng đã chọn | chạm + kéo | | nét bút, dạ quang, công thức nằm ≥ ½ trong khung; chạm đúp công thức để sửa |
+| Xoá vùng chọn    | `Delete`                       | nút "Xoá"           | nút "Xoá"           |           | một bước hoàn tác; `Esc` bỏ chọn                                     |
+| Bàn tay (pan)    | `Q`                            | click icon, giữ LMB kéo | chạm + kéo      |           | không vẽ, không chọn công thức                                       |
+| Vẽ (stroke)      | —                              | giữ LMB kéo        | chạm + kéo          | kéo ngón  | pen/eraser theo công cụ hiện                                         |
+| Đổi màu          | `M` (mở palette)               | click swatch       | long-press icon màu | D-pad + A | palette hiện có: đen/trắng/đỏ/xanh da trời/vàng/tím                  |
+| Đổi cỡ nét       | `[` / `]`, `Ctrl +` / `Ctrl −` | scroll trên canvas | 2 mức pressure      | D-pad + B | bút: 1–48 pt (bảng chọn 1/3/5/8; phím đi tiếp 12/16/24/32/48), mặc định 3. Tẩy có cỡ riêng: 1–80 pt (bảng chọn 8/16/32/48), mặc định 8; vùng xoá = cỡ × 2,5 |
 
 ## 2. Lịch sử (undo/redo)
 
-| Hành động | Phím PC | Ghi chú |
-| :-- | :-- | :-- |
-| Undo | `Ctrl+Z` | command stack (stroke + xóa theo nhóm) |
-| Redo | `Ctrl+Y` / `Ctrl+Shift+Z` | |
+| Hành động | Phím PC                   | Ghi chú                                |
+| :-------- | :------------------------ | :------------------------------------- |
+| Undo      | `Ctrl+Z`                  | command stack (stroke + xóa theo nhóm) |
+| Redo      | `Ctrl+Y` / `Ctrl+Shift+Z` |                                        |
 
 ## 3. Pan / Zoom (khổ canvas)
 
-| Hành động | Phím PC | Chuột 2-nút | Stylus | D-pad TV |
-| :-- | :-- | :-- | :-- | :-- |
-| Pan | giữ `Space` + kéo | giữ **RMB** kéo (hoặc 2 ngón touchpad) | giữ 2 ngón | kéo ngón / 2 ngón |
-| Zoom | `Ctrl + scroll`, thanh trượt góc dưới-phải (PC) | 2 ngón | kéo 2 ngón | B+D (zoom out) / A+D (zoom in) |
-| Zoom fit | `Shift+1` | — | — | D-pad "fit" (P1) |
-| Reset view | `Shift+0` | — | — | |
+| Hành động  | Phím PC                                         | Chuột 2-nút                            | Stylus     | D-pad TV                       |
+| :--------- | :---------------------------------------------- | :------------------------------------- | :--------- | :----------------------------- |
+| Pan        | giữ `Space` + kéo                               | giữ **RMB** kéo (hoặc 2 ngón touchpad) | giữ 2 ngón | kéo ngón / 2 ngón              |
+| Zoom       | `Ctrl+scroll` (xuống: thu nhỏ), thanh trượt PC  | 2 ngón                                 | kéo 2 ngón | B+D (zoom out) / A+D (zoom in) |
+| Zoom fit   | `Shift+1`                                       | —                                      | —          | D-pad "fit" (P1)               |
+| Reset view | `Shift+0`                                       | —                                      | —          |                                |
 
 ## 4. Board (tệp, lưu)
 
-| Hành động | Phím PC | Ghi chú |
-| :-- | :-- | :-- |
-| Board mới | `Ctrl+N` | tạo + autosave ngay |
-| Lưu (bắt buộc) | `Ctrl+S` | autosave đã debounce; Ctrl+S = flush ngay |
-| Xuất PNG | `Ctrl+E` / nút ⤓ trên rail | PC: lưu vào `Pictures\WhiteBoardX\` (2×, nền giấy) |
-| Đổi ngôn ngữ Việt/Anh | nút `EN`/`VI` trên topbar | PC: nhớ lựa chọn ở `Documents\WhiteBoardX\lang.txt` |
-| Đổi tên board | `F2` (khi trong danh sách) | |
-| Xóa board | `Del` (khi trong danh sách) + xác nhận | |
-| Danh sách board | `Ctrl+B` | sidebar |
+| Hành động             | Phím PC                                | Ghi chú                                             |
+| :-------------------- | :------------------------------------- | :-------------------------------------------------- |
+| Board mới             | `Ctrl+N`                               | tạo + autosave ngay                                 |
+| Lưu (bắt buộc)        | `Ctrl+S`                               | autosave đã debounce; Ctrl+S = flush ngay           |
+| Xuất PNG              | `Ctrl+E` / nút ⤓ trên rail             | PC: lưu vào `Pictures\WhiteBoardX\` (2×, nền giấy)  |
+| Đổi ngôn ngữ Việt/Anh | nút `EN`/`VI` trên topbar              | PC: nhớ lựa chọn ở `Documents\WhiteBoardX\lang.txt` |
+| Đổi tên board         | `F2` (khi trong danh sách)             |                                                     |
+| Xóa board             | `Del` (khi trong danh sách) + xác nhận |                                                     |
+| Danh sách board       | `Ctrl+B`                               | sidebar                                             |
 
 ## 5. AI (dự phòng — hiện chỉ toast "sắp có")
 
-| Hành động | Phím PC | Trạng thái v0.1 |
-| :-- | :-- | :-- |
-| Nhận diện công thức (region) | `R` | toast "P0 #2" |
-| Giải + vẽ đồ thị | `S` | toast "P0 #3" |
-| Chèn khối 3D (preset) | `G` | toast "P0 #4" |
+| Hành động                    | Phím PC | Trạng thái v0.1 |
+| :--------------------------- | :------ | :-------------- |
+| Nhận diện công thức (region) | `R`     | toast "P0 #2"   |
+| Giải + vẽ đồ thị             | `S`     | toast "P0 #3"   |
+| Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
+| Chèn khối 3D (preset)        | (chưa gán) | toast "P0 #4" |
 
 ## 6. Hệ thống
 
-| Hành động | Phím PC | Ghi chú |
-| :-- | :-- | :-- |
-| Help / phím tắt | `F1` / `?` | modal hiển thị file này (gọn) |
-| Fullscreen canvas | `F` | |
-| Tắt/đóng | `Alt+F4` | |
+| Hành động         | Phím PC    | Ghi chú                       |
+| :---------------- | :--------- | :---------------------------- |
+| Help / phím tắt   | `F1` / `?` | modal hiển thị file này (gọn) |
+| Fullscreen canvas | `F`        |                               |
+| Tắt/đóng          | `Alt+F4`   |                               |
 
 ## Nguyên tắc mapping (cho TV/WinUI sau này)
 1. Mỗi hành động **≥ 2 đường dẫn** (phím + chuột) để không "mắc kẹt" trên 1 input.

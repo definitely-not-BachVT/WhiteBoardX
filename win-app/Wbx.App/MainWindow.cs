@@ -42,9 +42,19 @@ public sealed partial class MainWindow : Window
     // view: screen = board * scale + offset (DIP; Win2D tự nhân DPI).
     private double _scale = 1.0, _offsetX = 0.0, _offsetY = 0.0;
 
+    /// <summary>Chế độ con trỏ, chỉ ở giao diện (không lưu vào nét): Draw dùng <see cref="_tool"/>.</summary>
+    private enum Mode { Draw, Select, Hand }
+
+    private Mode _mode = Mode.Draw;
     private InkTool _tool = InkTool.Pen;
     private string _color = "#1F2328";
-    private double _width = 3;
+    private double _width = 3;        // bút và bút dạ quang
+    private double _eraserWidth = 8;  // tẩy giữ cỡ riêng
+    private double ToolWidth
+    {
+        get => _tool == InkTool.Eraser ? _eraserWidth : _width;
+        set { if (_tool == InkTool.Eraser) _eraserWidth = value; else _width = value; }
+    }
     private Stroke? _live;
     private bool _panning;
     private Point _panStart, _panStartOffset;
@@ -89,7 +99,7 @@ public sealed partial class MainWindow : Window
         ((UIElement)Content).KeyUp += (_, e) => { if (e.Key == VirtualKey.Space) _spaceDown = false; };
 
         // Đóng cửa sổ trong lúc autosave còn chờ (1.5 s) → lưu ngay, không mất nét.
-        Closed += (_, _) => FlushSave();
+        Closed += (_, _) => { FlushSave(); _ai.Dispose(); };
 
         ((FrameworkElement)Content).Loaded += (_, _) =>
         {
@@ -119,26 +129,59 @@ public sealed partial class MainWindow : Window
     {
         _overlay.Focus(FocusState.Pointer);
         if (CloseFlyouts()) return; // chạm ra ngoài bảng màu/menu: chỉ đóng, không vẽ
+        if (EditorOpen) return;     // đang sửa công thức: không vẽ, không mất chữ đang gõ
 
         var pt = e.GetCurrentPoint(_overlay);
         bool pan = _spaceDown || pt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
         if (pan)
         {
-            _panning = true;
-            _panStart = pt.Position;
-            _panStartOffset = new Point(_offsetX, _offsetY);
-            _overlay.CapturePointer(e.Pointer);
+            StartPan(pt.Position, e.Pointer);
             return;
         }
         // WinUI3: IsLeftButtonPressed true cho chuột (nút trái), bút và touch khi chạm.
         if (!pt.Properties.IsLeftButtonPressed || !pt.Properties.IsPrimary)
             return;
         var bp = ToBoard(pt.Position, _scale, _offsetX, _offsetY);
-        _live = _engine.BeginStroke(null, _tool, _color, _width);
+        if (_selecting)
+        {
+            _selStart = bp;
+            _selRect = Rect2.FromCorners(bp.X, bp.Y, bp.X, bp.Y);
+            _overlay.CapturePointer(e.Pointer);
+            return;
+        }
+        if (_mode == Mode.Hand)
+        {
+            StartPan(pt.Position, e.Pointer);
+            return;
+        }
+        if (_mode == Mode.Select)
+        {
+            SelectPress(bp);
+            _overlay.CapturePointer(e.Pointer);
+            return;
+        }
+        // Viết tiếp thì gợi ý tự ẩn (design); tẩy có thể xoá mực đang nhận diện nên hủy luôn.
+        if (_rec is not null && (_rec.Latex is not null || _tool == InkTool.Eraser)) DismissAi();
+        _live = _engine.BeginStroke(null, _tool, _color, ToolWidth);
         _live.Points.Add(new InkPoint(bp.X, bp.Y, 0, pt.Properties.Pressure));
         _overlay.CapturePointer(e.Pointer);
         MarkInput();
     }
+
+    private void StartPan(Point screen, Pointer pointer)
+    {
+        _panning = true;
+        _panStart = screen;
+        _panStartOffset = new Point(_offsetX, _offsetY);
+        _overlay.CapturePointer(pointer);
+    }
+
+    /// <summary>Con trỏ hệ thống theo chế độ; khung khoanh nhận diện luôn là chữ thập.</summary>
+    private void UpdateCursor() => _canvasHost.SetCursor(
+        _selecting || _mode == Mode.Draw ? InputSystemCursorShape.Cross
+        : _mode == Mode.Hand ? InputSystemCursorShape.Hand
+        : _dragInk is not null || HoverOnPick() ? InputSystemCursorShape.SizeAll
+        : InputSystemCursorShape.Arrow);
 
     /// <summary>Nét đang vẽ chỉ ở overlay → không vẽ lại lớp committed mỗi lần di chuột.</summary>
     private void MarkInput()
@@ -153,11 +196,24 @@ public sealed partial class MainWindow : Window
     {
         var pt = e.GetCurrentPoint(_overlay);
         _hover = pt.Position;
+        UpdateCursor();
         if (_panning)
         {
             _offsetX = _panStartOffset.X + (pt.Position.X - _panStart.X);
             _offsetY = _panStartOffset.Y + (pt.Position.Y - _panStart.Y);
             MarkFrame();
+            return;
+        }
+        if (_selStart is Point start)
+        {
+            var corner = ToBoard(pt.Position, _scale, _offsetX, _offsetY);
+            _selRect = Rect2.FromCorners(start.X, start.Y, corner.X, corner.Y);
+            _overlay.Invalidate();
+            return;
+        }
+        if (_pickFrom is not null || _dragFrom is not null)
+        {
+            SelectMove(ToBoard(pt.Position, _scale, _offsetX, _offsetY));
             return;
         }
         if (_live is null)
@@ -181,21 +237,47 @@ public sealed partial class MainWindow : Window
             _overlay.ReleasePointerCapture(e.Pointer);
             return;
         }
+        if (_selStart is not null)
+        {
+            EndSelectionDrag();
+            return;
+        }
+        if (_pickFrom is not null || _dragFrom is not null)
+        {
+            SelectRelease();
+            return;
+        }
         FinishStroke();
     }
 
     private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
     {
         _panning = false;
+        _selStart = null;
+        if (_pickFrom is not null || _dragFrom is not null)
+        {
+            CancelPickDrag();
+            MarkFrame();
+        }
         FinishStroke();
     }
 
     private void FinishStroke()
     {
         if (_live is null) return;
+        var stroke = _live;
         _live = null;
-        if (_engine.CommitStroke())
-            ScheduleSave();
+        if (TappedObject(stroke) is { } tapped)
+        {
+            _engine.CancelStroke(); // chạm vào công thức = chọn nó, không để lại chấm mực
+            TapObject(tapped);
+        }
+        else
+        {
+            _selectedId = null;
+            if (_engine.CommitStroke())
+                ScheduleSave();
+        }
         MarkFrame();
         ReportLatency();
     }
@@ -210,18 +292,18 @@ public sealed partial class MainWindow : Window
         Title = $"WhiteBoardX — ink p95 {p95:0.0} ms (n={sorted.Count})";
     }
 
-    // PointerWheelChanged: delta ±120/tick; Ctrl → zoom tại con trỏ.
+    // PointerWheelChanged: delta ±120/tick, âm = cuộn xuống (khung nhìn đi xuống; giữ Ctrl: thu nhỏ tại con trỏ).
     private void OnWheel(object sender, PointerRoutedEventArgs e)
     {
         var pt = e.GetCurrentPoint(_overlay);
         int delta = pt.Properties.MouseWheelDelta;
 
         if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
-            ZoomAt(pt.Position, Math.Exp(-delta * 0.0015));
+            ZoomAt(pt.Position, Math.Exp(delta * 0.0015));
         else if (pt.Properties.IsHorizontalMouseWheel)
             _offsetX -= delta;
         else
-            _offsetY -= delta;
+            _offsetY += delta;
         MarkFrame();
     }
 
@@ -242,24 +324,19 @@ public sealed partial class MainWindow : Window
     private void ZoomBy(double factor) =>
         ZoomAt(new Point(_overlay.ActualWidth / 2, _overlay.ActualHeight / 2), factor);
 
-    private (double X0, double Y0, double X1, double Y1) StrokeBounds()
+    /// <summary>Khung bao nét và công thức; null nếu bảng trống.</summary>
+    private Rect2? ContentBounds()
     {
-        double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
-        foreach (var s in _engine.Strokes)
-            foreach (var p in s.Points)
-            {
-                if (p.X < x0) x0 = p.X;
-                if (p.Y < y0) y0 = p.Y;
-                if (p.X > x1) x1 = p.X;
-                if (p.Y > y1) y1 = p.Y;
-            }
-        return (x0, y0, x1, y1);
+        var rects = _engine.Strokes.Where(s => s.Points.Count > 0).Select(Rect2.Of)
+            .Concat(_engine.Objects.Select(LatexObject.Read).OfType<LatexProps>().Select(LatexObject.Bounds))
+            .ToList();
+        return rects.Count == 0 ? null : rects.Aggregate((a, b) => a.Union(b));
     }
 
     private void ViewFit()
     {
-        if (_engine.Strokes.Count == 0) { ViewReset(); return; }
-        var (x0, y0, x1, y1) = StrokeBounds();
+        if (ContentBounds() is not { } bounds) { ViewReset(); return; }
+        var (x0, y0, x1, y1) = bounds;
         double w = _overlay.ActualWidth, h = _overlay.ActualHeight;
         if (w <= 0 || h <= 0) return;
         double pad = 60;
@@ -296,11 +373,30 @@ public sealed partial class MainWindow : Window
         {
             ds.Clear(Color.FromArgb(0, 0, 0, 0));
             ApplyView(ds);
-            DrawStrokes(ds, _engine.Strokes);
+            if (_dragInk is { } drag) // đang kéo vùng chọn: vẽ đúng như sau khi thả
+            {
+                DrawStrokes(ds, drag.Below);
+                ApplyDrag(ds);
+                DrawStrokes(ds, drag.Lifted);
+            }
+            else DrawStrokes(ds, _engine.Strokes);
             if (_live?.Tool == InkTool.Eraser) DrawStroke(ds, _live);
         }
         s.DrawImage(_inkLayer);
+        // Công thức vẽ sau lớp nét: nét tẩy cũ không khoét vào nó.
+        ApplyView(s);
+        if (_dragInk is not null && _pick is { } pick)
+        {
+            DrawObjects(s, _engine.Objects.Where(o => !pick.ObjectIds.Contains(o.Id)).ToList());
+            ApplyDrag(s);
+            DrawObjects(s, _engine.Objects.Where(o => pick.ObjectIds.Contains(o.Id)).ToList());
+        }
+        else DrawObjects(s, _engine.Objects);
     }
+
+    /// <summary>Dời phần vẽ tiếp theo theo độ kéo vùng chọn (tọa độ board).</summary>
+    private void ApplyDrag(CanvasDrawingSession s) =>
+        s.Transform = Matrix3x2.CreateTranslation((float)_dragBy.X, (float)_dragBy.Y) * s.Transform;
 
     private CanvasRenderTarget? _inkLayer;
 
@@ -325,7 +421,8 @@ public sealed partial class MainWindow : Window
         // Không vẽ lại nét đã commit ở đây: bút dạ quang sẽ bị chồng alpha 2 lần.
         if (_live is not null && _live.Tool != InkTool.Eraser)
             DrawStroke(s, _live);
-        if (_hover is Point h && !_panning)
+        DrawAiMarks(s);
+        if (_hover is Point h && !_panning && !_selecting && _mode == Mode.Draw)
             DrawCursorRing(s, h);
         if (_inputTs != 0)
         {
@@ -338,7 +435,7 @@ public sealed partial class MainWindow : Window
     private void DrawCursorRing(CanvasDrawingSession s, Point h)
     {
         s.Transform = Matrix3x2.Identity;
-        float r = (float)Math.Max(3, ToolThickness(_tool, _width) * _scale / 2);
+        float r = (float)Math.Max(3, InkTools.Thickness(_tool, ToolWidth) * _scale / 2);
         var c = new Vector2((float)h.X, (float)h.Y);
         s.DrawCircle(c, r + 1.25f, Colors.White, 1f);
         if (_tool == InkTool.Eraser)
@@ -347,14 +444,6 @@ public sealed partial class MainWindow : Window
             s.DrawCircle(c, r, Ui.ParseHex(_color), 1.5f);
     }
 
-    /// <summary>Độ dày thực của nét theo công cụ: dạ quang ×4, tẩy ×2.5 (khớp web + design).</summary>
-    private static double ToolThickness(InkTool tool, double width) => tool switch
-    {
-        InkTool.Highlighter => width * 4,
-        InkTool.Eraser => width * 2.5,
-        _ => width,
-    };
-
     /// <summary>Ma trận view: screen = board × scale + offset (khớp canvas 2D setTransform).</summary>
     private void ApplyView(CanvasDrawingSession s)
     {
@@ -362,30 +451,30 @@ public sealed partial class MainWindow : Window
                     * Matrix3x2.CreateTranslation((float)_offsetX, (float)_offsetY);
     }
 
-    /// <summary>punch: tẩy khoét thành trong suốt (lớp nét trên lưới); false → tô màu giấy (xuất PNG nền đặc).</summary>
-    private void DrawStrokes(CanvasDrawingSession s, IReadOnlyList<Stroke> strokes, bool punch = true)
+    /// <summary>eraseWith null: tẩy khoét thành trong suốt (lớp nét trên lưới); có màu → tô màu nền (ảnh nền đặc).</summary>
+    private void DrawStrokes(CanvasDrawingSession s, IReadOnlyList<Stroke> strokes, Color? eraseWith = null)
     {
         foreach (var st in strokes)
-            DrawStroke(s, st, punch);
+            DrawStroke(s, st, eraseWith);
     }
 
-    private void DrawStroke(CanvasDrawingSession s, Stroke st, bool punch = true)
+    private void DrawStroke(CanvasDrawingSession s, Stroke st, Color? eraseWith = null)
     {
         if (st.Points.Count == 0) return;
         var blend = s.Blend;
-        if (st.Tool == InkTool.Eraser && punch) s.Blend = CanvasBlend.Copy;
-        try { DrawStrokeCore(s, st, punch); }
+        if (st.Tool == InkTool.Eraser && eraseWith is null) s.Blend = CanvasBlend.Copy;
+        try { DrawStrokeCore(s, st, eraseWith); }
         finally { s.Blend = blend; }
     }
 
-    private void DrawStrokeCore(CanvasDrawingSession s, Stroke st, bool punch)
+    private void DrawStrokeCore(CanvasDrawingSession s, Stroke st, Color? eraseWith)
     {
-        double thickness = ToolThickness(st.Tool, st.Width);
+        double thickness = InkTools.Thickness(st.Tool, st.Width);
         var brushColor = Ui.ParseHex(st.Color);
         if (st.Tool == InkTool.Highlighter)
             brushColor = Color.FromArgb(0x59, brushColor.R, brushColor.G, brushColor.B); // alpha 35%
         else if (st.Tool == InkTool.Eraser)
-            brushColor = punch ? Color.FromArgb(0, 0, 0, 0) : Tok.Paper;
+            brushColor = eraseWith ?? Color.FromArgb(0, 0, 0, 0);
 
         var brush = new CanvasSolidColorBrush(s, brushColor);
         var style = new CanvasStrokeStyle
@@ -397,15 +486,15 @@ public sealed partial class MainWindow : Window
 
         var pts = st.Points.Select(p => new Vector2((float)p.X, (float)p.Y)).ToList();
 
-        // Áp lực bút: chỉ Pen và chỉ khi pressure thực sự thay đổi (chuột luôn 0.5 → nét đều).
+        // Áp lực bút: chỉ Pen và chỉ khi pressure thực sự thay đổi (InkTools.HasPressure).
         // Mỗi đoạn mid-point → mid-point là 1 bezier riêng với độ dày theo P của điểm điều khiển.
-        if (st.Tool == InkTool.Pen && pts.Count >= 3 && st.Points.Any(p => Math.Abs(p.P - st.Points[0].P) > 0.05))
+        if (InkTools.HasPressure(st))
         {
             var from = pts[0];
             for (int i = 1; i < pts.Count; i++)
             {
                 var to = i < pts.Count - 1 ? (pts[i] + pts[i + 1]) / 2 : pts[i];
-                float w = (float)(thickness * PressureFactor(st.Points[i].P));
+                float w = (float)(thickness * InkTools.PressureFactor(st.Points[i].P));
                 using var seg = new CanvasPathBuilder(s);
                 seg.BeginFigure(from);
                 seg.AddQuadraticBezier(pts[i], to);
@@ -443,26 +532,27 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>P 0.5 (chuột/mặc định) → ×1; P 0 → ×0.4; P 1 → ×1.6.</summary>
-    private static double PressureFactor(double p) => 0.4 + 1.2 * Math.Clamp(p, 0, 1);
-
     private void MarkFrame()
     {
         // shortcut: committed vẽ lại toàn bộ nét mỗi lần commit/pan/zoom — cache CanvasRenderTarget khi board > vài nghìn nét làm pan giật.
         _committed.Invalidate();
         _overlay.Invalidate();
         UpdateChromeState();
+        RenderObjectBar();
+        PositionAiLayer();
     }
 
     // ---------------- Lệnh ----------------
 
-    private void Undo() { if (_engine.Undo()) { MarkFrame(); ScheduleSave(); } }
-    private void Redo() { if (_engine.Redo()) { MarkFrame(); ScheduleSave(); } }
+    // Nội dung bảng đổi thì nhận diện đang dở không còn đúng với nét → bỏ.
+    private void Undo() { DismissAi(); ClearPick(); if (_engine.Undo()) ScheduleSave(); MarkFrame(); }
+    private void Redo() { DismissAi(); ClearPick(); if (_engine.Redo()) ScheduleSave(); MarkFrame(); }
 
     private void ClearBoard()
     {
-        if (_engine.Strokes.Count == 0) return;
-        while (_engine.CanUndo) _engine.Undo(); // hoàn tác được bằng Ctrl+Y
+        DismissAi();
+        ClearPick();
+        if (!_engine.ClearAll()) return; // hoàn tác được bằng Ctrl+Z
         MarkFrame();
         ScheduleSave();
     }
@@ -502,6 +592,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.N when ctrl: NewBoard(); break;
             case VirtualKey.B when ctrl: ToggleSidebar(); break;
 
+            case VirtualKey.V when !ctrl: SetMode(Mode.Select); break;
+            case VirtualKey.Q when !ctrl: SetMode(Mode.Hand); break;
             case VirtualKey.P when !ctrl: SetTool(InkTool.Pen); break;
             case VirtualKey.H when !ctrl: SetTool(InkTool.Highlighter); break;
             case VirtualKey.E when !ctrl: SetTool(InkTool.Eraser); break;
@@ -511,9 +603,13 @@ public sealed partial class MainWindow : Window
             case (VirtualKey)187 or VirtualKey.Add when ctrl: StepWidth(+1); break;      // Ctrl + (VK_OEM_PLUS / numpad)
             case (VirtualKey)189 or VirtualKey.Subtract when ctrl: StepWidth(-1); break; // Ctrl − (VK_OEM_MINUS / numpad)
             case VirtualKey.F when !ctrl: TogglePresentation(); break;
-            case VirtualKey.R when !ctrl: ShowSoon("recognize"); break;
-            case VirtualKey.S when !ctrl: ShowSoon("solve"); break;
-            case VirtualKey.G when !ctrl: ShowSoon("solid"); break;
+            case VirtualKey.R when !ctrl: ToggleRecognize(); break;
+            case VirtualKey.Enter when _rec?.Latex is not null && !EditorOpen: AcceptRecognition(); break;
+            case VirtualKey.Delete when (_pick is not null || _selectedId is not null) && _sidebar.Visibility != Visibility.Visible:
+                DeleteSelected();
+                break;
+            case VirtualKey.S when !ctrl: SolveSelected(); break;
+            case VirtualKey.G when !ctrl: GraphSelected(); break;
 
             case VirtualKey.Number1 or VirtualKey.NumberPad1 when shift: ViewFit(); break;
             case VirtualKey.Number0 or VirtualKey.NumberPad0 when shift: ViewReset(); break;
@@ -521,11 +617,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Esc đóng lớp trên cùng: modal → bảng màu/menu → đổi tên/xoá → danh sách bảng → trình chiếu.</summary>
+    /// <summary>Esc đóng lớp trên cùng: modal → bảng màu/menu → nhận diện → đổi tên/xoá → danh sách bảng → trình chiếu.</summary>
     private void HandleEscape()
     {
         if (CloseShortcuts()) return;
         if (CloseFlyouts()) return;
+        if (CloseAi()) return;
         if (CancelListEdit()) return;
         if (CloseSidebar()) return;
         if (_presenting) TogglePresentation();
@@ -554,6 +651,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _board.Strokes = _engine.Strokes.Select(StrokeJson.FromEngine).ToList();
+            _board.Objects = _engine.Objects.ToList();
             _board = _store.Save(_board, _revision);
             _revision = _board.Revision;
             _dirty = false;
@@ -563,9 +661,10 @@ public sealed partial class MainWindow : Window
         }
         catch (BoardConflictException ex)
         {
-            // 2 nguồn cùng sửa: lấy bản nhiều nét hơn (DESIGN §3).
+            // 2 nguồn cùng sửa: lấy bản nhiều nội dung hơn (DESIGN §3).
             var cur = _store.Get(_board.Id);
-            if (cur is not null && cur.Strokes.Count > _engine.Strokes.Count)
+            if (cur is not null && LatexObject.ContentWeight(cur.Strokes.Count, cur.Objects)
+                > LatexObject.ContentWeight(_engine.Strokes.Count, _engine.Objects))
             {
                 LoadBoard(cur, fit: false);
                 SetSaveState(SaveState.Reloaded);
@@ -614,8 +713,12 @@ public sealed partial class MainWindow : Window
         _dirty = false;
         _saveFailures = 0;
         _live = null;
+        DismissAi();
+        CancelSolve();
+        ClearPick();
+        _selectedId = null;
         _title.Text = doc.Name;
-        _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList());
+        _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), doc.Objects);
         SetSaveState(SaveState.Saved);
         if (fit) ViewFit();
         MarkFrame();
@@ -640,30 +743,35 @@ public sealed partial class MainWindow : Window
 
     // ---------------- Xuất PNG ----------------
 
+    /// <summary>Ảnh của một vùng board trên nền đặc (nét tẩy tô màu nền), dùng cho xuất PNG và nhận diện.</summary>
+    private CanvasRenderTarget RenderToImage(IReadOnlyList<Stroke> strokes, IReadOnlyList<ObjectJson> objects,
+        Rect2 bounds, double pad, double maxScale, Color background)
+    {
+        var area = bounds.Inflate(pad);
+        var device = _committed.Device;
+        float scale = (float)Math.Min(maxScale, device.MaximumBitmapSizeInPixels / Math.Max(area.Width, area.Height));
+        var image = new CanvasRenderTarget(device, (float)area.Width * scale, (float)area.Height * scale, 96);
+        using var ds = image.CreateDrawingSession();
+        ds.Clear(background);
+        ds.Transform = Matrix3x2.CreateTranslation((float)-area.X0, (float)-area.Y0) * Matrix3x2.CreateScale(scale);
+        DrawStrokes(ds, strokes, eraseWith: background);
+        DrawObjects(ds, objects);
+        return image;
+    }
+
     /// <summary>
-    /// Xuất PNG khung bao toàn bộ nét, nền giấy, 2× cho sắc nét khi chiếu.
+    /// Xuất PNG khung bao toàn bộ nét và công thức, nền giấy, 2× cho sắc nét khi chiếu.
     /// shortcut: lưu thẳng vào Pictures\WhiteBoardX (không hộp thoại Save As) — thêm FileSavePicker khi user cần chọn chỗ.
     /// </summary>
     private async void ExportPng()
     {
-        if (_engine.Strokes.Count == 0) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
+        if (ContentBounds() is not { } bounds) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
-            var (x0, y0, x1, y1) = StrokeBounds();
             // > nửa nét dày nhất (cỡ tới 48 → dạ quang 192)
-            double pad = Math.Max(40, _engine.Strokes.Max(st => ToolThickness(st.Tool, st.Width)) / 2 + 4);
-            var device = _committed.Device;
-            float scale = (float)Math.Min(2.0,
-                device.MaximumBitmapSizeInPixels / Math.Max(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad));
-            float w = (float)(x1 - x0 + 2 * pad), h = (float)(y1 - y0 + 2 * pad);
-            using var rt = new CanvasRenderTarget(device, w * scale, h * scale, 96);
-            using (var ds = rt.CreateDrawingSession())
-            {
-                ds.Clear(Tok.Paper);
-                ds.Transform = Matrix3x2.CreateTranslation((float)(pad - x0), (float)(pad - y0))
-                             * Matrix3x2.CreateScale(scale);
-                DrawStrokes(ds, _engine.Strokes, punch: false);
-            }
+            double pad = Math.Max(40,
+                _engine.Strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);
+            using var rt = RenderToImage(_engine.Strokes, _engine.Objects, bounds, pad, 2.0, Tok.Paper);
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "WhiteBoardX");
             Directory.CreateDirectory(dir);
             var safe = string.Concat((_board?.Name ?? "board").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
@@ -683,8 +791,17 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(e, L.T(key));
 }
 
-/// <summary>Grid chứa canvas: con trỏ hệ thống dạng chữ thập (vòng cỡ nét vẽ ở overlay).</summary>
+/// <summary>Grid chứa canvas: giữ con trỏ hệ thống của vùng vẽ (vòng cỡ nét vẽ ở overlay).</summary>
 internal sealed partial class CanvasHost : Grid
 {
-    public CanvasHost() => ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Cross);
+    private InputSystemCursorShape? _shape;
+
+    public CanvasHost() => SetCursor(InputSystemCursorShape.Cross);
+
+    public void SetCursor(InputSystemCursorShape shape)
+    {
+        if (_shape == shape) return;
+        _shape = shape;
+        ProtectedCursor = InputSystemCursor.Create(shape);
+    }
 }

@@ -35,13 +35,13 @@ Hệ thống **WhiteBoardX** giải quyết qua 3 trụ cột:
 
 ## 3. Tính năng Chính (Key Features — P0, 6 tuần)
 
-| Phân hệ | Tên Tính năng | Mô tả Chi tiết |
-| :--- | :--- | :--- |
-| **Phân hệ 1** | **Ink & Straighten Engine** | Stroke véc-tơ (x, y, t, pressure, tilt), nội suy spline, render incremental; RDP + phát hiện đường thẳng/cung tròn/elip/hình chữ nhật để **snap nét vẽ**; undo/redo, pan/zoom, màu, tẩy. |
-| **Phân hệ 2** | **Math Recognition (Cloud)** | Debounce ~0.8 s (hoặc phím `R`) → Mathpix API → LaTeX → render lại sạch; fallback: overlay ghost chỉnh tay + gõ LaTeX; rate-limit + cache theo user; chế độ không mạng vẫn dùng được. |
+| Phân hệ       | Tên Tính năng                  | Mô tả Chi tiết                                                                                                                                                                                                         |
+| :------------ | :----------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phân hệ 1** | **Ink & Straighten Engine**    | Stroke véc-tơ (x, y, t, pressure, tilt), nội suy spline, render incremental; RDP + phát hiện đường thẳng/cung tròn/elip/hình chữ nhật để **snap nét vẽ**; undo/redo, pan/zoom, màu, tẩy.                               |
+| **Phân hệ 2** | **Math Recognition (Cloud)**   | Debounce ~0.8 s (hoặc phím `R`) → Mathpix API → LaTeX → render lại sạch; fallback: overlay ghost chỉnh tay + gõ LaTeX; rate-limit + cache theo user; chế độ không mạng vẫn dùng được.                                  |
 | **Phân hệ 3** | **Symbolic Solver + 2D Graph** | Giải phương trình/bất phương trình (đa thức ≤ bậc 4, lượng giác, mũ-log) qua **SymPy subprocess** (LGPL, không link trực tiếp); xuất các bước trung gian; đồ thị 2D với **slider tham số** a, b, c, domain, lưới/trục. |
-| **Phân hệ 4** | **Spatial Geometry Studio** | Preset khối (tứ diện, khối hộp, lăng trụ, chóp, trụ, nón, cầu, frustum) xoay/zoom (WebGL); **phác 2 hình chiếu → heuristic topology → đề xuất khối → giáo viên confirm** (bán tự động, không generative). |
-| **Phân hệ 5** | **Bilingual UI & Input Map** | Song ngữ **Việt – Anh** (string resource ngay từ đầu); bảng phím tắt + input mapping thống nhất cho bút/chuột/cảm ứng/remote TV (`docs/input-map.md`). |
+| **Phân hệ 4** | **Spatial Geometry Studio**    | Preset khối (tứ diện, khối hộp, lăng trụ, chóp, trụ, nón, cầu, frustum) xoay/zoom (WebGL); **phác 2 hình chiếu → heuristic topology → đề xuất khối → giáo viên confirm** (bán tự động, không generative).              |
+| **Phân hệ 5** | **Bilingual UI & Input Map**   | Song ngữ **Việt – Anh** (string resource ngay từ đầu); bảng phím tắt + input mapping thống nhất cho bút/chuột/cảm ứng/remote TV (`docs/input-map.md`).                                                                 |
 
 *(Vượt ra ngoài P0: OCR văn bản → ký hiệu, import PDF, chạy code, lab ảo vật lý/hóa, đồng bộ tài khoản, local LLM — xem mục 3 [RESEARCH.md](RESEARCH.md).)*
 
@@ -94,11 +94,11 @@ WhiteBoardX/
 
 ## 6. Trạng thái & Lộ trình (Status & Roadmap)
 
-| Mốc | Trạng thái |
-| :--- | :--- |
-| Nghiên cứu tiền phát triển (RESEARCH v1.0) | ✅ Đã chốt 10 định hướng |
-| Spike kỹ thuật (tuần 1–2): ink ≤ 30 ms trên Windows; Mathpix trên 100 công thức thật; **khảo sát mẫu TV** | ⏳ Chưa bắt đầu |
-| MVP P0 (6 tuần, team 3 người) — demo trong lớp học thật | ⏳ Chờ spike |
+| Mốc                                                                                                       | Trạng thái              |
+| :-------------------------------------------------------------------------------------------------------- | :---------------------- |
+| Nghiên cứu tiền phát triển (RESEARCH v1.0)                                                                | ✅ Đã chốt 10 định hướng |
+| Spike kỹ thuật (tuần 1–2): ink ≤ 30 ms trên Windows; Mathpix trên 100 công thức thật; **khảo sát mẫu TV** | ⏳ Chưa bắt đầu          |
+| MVP P0 (6 tuần, team 3 người) — demo trong lớp học thật                                                   | ⏳ Chờ spike             |
 
 **Fallback đã chốt:** nếu module engine dùng chung không xong trong 2 tuần đầu → cắt TV khỏi 6 tuần, chỉ Windows; TV sang P1.
 
@@ -106,11 +106,11 @@ WhiteBoardX/
 
 ## 7. Đội ngũ Phát triển (Team Roster)
 
-| Thành viên | Vai trò (Role) | Phạm vi Phụ trách |
-| :--- | :--- | :--- |
-| Thành viên 1 | Windows & Engine Lead | `engine/` (ink, snap, plot, file board), ứng dụng WinUI 3, input mapping, khảo sát TV. |
-| Thành viên 2 | AI & Math Lead | Tích hợp Mathpix + SymPy + đồ thị slider + Spatial Geometry Studio, i18n, bộ đề mẫu, chi phí API. |
-| Thành viên 3 | TV & QA Lead | Ứng dụng TV Android (Kotlin/Compose), đóng gói/đo lường, dùng thử trong lớp (exit criteria tuần 5–6). |
+| Thành viên   | Vai trò (Role)        | Phạm vi Phụ trách                                                                                     |
+| :----------- | :-------------------- | :---------------------------------------------------------------------------------------------------- |
+| Thành viên 1 | Windows & Engine Lead | `engine/` (ink, snap, plot, file board), ứng dụng WinUI 3, input mapping, khảo sát TV.                |
+| Thành viên 2 | AI & Math Lead        | Tích hợp Mathpix + SymPy + đồ thị slider + Spatial Geometry Studio, i18n, bộ đề mẫu, chi phí API.     |
+| Thành viên 3 | TV & QA Lead          | Ứng dụng TV Android (Kotlin/Compose), đóng gói/đo lường, dùng thử trong lớp (exit criteria tuần 5–6). |
 
 *(3 người chia 3 mảng trên; TV chỉ bắt đầu khi engine ổn — nếu không, TV là P1.)*
 

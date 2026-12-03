@@ -9,6 +9,10 @@ FUNCS = {"sin", "cos", "tan", "cot", "ln", "log", "lim"}
 UNICODE = {"×": r"\times ", "·": r"\cdot ", "÷": r"\div ", "−": "-"}
 COMMANDS = {r"\times": "*", r"\cdot": "*", r"\ast": "*", r"\div": "/", r"\wedge": "^",
             r"\frac": "frac", r"\dfrac": "frac", r"\tfrac": "frac", r"\sqrt": "sqrt"}
+# Chỉ khi parse(funcs=True) (vẽ đồ thị): hàm, hằng số và trị tuyệt đối. Bench và solver không bật.
+FUNC_COMMANDS = {r"\sin": "sin", r"\cos": "cos", r"\tan": "tan", r"\cot": "cot", r"\ln": "ln", r"\log": "log",
+                 r"\exp": "exp"}
+ABS_COMMANDS = {r"\lvert", r"\rvert", r"\vert", r"\mid"}
 # Số: gộp "3 9 , 8" và "39{,}8". shortcut: "x^2 3" cũng bị gộp; model luôn bọc {} cho mũ.
 TOKEN = re.compile(r"(?P<num>\d(?:\s*(?:\{\s*,\s*\}|[.,])?\s*\d)*)|(?P<sqrt>s\s*q\s*r\s*t)"
                    r"|(?P<cmd>\\[a-zA-Z]+|\\.)|(?P<ch>\S)")
@@ -59,7 +63,7 @@ def _clean(s):
     return _ungroup(s).strip().rstrip(".,; ")
 
 
-def _tokens(s):
+def _tokens(s, funcs=False):
     out = []
     for m in TOKEN.finditer(_clean(s)):
         kind, text = m.lastgroup, m.group()
@@ -69,6 +73,12 @@ def _tokens(s):
             out.append("sqrt")
         elif kind == "cmd" and text in COMMANDS:
             out.append(COMMANDS[text])
+        elif funcs and kind == "cmd" and text in FUNC_COMMANDS:
+            out.append(("fn", FUNC_COMMANDS[text]))
+        elif funcs and text == r"\pi":
+            out.append(("const", "pi"))
+        elif funcs and (text == "|" or text in ABS_COMMANDS):
+            out.append("|")
         elif kind == "ch" and text.isascii() and text.isalpha():
             out.append(("var", text))
         elif kind == "ch" and text in "+-*/^=(){}[]:":
@@ -131,6 +141,7 @@ class _Parser:
             if token in ("*", "/"):
                 self.next()
                 _product(factors, token, self.factor())
+            # shortcut: "|" không mở nhân ẩn (2|x| phải viết 2.|x|) vì "|" mở và "|" đóng giống nhau; cần thì đếm độ sâu.
             elif isinstance(token, tuple) or token in ("(", "{", "[", "frac", "sqrt"):
                 _product(factors, "*", self.power())  # nhân ẩn: 9y, (a)(b)
             else:
@@ -156,8 +167,19 @@ class _Parser:
 
     def atom(self):
         token = self.next()
+        if isinstance(token, tuple) and token[0] == "fn":
+            power = None
+            if self.peek() == "^":  # \sin^2 x
+                self.next()
+                power = self.atom()
+            node = ("fn", token[1], self.argument())
+            return node if power is None else ("pow", node, power)
         if isinstance(token, tuple):
             return token
+        if token == "|":
+            node = self.expr()
+            self.expect("|")
+            return ("abs", node)
         if token in ("(", "{", "["):
             node = self.expr()
             self.expect({"(": ")", "{": "}", "[": "]"}[token])
@@ -176,11 +198,21 @@ class _Parser:
             return ("sqrt", index, self.atom())
         raise ValueError(token)
 
+    def argument(self):
+        r"""Đối số của hàm: "(…)", hoặc tích liền sau tới hàm kế tiếp hay dấu +, -: \sin 2x = sin(2x)."""
+        if self.peek() == "(":
+            return self.atom()
+        factors = []
+        _product(factors, "*", self.power())
+        while (isinstance(self.peek(), tuple) and self.peek()[0] != "fn") or self.peek() in ("{", "frac", "sqrt"):
+            _product(factors, "*", self.power())
+        return factors[0][1] if len(factors) == 1 else ("mul", tuple(factors))
 
-def parse(s):
-    """Cây cú pháp của biểu thức đại số, hoặc None nếu ngoài tập hỗ trợ."""
+
+def parse(s, funcs=False):
+    r"""Cây cú pháp của biểu thức đại số, hoặc None nếu ngoài tập hỗ trợ. funcs: đọc thêm hàm, \pi và |…|."""
     try:
-        return _Parser(_tokens(s)).equation()
+        return _Parser(_tokens(s, funcs)).equation()
     except (ValueError, RecursionError):
         return None
 
@@ -273,4 +305,10 @@ if __name__ == "__main__":
         assert got == want, (label, pred[:80], got, want)
     assert cer("x+1", "x + 1") == 0 and cer("x+1", "x+7") == 1 / 3 and cer("ab", "") == 1
     assert parse(r"\int x dx") is None
+    assert parse(r"\sin x") is None and parse("|x|") is None  # mặc định: như cũ
+    assert parse(r"\sin^{2}2x+\ln|x|", funcs=True) == (("add", (
+        ("+", ("pow", ("fn", "sin", ("mul", (("*", ("num", "2")), ("*", ("var", "x"))))), ("num", "2"))),
+        ("+", ("fn", "ln", ("abs", ("var", "x")))))),)
+    assert parse(r"\sin x\cos x", funcs=True) == (("mul", (("*", ("fn", "sin", ("var", "x"))),
+                                                           ("*", ("fn", "cos", ("var", "x"))))),)
     print(f"metric: {len(CASES)} case OK")

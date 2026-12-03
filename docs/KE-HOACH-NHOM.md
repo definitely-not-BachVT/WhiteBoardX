@@ -10,16 +10,16 @@
 - Nhận diện công thức **chạy local, không dùng cloud**. Đi kèm CPython riêng để chạy model và SymPy (SymPy chạy tiến trình con vì giấy phép LGPL; sản phẩm đóng mã nguồn).
 - Hiển thị LaTeX trong app WinUI **tự vẽ bằng Win2D**, không dùng WebView2 hay KaTeX.
 - Thứ tự tính năng AI: **nhận diện → đồ thị → 3D**.
-- Quy ước toán: dấu `.` là **nhân**, thập phân dùng `,`. Hiển thị **giữ kiểu viết** của người dùng, chỉ **chuẩn hóa khi tính toán**.
+- Quy ước toán: dấu `.` là **nhân**, thập phân dùng `,`; riêng `0.5` (số 0 đứng riêng trước dấu chấm) được hiểu là thập phân vì model hay đọc dấu phẩy thành dấu chấm. Hiển thị **giữ kiểu viết** của người dùng, chỉ **chuẩn hóa khi tính toán**.
 - Thuật ngữ giao diện: "Tẩy", "Bút dạ quang". Giao diện song ngữ Việt – Anh.
 
 ## 2. Ai sở hữu phần nào
 
-| | **A — AI** | **B — Backend & tính năng** | **C — Frontend** |
-|---|---|---|---|
-| Thư mục | `AI/` (mới) | `win-app/engine/`, `server/src/`, `server/test/store.test.js`, `solver/` (mới) | `win-app/Wbx.App/`, `server/public/`, `server/test/engine.test.js` |
-| Trách nhiệm | Dữ liệu, model, train, đo đạc, tiến trình nhận diện | Engine C#, lưu board, gọi tiến trình AI, giải toán, đóng gói | Giao diện WinUI và web, trải nghiệm viết, vẽ LaTeX và đồ thị |
-| Giao cho người khác | Dịch vụ nhận diện theo hợp đồng ở mục 3 | API C# cho app gọi; schema board | Bản dựng chạy được để cả nhóm thử |
+|                     | **A — AI**                                          | **B — Backend & tính năng**                                                    | **C — Frontend**                                                   |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Thư mục             | `AI/` (mới)                                         | `win-app/engine/`, `server/src/`, `server/test/store.test.js`, `solver/` (mới) | `win-app/Wbx.App/`, `server/public/`, `server/test/engine.test.js` |
+| Trách nhiệm         | Dữ liệu, model, train, đo đạc, tiến trình nhận diện | Engine C#, lưu board, gọi tiến trình AI, giải toán, đóng gói                   | Giao diện WinUI và web, trải nghiệm viết, vẽ LaTeX và đồ thị       |
+| Giao cho người khác | Dịch vụ nhận diện theo hợp đồng ở mục 3             | API C# cho app gọi; schema board                                               | Bản dựng chạy được để cả nhóm thử                                  |
 
 Cần biết trước khi nhận việc:
 
@@ -33,38 +33,56 @@ Cần biết trước khi nhận việc:
 
 ### 3.1. Backend (B) ↔ Dịch vụ AI (A)
 
-Tiến trình Python local. Đề xuất trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web).
+**Đã làm** (`tools/hwr_bench/service.py`, `WbxEngine/Ai/AiService.cs`). Tiến trình Python local, trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web), **mã hóa UTF-8** ở cả hai đầu. Khi sẵn sàng, dịch vụ in `{"v":1,"ready":true,"ms":N}`. Dịch vụ xử lý lần lượt từng yêu cầu; app chờ tối đa 20 s mỗi yêu cầu.
 
-- **Mã hóa UTF-8** ở cả hai đầu. Console Windows mặc định cp1252, nên phía Python phải `reconfigure(encoding="utf-8")` cho stdin và stdout.
-- **Tên trường camelCase, tên công cụ viết thường** (`pen`, `eraser`, `highlighter`). `BoardJson`/`StrokeJson` trong C# hiện ghi **PascalCase** (`Points`, `"Pen"`), nên B phải đặt tùy chọn serialize riêng cho yêu cầu này. A trả lỗi có `error.code` khi nhận sai định dạng.
-- `points` và `width` theo **tọa độ board**, không theo tọa độ màn hình (không nhân tỉ lệ zoom).
+**App tự dựng ảnh PNG** từ các nét được khoanh (nền trắng, chừa lề theo độ dày bút, tối đa 2× và 2048 px) rồi gửi **đường dẫn ảnh**, không gửi nét vẽ.
 
-Yêu cầu:
+Đo trên ảnh do app dựng (2026-11-29, 20 công thức, 1 người viết): đúng 18/20 theo cách chấm của `bench.py`; 16/20 khi phân biệt `,` với `.` (đã tính quy tắc `0.5`), giải ra đúng 16/20; trung vị 1,1–1,3 s mỗi công thức.
 
-```json
-{"v":1,"id":"req-1","op":"recognize",
- "strokes":[{"tool":"pen","color":"#1f2328","width":3,"points":[[10,12,0,0.5],[14,18,8,0.6]]}]}
-```
-
-Trả về:
+Nhận diện:
 
 ```json
-{"v":1,"id":"req-1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4",
- "confidence":null,"model":"texteller3-int8","ms":1100}
+{"v":1,"id":"r1","op":"recognize","image":"C:/.../wbx-sel.png"}
+{"v":1,"id":"r1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4","model":"texteller3-int8","ms":1100}
 ```
+
+Giải / tính:
 
 ```json
-{"v":1,"id":"req-1","ok":false,"error":{"code":"timeout","message":"..."}}
+{"v":1,"id":"r2","op":"solve","latex":"x+2=5"}
+{"v":1,"id":"r2","ok":true,"result":"x = 3","ms":40}
 ```
 
-| Trường | Ý nghĩa |
-|---|---|
-| `strokes` | Cùng định dạng nét trong board (camelCase): `points` là `[x,y]` hoặc `[x,y,t,p]`. Gửi **đúng thứ tự vẽ**, gồm cả nét `eraser`, vì tẩy là tẩy theo điểm ảnh. |
-| `latex` | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`). |
-| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`). Hàm này mới được thử bằng `assert`, chưa thử với app. |
-| `confidence` | `null` cho đến khi A làm được; model hiện chưa trả độ tin cậy. |
+Đồ thị (phím `G`):
 
-**Dịch vụ AI tự dựng ảnh từ nét vẽ.** Số đo hiện có được đo trên ảnh PNG đã cắt bằng `crop_ink` (`prepare.py`). Dựng ảnh từ nét của app là đường đi khác (độ dày bút, lề, nền), nên **phải đo lại**.
+```json
+{"v":1,"id":"r3","op":"graph","latex":"y=ax^2"}
+{"v":1,"id":"r3","ok":true,"curves":[{"row":0,"y":{"op":"mul","args":[{"v":"a"},{"op":"pow","args":[{"v":"x"},{"n":2.0}]}]}}],
+ "params":["a"],"points":[],"ms":30}
+```
+
+Lỗi:
+
+```json
+{"v":1,"id":"r2","ok":false,"error":{"code":"unsupported","message":"..."}}
+```
+
+| Trường         | Ý nghĩa                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `image`        | Đường dẫn ảnh PNG do app tạo; app xoá sau khi nhận trả lời.                                               |
+| `latex` (trả)  | Chuỗi để **hiển thị**, giữ kiểu viết (`normalize.fix`).                                                   |
+| `latexCompute` | Chuỗi để **tính toán** theo quy ước mục 1 (`normalize.for_compute`).                                      |
+| `latex` (gửi)  | Cho `solve`: chuỗi tính hoặc chuỗi hiển thị, dịch vụ tự áp quy ước.                                       |
+| `result`       | LaTeX của kết quả.                                                                                        |
+| `curves`       | Các đường của `graph`: `{"row","y":cây}` là nhánh y theo x; `{"row","x":số}` là đường thẳng đứng của hệ. `row` là dòng của hệ. |
+| cây biểu thức  | `{"n":số}`, `{"p":tử,"q":mẫu}` (giữ mẫu để căn bậc lẻ của số âm ra số thực), `{"v":tên}`, `{"op":add\|mul\|pow\|sin\|cos\|tan\|cot\|exp\|ln\|abs,"args":[...]}`; tối đa 400 nút. Mẫu cách tính: `solver._value`. |
+| `params`       | Chữ cái ngoài x, y, e, π: tham số có thanh kéo (tối đa 4, chỉ công thức một dòng).                          |
+| `points`       | Giao điểm của hệ `[[x,y],...]`, lấy từ đúng cách giải của `solve`; giải không được thì rỗng.               |
+| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`graph` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
+
+`solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
+
+`graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
 
 ### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
 
@@ -76,7 +94,9 @@ Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạ
           "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
 ```
 
-API C# do B cung cấp cho C (tên tạm): `RecognizeAsync(strokes, cancellationToken)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện.
+API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)` và `GraphAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
+
+Vẽ đồ thị xong, object có thêm `graph` (`curves`, `params`, `points` như 3.1, cộng `values`: vị trí thanh kéo, mặc định 1; `view`: khung `[x0,y0,x1,y1]` chốt lúc vẽ), `graphWidth`, `graphHeight`. Khung đồ thị nằm bên phải công thức (cách 24), đi theo công thức khi kéo, xoá, hoàn tác. App đọc lại cây bằng `WbxEngine/Graph/GraphExpr.cs` và từ chối cây ngoài ngữ pháp (file board có thể bị sửa tay). Web chưa vẽ đồ thị nhưng giữ nguyên object khi lưu.
 
 ### 3.3. Bản giả lập (mock)
 
@@ -86,14 +106,14 @@ A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợ
 
 ### Hiện trạng đã đo
 
-| | |
-|---|---|
-| Model dẫn đầu | TexTeller3 int8 (ONNX, CPU), khoảng 304 MB trên đĩa |
-| Độ đúng `test`, nhóm cơ bản | **209/251 = 83,3%** (khoảng tin cậy 95%: 78,2–87,4) |
-| Gồm cả kiểu `*`, `^`, `:` (tham khảo) | 230/286 = 80,4% |
-| Yếu nhất trong các kiểu đủ mẫu | Chia `/` 20/27, mũ viết nhỏ 35/46 |
-| Tốc độ, RAM đỉnh | khoảng 1,1 s mỗi công thức, 0,7 GB (đo trên `dev`); thời gian khởi động chưa đo |
-| So sánh trên `dev` | PP-FormulaNet-L và pix2text-mfr kém rõ rệt |
+|                                       |                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Model dẫn đầu                         | TexTeller3 int8 (ONNX, CPU), khoảng 304 MB trên đĩa                             |
+| Độ đúng `test`, nhóm cơ bản           | **209/251 = 83,3%** (khoảng tin cậy 95%: 78,2–87,4)                             |
+| Gồm cả kiểu `*`, `^`, `:` (tham khảo) | 230/286 = 80,4%                                                                 |
+| Yếu nhất trong các kiểu đủ mẫu        | Chia `/` 20/27, mũ viết nhỏ 35/46                                               |
+| Tốc độ, RAM đỉnh                      | khoảng 1,1 s mỗi công thức, 0,7 GB (đo trên `dev`); thời gian khởi động chưa đo |
+| So sánh trên `dev`                    | PP-FormulaNet-L và pix2text-mfr kém rõ rệt                                      |
 
 ### Việc cần làm (theo thứ tự)
 
@@ -135,8 +155,8 @@ python -m venv .venv
 1. Cùng A chốt hợp đồng 3.1; cùng C chốt 3.2.
 2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
 3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
-4. **Giải toán bằng SymPy** (`solver/`): rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng.
-5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được).
+4. **Giải toán bằng SymPy**: rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng. **Đã làm** (hiện ở `tools/hwr_bench/solver.py`, chờ chốt vị trí ở mục 8): số học, rút gọn, phương trình một ẩn, hệ 2–4 phương trình (phím `S`); tiến trình con, dừng sau 5 s, đọc qua cây cú pháp `metric.parse`. Đạo hàm làm cùng bảng biến thiên (mốc tiếp theo).
+5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được). **Đã làm** (2026-12-02): op `graph` (`solver.graph`), cây biểu thức và bộ tính C# (`WbxEngine/Graph/`), lấy mẫu có ngắt tiệm cận và tìm mép miền xác định.
 6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
 7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
 8. Khối 3D: phần suy ra hình từ nét phác. Làm sau đồ thị.
@@ -152,7 +172,7 @@ Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.T
    - xem kết quả, **sửa tay hoặc gõ LaTeX** khi sai;
    - thông báo rõ khi AI không chạy được.
 3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
-4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B).
+4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Chưa có: pan/zoom và đổi cỡ đồ thị, đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
 5. Khối 3D (sau đồ thị); công nghệ chưa chốt.
 6. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
 
@@ -164,25 +184,27 @@ Kiểm tra: `dotnet build win-app/Wbx.App`, chạy thử app và web.
 
 Không đặt ngày; mốc sau phụ thuộc mốc trước.
 
-| Mốc | A | B | C | Xong khi |
-|---|---|---|---|---|
-| **M0** Chuẩn bị | Nhận dữ liệu, chạy lại được số đo | Chạy được test | Chạy được app và web | Cả ba build và test được trên máy mình |
-| **M1** Hợp đồng | Chuyển vào `AI/`, giao mock | Chốt 3.1, 3.2 | Chốt 3.2 | Mock trả lời đúng hợp đồng |
-| **M2** Nối thông | Dịch vụ thật | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX |
-| **M3** Chất lượng | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử | Sửa tay, vẽ LaTeX đủ dùng | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
-| **M4** Giải và đồ thị | Cải thiện model | SymPy, dữ liệu đồ thị | Đồ thị, thanh kéo | Viết hàm số → thấy đồ thị |
-| **M5** 3D | — | Suy hình | Hiển thị, xoay | Chốt phạm vi khi tới M4 |
+| Mốc                   | A                                       | B                           | C                          | Xong khi                                                      |
+| --------------------- | --------------------------------------- | --------------------------- | -------------------------- | ------------------------------------------------------------- |
+| **M0** Chuẩn bị       | Nhận dữ liệu, chạy lại được số đo       | Chạy được test              | Chạy được app và web       | Cả ba build và test được trên máy mình                        |
+| **M1** Hợp đồng       | Chuyển vào `AI/`, giao mock             | Chốt 3.1, 3.2               | Chốt 3.2                   | Mock trả lời đúng hợp đồng                                    |
+| **M2** Nối thông      | Dịch vụ thật                            | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX               |
+| **M3** Chất lượng     | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử                | Sửa tay, vẽ LaTeX đủ dùng  | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
+| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị       | Đồ thị, thanh kéo          | Viết hàm số → thấy đồ thị (WinUI: đạt, chưa thử tay trên máy thật) |
+| **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chốt phạm vi khi tới M4                                       |
 
 ## 8. Cần chốt
 
-| # | Câu hỏi | Đề xuất |
-|---|---|---|
-| 1 | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)? | B sở hữu; C đề xuất thay đổi phần nét qua PR |
-| 2 | Có tiếp tục phát triển web client không? | Chỉ sửa lỗi, chưa thêm AI |
-| 3 | SymPy thuộc ai, chạy chung tiến trình với model không? | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào |
-| 4 | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)? | stdin/stdout cho bản đầu |
-| 5 | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không |
-| 6 | Tên và vị trí thư mục `solver/` | Thư mục gốc của repo |
+Cột "Hiện trạng" ghi code đang làm thế nào (2026-12-03), không phải quyết định của nhóm.
+
+| #   | Câu hỏi                                                                      | Đề xuất                                                                            | Hiện trạng                                                                                   |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)?                                  | B sở hữu; C đề xuất thay đổi phần nét qua PR                                       | —                                                                                            |
+| 2   | Có tiếp tục phát triển web client không?                                     | Chỉ sửa lỗi, chưa thêm AI                                                          | Web chưa có AI; giữ nguyên object công thức khi lưu                                          |
+| 3   | SymPy thuộc ai, chạy chung tiến trình với model không?                       | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào | Một tiến trình (`service.py`); SymPy chạy trong tiến trình con riêng để dừng được sau 5 s |
+| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)?         | stdin/stdout cho bản đầu                                                           | stdin/stdout, mỗi dòng một JSON (mục 3.1)                                                    |
+| 5   | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không                           | Đang đạt 83,3% trên `test` (mục 4)                                                           |
+| 6   | Tên và vị trí thư mục `solver/`                                              | Thư mục gốc của repo                                                               | Chưa tách: `tools/hwr_bench/solver.py`                                                       |
 
 ## 9. Quy tắc làm việc chung
 

@@ -1,0 +1,94 @@
+"""Dịch vụ nhận diện và tính cho app: mỗi dòng stdin một yêu cầu JSON, mỗi dòng stdout một trả lời JSON.
+
+  {"v":1,"id":"r1","op":"ping"}
+  {"v":1,"id":"r2","op":"recognize","image":"C:/.../sel.png"}
+    -> {"v":1,"id":"r2","ok":true,"latex":"...","latexCompute":"...","model":"texteller3-int8","ms":1100}
+  {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
+    -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
+  {"v":1,"id":"r4","op":"graph","latex":"y=ax^2"}
+    -> {"v":1,"id":"r4","ok":true,"curves":[{"row":0,"y":<cây>}],"params":["a"],"points":[],"ms":30}
+       cây: {"n":số} | {"p":tử,"q":mẫu} | {"v":tên} | {"op":add|mul|pow|sin|cos|tan|cot|exp|ln|abs,"args":[...]};
+       đường thẳng đứng của hệ: {"row":i,"x":số}; points: giao điểm của hệ (chỉ khi giải được)
+  Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
+       code: bad_request, not_found, internal; riêng solve/graph thêm unsupported, undefined, too_large, timeout
+Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
+"""
+import json
+import sys
+import time
+
+from PIL import Image
+
+from normalize import fix, for_compute
+from recognizer import Recognizer, flatten
+from solver import Worker
+
+MODEL_NAME = "texteller3-int8"
+
+
+def handle(req, model, solver):
+    op = req.get("op")
+    if op == "ping":
+        return {}
+    if op in ("solve", "graph"):
+        latex = req.get("latex")
+        if not isinstance(latex, str):
+            return {"error": ("bad_request", "latex must be a string")}
+        started = time.perf_counter()
+        body = solver.call(op, latex, 5.0)
+        if "error" in body:
+            return body
+        return {**body, "ms": round((time.perf_counter() - started) * 1000)}
+    if op == "recognize":
+        path = req.get("image")
+        if not isinstance(path, str):
+            return {"error": ("bad_request", "image must be a file path")}
+        try:
+            im = flatten(Image.open(path))
+        except FileNotFoundError:
+            return {"error": ("not_found", path)}
+        started = time.perf_counter()
+        raw, _ = model(im)
+        latex = fix(raw)
+        return {"latex": latex, "latexCompute": for_compute(latex), "model": MODEL_NAME,
+                "ms": round((time.perf_counter() - started) * 1000)}
+    return {"error": ("bad_request", f"unknown op: {op!r}")}
+
+
+def reply(req_id, body):
+    out = {"v": 1, "id": req_id}
+    if "error" in body:
+        code, message = body["error"]
+        out.update(ok=False, error={"code": code, "message": message})
+    else:
+        out.update(ok=True, **body)
+    return out
+
+
+def main():
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    started = time.perf_counter()
+    model = Recognizer("texteller")
+    solver = Worker()
+    solver.start()  # nạp SymPy ở nền, để lần giải đầu không phải chờ
+    print(json.dumps({"v": 1, "ready": True, "ms": round((time.perf_counter() - started) * 1000)}), flush=True)
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        req_id = None
+        try:
+            req = json.loads(line)
+            if not isinstance(req, dict):
+                raise ValueError("request must be a JSON object")
+            req_id = req.get("id")
+            body = handle(req, model, solver)
+        except ValueError as e:  # gồm cả JSONDecodeError
+            body = {"error": ("bad_request", str(e))}
+        except Exception as e:  # một ảnh hỏng không được làm chết dịch vụ
+            body = {"error": ("internal", f"{type(e).__name__}: {e}")}
+        print(json.dumps(reply(req_id, body), ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

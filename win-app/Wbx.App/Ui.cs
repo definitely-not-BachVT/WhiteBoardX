@@ -40,6 +40,11 @@ internal static class Tok
     public static readonly SolidColorBrush AccentStrong = B(0xFF1748AB);
     public static readonly SolidColorBrush OnAccent = B(0xFFFFFFFF);
 
+    // Gợi ý AI (design "07 · AI pattern")
+    public static readonly SolidColorBrush Ghost = B(0xFF4A6FC2);
+    public static readonly SolidColorBrush GhostBg = B(0x0F1D5BD6);       // .06
+    public static readonly SolidColorBrush GhostLine = B(0x731D5BD6);     // .45
+
     // Trạng thái
     public static readonly SolidColorBrush Ok = B(0xFF0A7A4A);
     public static readonly SolidColorBrush OkSoft = B(0xFFE7F3EC);
@@ -79,11 +84,15 @@ internal static class Tok
     /// <summary>Cỡ nét (pt): Sizes = 4 ô của bảng chọn cỡ; Steps = thang của [ ] / Ctrl ± (vượt 8).</summary>
     public static readonly double[] Sizes = { 1, 3, 5, 8 };            // ô chọn trong bảng (design)
     public static readonly double[] Steps = { 1, 3, 5, 8, 12, 16, 24, 32, 48 }; // [ ] và Ctrl ±
+    public static readonly double[] EraserSizes = { 8, 16, 32, 48 };    // tẩy có cỡ riêng, to hơn bút
+    public static readonly double[] EraserSteps = [.. Steps, 64, 80]; // vùng xoá tối đa 80 × 2.5 = 200
 }
 
 /// <summary>Bộ icon 24×24, nét 1.75, bo tròn (design §04). Một path mỗi icon.</summary>
 internal static class Ico
 {
+    public const string Select = "M5 3.5l6.5 16 2.3-6.7 6.7-2.3z";
+    public const string Hand = "M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 11V4.5a1.5 1.5 0 0 1 3 0V11 M14 11V6.5a1.5 1.5 0 0 1 3 0V13 M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2c-2 0-3.5-.8-4.7-2.3L4.2 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5V13";
     public const string Pen = "M4 20l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z M13.5 7.5l3 3";
     public const string Highlighter = "M14.5 4.5l5 5L11 18H6v-5z M6 18l-2 2 M11.5 7.5l5 5 M13 21h7";
     public const string Eraser = "M8 20h12 M5.4 13.6l8.2-8.2a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L10 19H8.4l-3-3a1.7 1.7 0 0 1 0-2.4z M9.5 9.5l5 5";
@@ -100,6 +109,7 @@ internal static class Ico
     public const string Rename = "M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z M13 20h7";
     public const string Recognize = "M16 5H7l5 7-5 7h9 M19 3v4 M17 5h4";
     public const string Solve = "M4 4v16h16 M7 16c3-9 6-9 10-2";
+    public const string Graph = "M4 4v16h16 M7.5 7c1.5 9 7.5 9 9.5 0";
     public const string Solid3D = "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9";
     public const string Done = "M5 12.5l4.5 4.5L19 7.5";
     public const string Close = "M6 6l12 12 M18 6L6 18";

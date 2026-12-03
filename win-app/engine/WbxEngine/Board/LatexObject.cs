@@ -1,0 +1,124 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WbxEngine.Graph;
+using WbxEngine.Ink;
+
+namespace WbxEngine.Board;
+
+/// <summary>props của object <c>type:"latex"</c> (docs/KE-HOACH-NHOM.md §3.2), khóa camelCase, tọa độ board.</summary>
+public sealed class LatexProps
+{
+    /// <summary>Chuỗi hiển thị, giữ kiểu viết của người dùng.</summary>
+    public string Latex { get; set; } = "";
+    /// <summary>Chuỗi để tính ('.' là nhân, ',' là thập phân).</summary>
+    public string LatexCompute { get; set; } = "";
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public List<string> SourceStrokeIds { get; set; } = new();
+    /// <summary>true khi người dùng đã sửa tay.</summary>
+    public bool Edited { get; set; }
+    public string? Model { get; set; }
+    /// <summary>Kết quả giải (LaTeX) từ phím S; null khi chưa giải.</summary>
+    public string? Result { get; set; }
+    /// <summary>Khung vẽ kết quả, nằm ngay dưới công thức; 0 khi chưa có.</summary>
+    public double ResultWidth { get; set; }
+    public double ResultHeight { get; set; }
+    /// <summary>Đồ thị từ phím G; null khi chưa vẽ. Khung đặt bên phải công thức.</summary>
+    public GraphData? Graph { get; set; }
+    public double GraphWidth { get; set; }
+    public double GraphHeight { get; set; }
+}
+
+public static class LatexObject
+{
+    public const string Type = "latex";
+
+    private static readonly JsonSerializerOptions Camel = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static ObjectJson Create(string id, LatexProps props) => new()
+    {
+        Id = id,
+        Type = Type,
+        Props = JsonSerializer.SerializeToElement(props, Camel).EnumerateObject()
+            .ToDictionary(p => p.Name, p => p.Value.Clone()),
+    };
+
+    private static readonly (string Open, string Close)[] Delimiters =
+        [(@"\[", @"\]"), (@"\(", @"\)"), ("$$", "$$"), ("$", "$")];
+
+    /// <summary>Bỏ cặp dấu toán bao ngoài — model luôn bọc đầu ra; board chỉ lưu phần trong.</summary>
+    public static string StripDelimiters(string latex)
+    {
+        string s = latex.Trim();
+        foreach (var (open, close) in Delimiters)
+            if (s.Length >= open.Length + close.Length && s.StartsWith(open, StringComparison.Ordinal)
+                && s.EndsWith(close, StringComparison.Ordinal))
+                return s[open.Length..^close.Length].Trim();
+        return s;
+    }
+
+    /// <summary>Khung cả object: công thức và kết quả (nếu có).</summary>
+    public static Rect2 Bounds(LatexProps p)
+    {
+        var formula = new Rect2(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
+        if (ResultArea(p) is { } result) formula = formula.Union(result);
+        return GraphArea(p) is { } graph ? formula.Union(graph) : formula;
+    }
+
+    /// <summary>Chỗ vẽ đồ thị (bên phải công thức, canh trên), hoặc null khi chưa có.</summary>
+    public static Rect2? GraphArea(LatexProps p)
+    {
+        if (p.Graph is null || !(p.GraphWidth > 0) || !(p.GraphHeight > 0)) return null;
+        double left = p.X + p.Width + GraphGap;
+        return new Rect2(left, p.Y, left + p.GraphWidth, p.Y + p.GraphHeight);
+    }
+
+    public const double GraphGap = 24;
+
+    /// <summary>Chỗ vẽ kết quả giải, hoặc null khi chưa có.</summary>
+    public static Rect2? ResultArea(LatexProps p)
+    {
+        if (p.Result is null || !(p.ResultWidth > 0) || !(p.ResultHeight > 0)) return null;
+        double top = p.Y + p.Height + 0.15 * p.ResultHeight;
+        return new Rect2(p.X, top, p.X + p.ResultWidth, top + p.ResultHeight);
+    }
+
+    /// <summary>Bản sao object latex đã dời đi; kết quả giải đi theo vì nằm theo X/Y.</summary>
+    public static ObjectJson Moved(ObjectJson obj, double dx, double dy)
+    {
+        var p = Read(obj)!;
+        p.X += dx;
+        p.Y += dy;
+        return Create(obj.Id, p);
+    }
+
+    /// <summary>Lượng nội dung để chọn bản thắng khi lưu xung đột: công thức tính bằng số nét nó đã thay.</summary>
+    public static int ContentWeight(int strokeCount, IEnumerable<ObjectJson> objects) =>
+        strokeCount + objects.Sum(o => Math.Max(1, Read(o)?.SourceStrokeIds?.Count ?? 0));
+
+    /// <summary>Object latex trên cùng chứa điểm (tọa độ board), hoặc null.</summary>
+    public static ObjectJson? HitTest(IReadOnlyList<ObjectJson> objects, double x, double y)
+    {
+        for (int i = objects.Count - 1; i >= 0; i--)
+            if (Read(objects[i]) is { } p && Bounds(p).Contains(x, y))
+                return objects[i];
+        return null;
+    }
+
+    /// <summary>null nếu không phải object latex hoặc props hỏng (file board sửa tay).</summary>
+    public static LatexProps? Read(ObjectJson obj)
+    {
+        if (obj.Type != Type) return null;
+        try
+        {
+            var props = JsonSerializer.SerializeToElement(obj.Props).Deserialize<LatexProps>(Camel);
+            return props?.Latex is null ? null : props;
+        }
+        catch (JsonException) { return null; }
+    }
+}
