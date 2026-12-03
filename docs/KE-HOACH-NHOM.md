@@ -61,6 +61,14 @@ Giải / tính:
  "params":["a"],"points":[],"ms":30}
 ```
 
+Bảng biến thiên (phím `B`):
+
+```json
+{"v":1,"id":"r4","op":"table","latex":"y=\\frac{x+1}{x-1}"}
+{"v":1,"id":"r4","ok":true,"derivative":"- \\frac{2}{\\left(x - 1\\right)^{2}}","signs":["-","-"],
+ "columns":[{"x":"-\\infty","y":"1"},{"x":"1","d":"||","left":"-\\infty","right":"+\\infty"},{"x":"+\\infty","y":"1"}],"ms":15}
+```
+
 Lỗi:
 
 ```json
@@ -78,11 +86,16 @@ Lỗi:
 | cây biểu thức  | `{"n":số}`, `{"p":tử,"q":mẫu}` (giữ mẫu để căn bậc lẻ của số âm ra số thực), `{"v":tên}`, `{"op":add\|mul\|pow\|sin\|cos\|tan\|cot\|exp\|ln\|abs,"args":[...]}`; tối đa 400 nút. Mẫu cách tính: `solver._value`. |
 | `params`       | Chữ cái ngoài x, y, e, π: tham số có thanh kéo (tối đa 4, chỉ công thức một dòng).                          |
 | `points`       | Giao điểm của hệ `[[x,y],...]`, lấy từ đúng cách giải của `solve`; giải không được thì rỗng.               |
-| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`graph` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
+| `derivative`   | LaTeX của y' (đã rút gọn; phân thức giữ mẫu dạng nhân tử).                                                 |
+| `columns`      | Các cột của bảng, trái sang phải, mọi giá trị là LaTeX. Hai mút ±∞: `{"x","y"}` (giới hạn). Điểm y' = 0: `{"x","d":"0","y"}`. Điểm không xác định: `{"x","d":"\|\|","left","right"}` (giới hạn hai phía; điểm bị bỏ như `(x²−1)/(x−1)` tại 1 có giới hạn hữu hạn). Số không viết gọn được thì có `\approx`. |
+| `signs`        | Dấu y' (`+`/`-`) trên từng khoảng giữa hai cột liên tiếp.                                                  |
+| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`graph`/`table` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
 
 `solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
 
 `graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
+
+`table` nhận `y = …`, `f(x) = …` hoặc biểu thức theo x, là đa thức hoặc phân thức không tham số, bậc tử/mẫu ≤ 8, tối đa 6 điểm đặc biệt (`too_large` nếu vượt). Lượng giác, mũ, log, căn, hàm hằng báo `unsupported`.
 
 ### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
 
@@ -94,9 +107,11 @@ Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạ
           "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
 ```
 
-API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)` và `GraphAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
+API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)`, `GraphAsync(latex, ct)` và `TableAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
 
 Vẽ đồ thị xong, object có thêm `graph` (`curves`, `params`, `points` như 3.1, cộng `values`: vị trí thanh kéo, mặc định 1; `view`: khung `[x0,y0,x1,y1]` chốt lúc vẽ), `graphWidth`, `graphHeight`. Khung đồ thị nằm bên phải công thức (cách 24), đi theo công thức khi kéo, xoá, hoàn tác. App đọc lại cây bằng `WbxEngine/Graph/GraphExpr.cs` và từ chối cây ngoài ngữ pháp (file board có thể bị sửa tay). Web chưa vẽ đồ thị nhưng giữ nguyên object khi lưu.
+
+Lập bảng biến thiên xong, object có thêm `table` (`derivative`, `columns`, `signs` như 3.1), `tableWidth`, `tableHeight`. Bảng nằm dưới công thức (cách 16), dưới cả kết quả giải nếu có. App kiểm hình dạng bằng `TableData.IsValid()` (`WbxEngine/Table/TableLayout.cs`), sai thì không vẽ.
 
 ### 3.3. Bản giả lập (mock)
 
@@ -155,7 +170,7 @@ python -m venv .venv
 1. Cùng A chốt hợp đồng 3.1; cùng C chốt 3.2.
 2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
 3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
-4. **Giải toán bằng SymPy**: rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng. **Đã làm** (hiện ở `tools/hwr_bench/solver.py`, chờ chốt vị trí ở mục 8): số học, rút gọn, phương trình một ẩn, hệ 2–4 phương trình (phím `S`); tiến trình con, dừng sau 5 s, đọc qua cây cú pháp `metric.parse`. Đạo hàm làm cùng bảng biến thiên (mốc tiếp theo).
+4. **Giải toán bằng SymPy**: rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng. **Đã làm** (hiện ở `tools/hwr_bench/solver.py`, chờ chốt vị trí ở mục 8): số học, rút gọn, phương trình một ẩn, hệ 2–4 phương trình (phím `S`); tiến trình con, dừng sau 5 s, đọc qua cây cú pháp `metric.parse`. Đạo hàm và bảng biến thiên (phím `B`, op `table`, 2026-12-04): đa thức và phân thức theo x, có điểm cực trị, điểm không xác định và giới hạn hai phía, giới hạn ở ±∞.
 5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được). **Đã làm** (2026-12-02): op `graph` (`solver.graph`), cây biểu thức và bộ tính C# (`WbxEngine/Graph/`), lấy mẫu có ngắt tiệm cận và tìm mép miền xác định.
 6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
 7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
@@ -173,8 +188,9 @@ Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.T
    - thông báo rõ khi AI không chạy được.
 3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
 4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Chưa có: pan/zoom và đổi cỡ đồ thị, đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
-5. Khối 3D (sau đồ thị); công nghệ chưa chốt.
-6. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
+5. **Bảng biến thiên** (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-04): phím `B` / nút "BBT", dòng `y' = …` rồi bảng ba hàng `x`, `y'`, `y` kiểu SGK (mũi tên chéo, giá trị cao/thấp theo chiều biến thiên, vạch `||` tại điểm không xác định), trình đọc màn hình đọc tóm tắt đồng biến/nghịch biến và cực trị. Chưa có: hàm lượng giác/mũ/log/căn, hàm có tham số, tiệm cận xiên, đổi cỡ bảng, bảng trên web.
+6. Khối 3D (sau đồ thị); công nghệ chưa chốt.
+7. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
 
 Giữ nguyên: design "WhiteBoardX Design System", `docs/input-map.md`, mọi chuỗi mới có cả Việt và Anh (`Strings.cs`, `i18n.js`).
 
@@ -190,7 +206,7 @@ Không đặt ngày; mốc sau phụ thuộc mốc trước.
 | **M1** Hợp đồng       | Chuyển vào `AI/`, giao mock             | Chốt 3.1, 3.2               | Chốt 3.2                   | Mock trả lời đúng hợp đồng                                    |
 | **M2** Nối thông      | Dịch vụ thật                            | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX               |
 | **M3** Chất lượng     | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử                | Sửa tay, vẽ LaTeX đủ dùng  | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
-| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị       | Đồ thị, thanh kéo          | Viết hàm số → thấy đồ thị (WinUI: đạt, chưa thử tay trên máy thật) |
+| **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị, BBT  | Đồ thị, thanh kéo, BBT     | Viết hàm số → thấy đồ thị và bảng biến thiên (WinUI: đạt, chưa thử tay trên máy thật) |
 | **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chốt phạm vi khi tới M4                                       |
 
 ## 8. Cần chốt
