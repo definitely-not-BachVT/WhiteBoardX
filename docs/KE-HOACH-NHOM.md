@@ -155,7 +155,7 @@ python -m venv .venv
 1. Cùng A chốt hợp đồng 3.1; cùng C chốt 3.2.
 2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
 3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
-4. **Giải toán bằng SymPy** (`solver/`): rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng.
+4. **Giải toán bằng SymPy**: rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng. **Đã làm** (hiện ở `tools/hwr_bench/solver.py`, chờ chốt vị trí ở mục 8): số học, rút gọn, phương trình một ẩn, hệ 2–4 phương trình (phím `S`); tiến trình con, dừng sau 5 s, đọc qua cây cú pháp `metric.parse`. Đạo hàm làm cùng bảng biến thiên (mốc tiếp theo).
 5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được). **Đã làm** (2026-12-02): op `graph` (`solver.graph`), cây biểu thức và bộ tính C# (`WbxEngine/Graph/`), lấy mẫu có ngắt tiệm cận và tìm mép miền xác định.
 6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
 7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
@@ -195,14 +195,16 @@ Không đặt ngày; mốc sau phụ thuộc mốc trước.
 
 ## 8. Cần chốt
 
-| #   | Câu hỏi                                                                      | Đề xuất                                                                            |
-| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)?                                  | B sở hữu; C đề xuất thay đổi phần nét qua PR                                       |
-| 2   | Có tiếp tục phát triển web client không?                                     | Chỉ sửa lỗi, chưa thêm AI                                                          |
-| 3   | SymPy thuộc ai, chạy chung tiến trình với model không?                       | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào |
-| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)?         | stdin/stdout cho bản đầu                                                           |
-| 5   | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không                           |
-| 6   | Tên và vị trí thư mục `solver/`                                              | Thư mục gốc của repo                                                               |
+Cột "Hiện trạng" ghi code đang làm thế nào (2026-12-03), không phải quyết định của nhóm.
+
+| #   | Câu hỏi                                                                      | Đề xuất                                                                            | Hiện trạng                                                                                   |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)?                                  | B sở hữu; C đề xuất thay đổi phần nét qua PR                                       | —                                                                                            |
+| 2   | Có tiếp tục phát triển web client không?                                     | Chỉ sửa lỗi, chưa thêm AI                                                          | Web chưa có AI; giữ nguyên object công thức khi lưu                                          |
+| 3   | SymPy thuộc ai, chạy chung tiến trình với model không?                       | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào | Một tiến trình (`service.py`); SymPy chạy trong tiến trình con riêng để dừng được sau 5 s |
+| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)?         | stdin/stdout cho bản đầu                                                           | stdin/stdout, mỗi dòng một JSON (mục 3.1)                                                    |
+| 5   | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không                           | Đang đạt 83,3% trên `test` (mục 4)                                                           |
+| 6   | Tên và vị trí thư mục `solver/`                                              | Thư mục gốc của repo                                                               | Chưa tách: `tools/hwr_bench/solver.py`                                                       |
 
 ## 9. Quy tắc làm việc chung
 
