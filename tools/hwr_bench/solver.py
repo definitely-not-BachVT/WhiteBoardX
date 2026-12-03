@@ -525,6 +525,96 @@ def solve(latex):
     return _guarded(lambda text: {"result": _solve(text)}, latex)
 
 
+MAX_TABLE_DEGREE = 8  # bậc tử/mẫu của y và y'
+MAX_TABLE_POINTS = 6  # số điểm y' = 0 và điểm không xác định
+
+
+def _cell(value, decimal):
+    """Một số trong ô bảng; không viết chính xác được thì ghi rõ là gần đúng."""
+    return _item(value, decimal) if _is_plain(value) else r"\approx " + _approx(value)
+
+
+def _limit(value, decimal):
+    return {sp.oo: r"+\infty", -sp.oo: r"-\infty"}.get(value) or _cell(value, decimal)
+
+
+def _side(f, x, at, direction, decimal, pole):
+    """Giới hạn một phía tại điểm không xác định. Không phải cực của f đã rút gọn thì là điểm bị bỏ (vd (x²−1)/(x−1)
+    tại 1), giới hạn hữu hạn; còn lại là ±∞, đọc dấu ngay sát điểm đó."""
+    if not pole:
+        return _cell(_real(sp.simplify(f.subs(x, at))), decimal)
+    near = sp.N(at, 60) + direction * sp.Float("1e-25", 60)
+    return r"+\infty" if sp.N(f.subs(x, near), 60) > 0 else r"-\infty"
+
+
+def _table(latex):
+    if len(latex) > MAX_INPUT:
+        raise _Fail("unsupported", "too long")
+    latex = fix(latex)
+    if _SYSTEM.fullmatch(latex):
+        raise _Fail("unsupported", "a variation table needs one function")
+    builder = _Builder()
+    x, y = sp.Symbol("x", real=True), sp.Symbol("y", real=True)
+    sides = [s for s in _read(_FUNCTION_OF_X.sub("y=", latex, count=1), builder, funcs=True) if s is not None]
+    if len(sides) == 2 and sides[0] == y and not sides[1].has(y):
+        f = sides[1]
+    elif len(sides) == 1 and not sides[0].has(y):
+        f = sides[0]
+    else:
+        raise _Fail("unsupported", "write y = f(x)")
+    if not f.has(x):
+        raise _Fail("unsupported", "constant function")
+    if f.free_symbols != {x}:
+        raise _Fail("unsupported", "a function of x only, without parameters")
+    if not f.is_rational_function(x):
+        raise _Fail("unsupported", "only polynomials and rational functions")
+    # Miền xác định lấy từ mẫu trước khi rút gọn: (x²−1)/(x−1) vẫn không xác định tại 1.
+    denominator = sp.fraction(sp.together(f))[1]
+    f = sp.cancel(f)
+    d = sp.cancel(sp.diff(f, x))
+    d_numerator, d_denominator = sp.fraction(d)
+    if max(sp.degree(sp.fraction(f)[0], x), sp.degree(denominator, x), sp.degree(d_numerator, x)) > MAX_TABLE_DEGREE:
+        raise _Fail("too_large", "degree too high")
+    if d == 0:
+        raise _Fail("unsupported", "constant function")
+    zeros = sp.Poly(d_numerator, x).real_roots()
+    poles = sp.Poly(denominator, x).real_roots() if denominator.has(x) else []
+    reduced = sp.fraction(f)[1]
+    special = []  # (x, "0" | "||"), tăng dần; trùng nhau (so bằng số) thì giữ điểm không xác định
+    for at, kind in sorted([(r, "0") for r in zeros] + [(r, "||") for r in poles], key=lambda item: sp.N(item[0], 30)):
+        if special and abs(sp.N(at - special[-1][0], 50)) < sp.Float("1e-30"):
+            special[-1] = (special[-1][0], "||") if "||" in (kind, special[-1][1]) else special[-1]
+        else:
+            special.append((at, kind))
+    if len(special) > MAX_TABLE_POINTS:
+        raise _Fail("too_large", "too many critical points")
+
+    decimal = builder.decimal
+    columns = [{"x": r"-\infty", "y": _limit(sp.limit(f, x, -sp.oo), decimal)}]
+    for at, kind in special:
+        column = {"x": _cell(at, decimal), "d": kind}
+        if kind == "0":
+            column["y"] = _cell(_real(sp.simplify(f.subs(x, at))), decimal)
+        else:
+            # So bằng số: nghiệm CRootOf của hai đa thức khác nhau không so bằng nhau được.
+            pole = abs(sp.N(reduced.subs(x, at), 50)) < sp.Float("1e-30")
+            column["left"], column["right"] = _side(f, x, at, -1, decimal, pole), _side(f, x, at, 1, decimal, pole)
+        columns.append(column)
+    columns.append({"x": r"+\infty", "y": _limit(sp.limit(f, x, sp.oo), decimal)})
+
+    # Dấu y' trên mỗi khoảng: thử tại một điểm bên trong (giữa hai điểm, hoặc cách mút hữu hạn 1 đơn vị).
+    marks = [sp.N(at, 30) for at, _ in special]
+    tests = [marks[0] - 1] + [(a + b) / 2 for a, b in zip(marks, marks[1:])] + [marks[-1] + 1] if marks else [0]
+    signs = ["+" if sp.N(d.subs(x, t), 30) > 0 else "-" for t in tests]
+    derivative = sp.expand(d_numerator) if d_denominator == 1 else sp.expand(d_numerator) / sp.factor(d_denominator)
+    return {"derivative": _latex(derivative), "columns": columns, "signs": signs}
+
+
+def table(latex):
+    """Bảng biến thiên của y = f(x) (đa thức, phân thức): {"derivative", "columns", "signs"} hoặc {"error"}."""
+    return _guarded(_table, latex)
+
+
 def _exit_with_parent():
     """Cha bị giết giữa lúc đang tính thì thoát theo, không để tiến trình mồ côi ngốn CPU mãi."""
     multiprocessing.parent_process().join()
@@ -542,7 +632,7 @@ def _worker_main(conn):
         except (EOFError, OSError):  # tiến trình cha đã thoát
             return
         try:
-            body = (graph if op == "graph" else solve)(latex)
+            body = {"graph": graph, "table": table}.get(op, solve)(latex)
         except Exception as e:
             body = {"error": ("internal", f"{type(e).__name__}: {e}")}
         conn.send(body)
@@ -571,6 +661,9 @@ class Worker:
 
     def graph(self, latex, timeout=5.0):
         return self.call("graph", latex, timeout)
+
+    def table(self, latex, timeout=5.0):
+        return self.call("table", latex, timeout)
 
     def call(self, op, latex, timeout):
         self.start()
@@ -787,6 +880,52 @@ GRAPH_ERRORS = [
 ]
 
 
+I = r"\infty"
+TABLES = [
+    # (đầu vào, y', [(x, y' tại đó hoặc None ở mút, y hoặc (trái, phải))], dấu y' trên từng khoảng)
+    ("y=x^3-3x", "3 x^{2} - 3", [("-" + I, None, "-" + I), ("-1", "0", "2"), ("1", "0", "-2"), ("+" + I, None, "+" + I)],
+     "+-+"),
+    ("y=x^4-2x^2", "4 x^{3} - 4 x",
+     [("-" + I, None, "+" + I), ("-1", "0", "-1"), ("0", "0", "0"), ("1", "0", "-1"), ("+" + I, None, "+" + I)], "-+-+"),
+    (r"y=\frac{x+1}{x-1}", r"- \frac{2}{\left(x - 1\right)^{2}}",
+     [("-" + I, None, "1"), ("1", "||", ("-" + I, "+" + I)), ("+" + I, None, "1")], "--"),
+    (r"f(x)=\frac{x^2+1}{x}", r"\frac{x^{2} - 1}{x^{2}}",
+     [("-" + I, None, "-" + I), ("-1", "0", "-2"), ("0", "||", ("-" + I, "+" + I)), ("1", "0", "2"), ("+" + I, None, "+" + I)],
+     "+--+"),
+    (r"y=\frac{1}{x^2}", r"- \frac{2}{x^{3}}", [("-" + I, None, "0"), ("0", "||", ("+" + I, "+" + I)), ("+" + I, None, "0")],
+     "+-"),
+    ("y=x^3", "3 x^{2}", [("-" + I, None, "-" + I), ("0", "0", "0"), ("+" + I, None, "+" + I)], "++"),  # y' = 0 không đổi dấu
+    ("2x+1", "2", [("-" + I, None, "-" + I), ("+" + I, None, "+" + I)], "+"),
+    (r"y=\frac{x^2-1}{x-1}", "1", [("-" + I, None, "-" + I), ("1", "||", ("2", "2")), ("+" + I, None, "+" + I)], "++"),
+    ("y=x^3-2x", "3 x^{2} - 2", [("-" + I, None, "-" + I), (r"- \frac{\sqrt{6}}{3}", "0", r"\frac{4 \sqrt{6}}{9}"),
+                                 (r"\frac{\sqrt{6}}{3}", "0", r"- \frac{4 \sqrt{6}}{9}"), ("+" + I, None, "+" + I)], "+-+"),
+    ("y=x^3-x-1", "3 x^{2} - 1", [("-" + I, None, "-" + I), (r"- \frac{\sqrt{3}}{3}", "0", r"-1 + \frac{2 \sqrt{3}}{9}"),
+                                  (r"\frac{\sqrt{3}}{3}", "0", r"-1 - \frac{2 \sqrt{3}}{9}"), ("+" + I, None, "+" + I)], "+-+"),
+]
+
+TABLE_ERRORS = [
+    (r"y=\sin x", "unsupported"), ("y=ax^2", "unsupported"), ("x+2=5", "unsupported"), ("y=5", "unsupported"),
+    (r"y=\sqrt{x}", "unsupported"), ("y=x^9", "too_large"), (r"\begin{cases}y=x\\ y=1\end{cases}", "unsupported"),
+    ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"), ("y^2=x", "unsupported"),
+    ("y=(x^2-1)(x^2-4)(x^2-9)(x^2-16)", "too_large"),
+]
+
+
+def _table_check():
+    for latex, derivative, columns, signs in TABLES:
+        got = table(latex)
+        assert "error" not in got and got["derivative"] == derivative and "".join(got["signs"]) == signs, (latex, got)
+        want = []
+        for x, d, y in columns:
+            column = {"x": x} if d is None else {"x": x, "d": d}
+            column.update({"left": y[0], "right": y[1]} if isinstance(y, tuple) else {"y": y})
+            want.append(column)
+        assert got["columns"] == want, (latex, got["columns"], want)
+    for latex, code in TABLE_ERRORS:
+        got = table(latex)
+        assert got.get("error", ("",))[0] == code, (latex, got, code)
+
+
 def _graph_check():
     for latex, params, n, samples, points in GRAPHS:
         got = graph(latex)
@@ -807,6 +946,7 @@ def _graph_check():
 
 def _self_check():
     _graph_check()
+    _table_check()
     prefix_only = {r"9^{999}", r"\begin{cases}x^3-x-10^{29}=0\\ y=10^{9}x^3\end{cases}"}
     for latex, want in CASES:
         got = solve(latex)
@@ -822,10 +962,11 @@ def _self_check():
         assert worker.process is None, "tiến trình quá giờ phải bị giết"
         assert worker.solve("2+2=") == {"result": "= 4"}, "gọi sau phải khởi động lại được"
         assert worker.graph("y=x")["curves"] == [{"row": 0, "y": {"v": "x"}}]
+        assert worker.table("y=x^2")["signs"] == ["-", "+"]
     finally:
         worker.close()
-    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, "
-          f"{len(GRAPHS) + 1} graph, {len(GRAPH_ERRORS)} graph error, worker OK")
+    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1} graph, "
+          f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, worker OK")
 
 
 if __name__ == "__main__":

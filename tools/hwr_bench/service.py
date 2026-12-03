@@ -9,8 +9,13 @@
     -> {"v":1,"id":"r4","ok":true,"curves":[{"row":0,"y":<cây>}],"params":["a"],"points":[],"ms":30}
        cây: {"n":số} | {"p":tử,"q":mẫu} | {"v":tên} | {"op":add|mul|pow|sin|cos|tan|cot|exp|ln|abs,"args":[...]};
        đường thẳng đứng của hệ: {"row":i,"x":số}; points: giao điểm của hệ (chỉ khi giải được)
+  {"v":1,"id":"r5","op":"table","latex":"y=x^3-3x"}
+    -> {"v":1,"id":"r5","ok":true,"derivative":"3 x^{2} - 3","signs":["+","-","+"],
+        "columns":[{"x":"-\\infty","y":"-\\infty"},{"x":"-1","d":"0","y":"2"},...,{"x":"+\\infty","y":"+\\infty"}]}
+       bảng biến thiên: cột hai mút có "y" (giới hạn); điểm y' = 0 có "d":"0","y"; điểm không xác định có
+       "d":"||","left","right" (giới hạn hai phía); signs: dấu y' trên từng khoảng giữa hai cột
   Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
-       code: bad_request, not_found, internal; riêng solve/graph thêm unsupported, undefined, too_large, timeout
+       code: bad_request, not_found, internal; riêng solve/graph/table thêm unsupported, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json
@@ -30,7 +35,7 @@ def handle(req, model, solver):
     op = req.get("op")
     if op == "ping":
         return {}
-    if op in ("solve", "graph"):
+    if op in ("solve", "graph", "table"):
         latex = req.get("latex")
         if not isinstance(latex, str):
             return {"error": ("bad_request", "latex must be a string")}
