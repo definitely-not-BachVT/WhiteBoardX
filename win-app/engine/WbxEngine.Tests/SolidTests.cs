@@ -146,4 +146,89 @@ public class SolidTests
         Assert.True(engine.Undo());
         Assert.Empty(engine.Objects);
     }
+
+    private static SolidPoint Mid(string label, int a, int b, double t = 0.5) => new() { Label = label, A = a, B = b, T = t };
+
+    private static double Dist(Vec3 a, Vec3 b) => Math.Sqrt((a - b).Dot(a - b));
+
+    [Fact]
+    public void Cube_SectionThroughThreeMidpoints_IsRegularHexagon()
+    {
+        var m = SolidPresets.Build(SolidPresets.Prism, "square", -1, 1); // A B C D A' B' C' D' = 0..7
+        var all = SolidConstruct.AllPoints(m, [Mid("M", 0, 1), Mid("N", 2, 6), Mid("P", 7, 4)]);
+        var hex = SolidConstruct.Section(m, all[8], all[9], all[10])!;
+        Assert.Equal(6, hex.Count);
+        var sides = hex.Select((v, i) => Dist(v, hex[(i + 1) % 6])).ToList();
+        Assert.All(sides, d => Assert.Equal(Math.Sqrt(2) / 2, d, 9));
+    }
+
+    [Fact]
+    public void Pyramid_SectionThroughMidpointsOfLateralEdges_IsParallelToBase()
+    {
+        var m = SolidPresets.Build(SolidPresets.Pyramid, "square", -1, 1.2); // S A B C D = 0..4
+        var all = SolidConstruct.AllPoints(m, [Mid("M", 0, 1), Mid("N", 0, 2), Mid("P", 0, 3)]);
+        var quad = SolidConstruct.Section(m, all[5], all[6], all[7])!;
+        Assert.Equal(4, quad.Count);
+        Assert.All(quad, v => Assert.Equal(0.6, v.Z, 9));
+    }
+
+    [Fact]
+    public void Section_CollinearOrTouching_IsNull()
+    {
+        var m = SolidPresets.Build(SolidPresets.Prism, "square", -1, 1);
+        var all = SolidConstruct.AllPoints(m, [Mid("M", 0, 1)]);
+        Assert.Null(SolidConstruct.Section(m, all[0], all[1], all[8]));               // A, B, trung điểm AB
+        Assert.Null(SolidConstruct.Section(m, all[0], new Vec3(-1, 1, 0), new Vec3(-1, 0, 1))); // chỉ chạm tại A
+    }
+
+    [Fact]
+    public void Segments_OnVisibleFaceSolid_ThroughInsideDashed()
+    {
+        var p = Props(SolidPresets.Pyramid, height: 1.2); // S A B C D = 0..4
+        p.Points = [Mid("M", 1, 2), Mid("O", 1, 3)];       // M trung điểm AB, O tâm đáy
+        p.Segments = [[0, 5], [0, 6], [1, 3]];              // SM trên mặt SAB, SO trong khối, AC trên đáy khuất
+        var extras = SolidObject.Extras(p, SolidObject.View(p));
+        Assert.Equal([false, true, true], extras.Segments.Select(s => s.Hidden[0]));
+    }
+
+    [Fact]
+    public void Extras_SectionEdgesFollowFaces()
+    {
+        var p = Props(); // lập phương, D khuất
+        p.Points = [Mid("M", 0, 1), Mid("N", 2, 6), Mid("P", 7, 4)];
+        p.Sections = [[8, 9, 10], [0, 1, 8]];
+        var extras = SolidObject.Extras(p, SolidObject.View(p));
+        var hex = extras.Sections[0]!;
+        Assert.Equal(6, hex.Points.Count);
+        Assert.Contains(true, hex.Hidden);  // cạnh trên mặt đáy / mặt sau khuất
+        Assert.Contains(false, hex.Hidden);
+        Assert.Null(extras.Sections[1]);   // A, B, trung điểm AB thẳng hàng
+    }
+
+    [Fact]
+    public void Json_RoundTripsConstructions()
+    {
+        var p = Props(SolidPresets.Pyramid);
+        p.Points = [Mid("M", 0, 1), Mid("N", 5, 2, 1.0 / 3)];
+        p.Segments = [[5, 6]];
+        p.Sections = [[5, 6, 3]];
+        var back = SolidObject.Read(SolidObject.Create("s1", p))!;
+        Assert.Equal(JsonSerializer.Serialize(p), JsonSerializer.Serialize(back));
+    }
+
+    [Theory]
+    [InlineData("points", "[{\"label\":\"M\",\"a\":0,\"b\":5,\"t\":0.5}]")]   // trỏ tới chính nó
+    [InlineData("points", "[{\"label\":\"M\",\"a\":0,\"b\":1,\"t\":1.5}]")]
+    [InlineData("points", "[{\"label\":\"\",\"a\":0,\"b\":1,\"t\":0.5}]")]
+    [InlineData("points", "null")]
+    [InlineData("segments", "[[0,5]]")]
+    [InlineData("segments", "[[0]]")]
+    [InlineData("sections", "[[0,1]]")]
+    [InlineData("sections", "[null]")]
+    public void Read_RejectsBrokenConstructions(string key, string json)
+    {
+        var obj = SolidObject.Create("s1", Props(SolidPresets.Pyramid));
+        obj.Props[key] = JsonDocument.Parse(json).RootElement.Clone();
+        Assert.Null(SolidObject.Read(obj));
+    }
 }

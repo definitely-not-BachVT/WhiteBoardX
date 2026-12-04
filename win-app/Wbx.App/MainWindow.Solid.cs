@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Text;
 using Windows.Foundation;
 using WbxEngine.Board;
 using WbxEngine.Ink;
@@ -154,18 +155,27 @@ public sealed partial class MainWindow
 
     private void RenderSolidBar(SolidProps p)
     {
-        var tag = string.Join('|', "solid", _selectedId, L.Vi, p.Yaw, p.Pitch);
+        var tag = string.Join('|', "solid", _selectedId, L.Vi, p.Yaw, p.Pitch, p.Points.Count, p.Segments.Count, p.Sections.Count);
         bool changed = _objectBar.Tag as string != tag;
         if (changed)
         {
             _objectBar.Tag = tag;
-            _objectBar.Child = Row(
-                CardButton("←", () => RotateSelected(-SolidStep, 0), tip: L.T("solidLeft") + " · ←"),
-                CardButton("→", () => RotateSelected(SolidStep, 0), tip: L.T("solidRight") + " · →"),
-                CardButton("↑", () => RotateSelected(0, -SolidStep), tip: L.T("solidUp") + " · ↑"),
-                CardButton("↓", () => RotateSelected(0, SolidStep), tip: L.T("solidDown") + " · ↓"),
-                CardButton(L.T("solidResetBtn"), ResetSolidView, tip: L.T("solidReset")),
-                CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            _objectBar.Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    Row(CardButton("←", () => RotateSelected(-SolidStep, 0), tip: L.T("solidLeft") + " · ←"),
+                        CardButton("→", () => RotateSelected(SolidStep, 0), tip: L.T("solidRight") + " · →"),
+                        CardButton("↑", () => RotateSelected(0, -SolidStep), tip: L.T("solidUp") + " · ↑"),
+                        CardButton("↓", () => RotateSelected(0, SolidStep), tip: L.T("solidDown") + " · ↓"),
+                        CardButton(L.T("solidResetBtn"), ResetSolidView, tip: L.T("solidReset"))),
+                    Row(CardButton(L.T("solidPointBtn"), () => OpenSolidForm(SolidForm.Point), tip: L.T("solidPointTitle")),
+                        CardButton(L.T("solidSegmentBtn"), () => OpenSolidForm(SolidForm.Segment), tip: L.T("solidSegmentTitle")),
+                        CardButton(L.T("solidSectionBtn"), () => OpenSolidForm(SolidForm.Section), tip: L.T("solidSectionTitle")),
+                        CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")),
+                },
+            };
             AutomationProperties.SetName(_objectBar, DescribeSolid(p));
         }
         _objectBar.Visibility = Visibility.Visible;
@@ -186,6 +196,107 @@ public sealed partial class MainWindow
         if (pyramid) parts.Add(p.Foot < 0 ? L.T("solidFootCenter", l[0]) : L.T("solidFootVertex", l[0], l[1 + p.Foot]));
         var hidden = SolidObject.View(p).Edges.Where(e => e.Hidden).Select(e => l[e.A] + l[e.B]).ToList();
         parts.Add(hidden.Count > 0 ? L.T("solidHidden", string.Join(", ", hidden)) : L.T("solidNoHidden"));
+        var all = SolidObject.AllLabels(p);
+        foreach (var q in p.Points)
+            parts.Add(L.T("solidPointDesc", q.Label, all[q.A], all[q.B], RatioText(q.T)));
+        if (p.Segments.Count > 0) parts.Add(L.T("solidSegmentsDesc", string.Join(", ", p.Segments.Select(s => all[s[0]] + all[s[1]]))));
+        var cuts = SolidObject.Extras(p, SolidObject.View(p)).Sections;
+        for (int i = 0; i < cuts.Count; i++)
+        {
+            string through = string.Join(", ", p.Sections[i].Select(k => all[k]));
+            parts.Add(cuts[i] is { } cut ? L.T("solidSectionDesc", through, PolygonName(cut.Points.Count)) : L.T("solidSectionNone", through));
+        }
         return string.Join(". ", parts) + ".";
+    }
+
+    private static string PolygonName(int n) => n is >= 3 and <= 6 ? L.T("poly" + n) : L.T("polyN", n);
+
+    // ---------------- Dựng điểm, đoạn, thiết diện ----------------
+
+    private enum SolidForm { Point, Segment, Section }
+
+    private static readonly (string Text, double T)[] Ratios = [("1/2", 0.5), ("1/3", 1.0 / 3), ("2/3", 2.0 / 3), ("1/4", 0.25), ("3/4", 0.75)];
+
+    private static string RatioText(double t) =>
+        Ratios.FirstOrDefault(r => Math.Abs(r.T - t) < 1e-9).Text ?? t.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture);
+
+    private static string NextLabel(List<string> used) =>
+        "MNPQRIJKEFGHOTUV".Select(c => c.ToString()).FirstOrDefault(c => !used.Contains(c)) ?? "X" + used.Count;
+
+    /// <summary>Thẻ dựng hình cạnh khối: ô chọn điểm theo tên (có nhãn nhìn thấy), Enter để thêm, Esc để đóng.</summary>
+    private void OpenSolidForm(SolidForm form)
+    {
+        if (_selectedId is not { } id || SelectedSolid() is not { } p) return;
+        var labels = SolidObject.AllLabels(p);
+        ComboBox Pick(int index) => new() { ItemsSource = labels, SelectedIndex = Math.Min(index, labels.Count - 1), MinWidth = 76 };
+        StackPanel Field(string label, Control c)
+        {
+            AutomationProperties.SetName(c, label);
+            return new StackPanel { Spacing = 4, Children = { Ui.Text(label, 13, Tok.InkSoft), c } };
+        }
+        var name = new TextBox { Text = NextLabel(labels), Width = 64, MaxLength = 4 };
+        var ratio = new ComboBox { ItemsSource = Ratios.Select(r => r.Text).ToList(), SelectedIndex = 0, MinWidth = 76 };
+        var picks = Enumerable.Range(0, form == SolidForm.Section ? 3 : 2).Select(i => Pick(i)).ToList();
+        var fields = form switch
+        {
+            SolidForm.Point => Row(Field(L.T("fName"), name), Field(L.T("fFrom"), picks[0]), Field(L.T("fTo"), picks[1]),
+                Field(L.T("fRatio"), ratio)),
+            SolidForm.Segment => Row(Field(L.T("fFrom"), picks[0]), Field(L.T("fTo"), picks[1])),
+            _ => Row(picks.Select((c, i) => (UIElement)Field(L.T("fPoint", i + 1), c)).ToArray()),
+        };
+        void Submit()
+        {
+            var ids = picks.Select(c => c.SelectedIndex).ToArray();
+            if (ids.Distinct().Count() != ids.Length) { ShowToast(L.T("solidErrSame"), ToastKind.Error); return; }
+            switch (form)
+            {
+                case SolidForm.Point:
+                    var label = name.Text.Trim();
+                    if (label.Length == 0 || labels.Contains(label)) { ShowToast(L.T("solidErrName"), ToastKind.Error); return; }
+                    if (p.Points.Count >= SolidObject.MaxPoints) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    p.Points.Add(new SolidPoint { Label = label, A = ids[0], B = ids[1], T = Ratios[Math.Max(0, ratio.SelectedIndex)].T });
+                    break;
+                case SolidForm.Segment:
+                    if (p.Segments.Count >= SolidObject.MaxSegments) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    p.Segments.Add(ids);
+                    break;
+                default:
+                    var all = SolidConstruct.AllPoints(SolidObject.Model(p), p.Points);
+                    if (SolidConstruct.Section(SolidObject.Model(p), all[ids[0]], all[ids[1]], all[ids[2]]) is null)
+                    { ShowToast(L.T("solidErrSection"), ToastKind.Error); return; }
+                    if (p.Sections.Count >= SolidObject.MaxSections) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    p.Sections.Add(ids);
+                    break;
+            }
+            CloseEditor();
+            if (_engine.UpdateObject(SolidObject.Create(id, p))) ScheduleSave();
+            MarkFrame();
+        }
+        string title = L.T(form switch { SolidForm.Point => "solidPointTitle", SolidForm.Segment => "solidSegmentTitle", _ => "solidSectionTitle" });
+        var card = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                Ui.Text(title, 13, Tok.InkSoft, FontWeights.SemiBold),
+                fields,
+                Row(CardButton(L.T("add") + "  ↵", Submit, primary: true, tip: L.T("add") + " · Enter"),
+                    CardButton(L.T("cancel"), CloseEditor, tip: L.T("cancel") + " · Esc")),
+            },
+        };
+        card.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            Submit();
+        };
+        AutomationProperties.SetName(card, title);
+        _editorSave = null;
+        _editorAnchor = SolidObject.Bounds(p);
+        _editor.Child = card;
+        _editor.Visibility = Visibility.Visible;
+        _aiCard.Visibility = _objectBar.Visibility = Visibility.Collapsed;
+        card.Loaded += (_, _) => ((Control)(form == SolidForm.Point ? name : picks[0])).Focus(FocusState.Programmatic);
+        PositionAiLayer();
     }
 }

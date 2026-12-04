@@ -24,7 +24,20 @@ public sealed class SolidProps
     public double Size { get; set; } = 140;
     public double Yaw { get; set; } = SolidView.DefaultYaw;
     public double Pitch { get; set; } = SolidView.DefaultPitch;
+    /// <summary>Điểm dựng thêm; chỉ số điểm i trong danh sách chung là số đỉnh + i.</summary>
+    public List<SolidPoint> Points { get; set; } = new();
+    /// <summary>Đoạn nối hai điểm (chỉ số trong danh sách đỉnh + điểm).</summary>
+    public List<int[]> Segments { get; set; } = new();
+    /// <summary>Thiết diện: mặt phẳng qua ba điểm (chỉ số trong danh sách đỉnh + điểm).</summary>
+    public List<int[]> Sections { get; set; } = new();
 }
+
+/// <summary>
+/// Phần dựng thêm đã chiếu: mọi điểm (đỉnh rồi điểm dựng), đoạn, và thiết diện (null nếu mặt phẳng không cắt ra
+/// đa giác).
+/// </summary>
+public sealed record SolidExtras(IReadOnlyList<(double X, double Y)> Points, IReadOnlyList<ViewPath> Segments,
+    IReadOnlyList<ViewPath?> Sections);
 
 public static class SolidObject
 {
@@ -47,6 +60,27 @@ public static class SolidObject
     public static SolidModel Model(SolidProps p) => SolidPresets.Build(p.Kind, p.Base, p.Foot, p.Height);
 
     public static SolidView View(SolidProps p) => SolidView.Of(Model(p), p.Yaw, p.Pitch, p.X, p.Y, p.Size);
+
+    public const int MaxPoints = 26, MaxSegments = 40, MaxSections = 4;
+
+    /// <summary>Tên đỉnh nối tiếp tên điểm dựng, theo chỉ số chung.</summary>
+    public static List<string> AllLabels(SolidProps p) => [.. p.Labels, .. p.Points.Select(q => q.Label)];
+
+    public static SolidExtras Extras(SolidProps p, SolidView view)
+    {
+        var model = Model(p);
+        var all = SolidConstruct.AllPoints(model, p.Points);
+        ViewPath Path(IReadOnlyList<Vec3> pts, bool closed)
+        {
+            int edges = closed ? pts.Count : pts.Count - 1;
+            return new(pts.Select(view.Project).ToList(), Enumerable.Range(0, edges)
+                .Select(i => SolidConstruct.Hidden(model, view.FaceVisible, pts[i], pts[(i + 1) % pts.Count])).ToList());
+        }
+        return new(all.Select(view.Project).ToList(),
+            p.Segments.Select(s => Path([all[s[0]], all[s[1]]], closed: false)).ToList(),
+            p.Sections.Select(s => SolidConstruct.Section(model, all[s[0]], all[s[1]], all[s[2]]) is { } poly
+                ? Path(poly, closed: true) : null).ToList());
+    }
 
     public static Rect2 Bounds(SolidProps p) => View(p).Bounds().Inflate(Padding);
 
@@ -82,7 +116,16 @@ public static class SolidObject
             && p.Size is >= 10 and <= 2000
             && Math.Abs(p.X) < 1e7 && Math.Abs(p.Y) < 1e7 // cũng loại NaN
             && Math.Abs(p.Yaw) <= 360 && Math.Abs(p.Pitch) <= MaxPitch
-            && p.Labels.Count == n && p.Labels.All(l => l is { Length: > 0 and <= 4 });
-        return ok ? p : null;
+            && p.Labels.Count == n && p.Labels.All(l => l is { Length: > 0 and <= 4 })
+            && p.Points is { Count: <= MaxPoints } && p.Segments is { Count: <= MaxSegments }
+            && p.Sections is { Count: <= MaxSections };
+        if (!ok) return null;
+        for (int i = 0; i < p.Points.Count; i++) // điểm chỉ dựa trên đỉnh và điểm dựng trước nó
+            if (p.Points[i] is not { Label: { Length: > 0 and <= 4 }, T: >= 0 and <= 1 } q
+                || q.A < 0 || q.B < 0 || q.A >= n + i || q.B >= n + i)
+                return null;
+        int total = n + p.Points.Count;
+        bool Refs(List<int[]> list, int size) => list.All(r => r is not null && r.Length == size && r.All(k => k >= 0 && k < total));
+        return Refs(p.Segments, 2) && Refs(p.Sections, 3) ? p : null;
     }
 }

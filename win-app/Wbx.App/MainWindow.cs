@@ -585,6 +585,8 @@ public sealed partial class MainWindow : Window
         // Đang gõ (tìm/đổi tên bảng): chỉ Esc thuộc về app; chữ cái thuộc về ô nhập.
         if (FocusManager.GetFocusedElement(Content.XamlRoot) is TextBox && e.Key != VirtualKey.Escape)
             return;
+        // Thẻ sửa/dựng hình đang mở: phím thuộc về thẻ (ô chọn điểm không được kích hoạt S, G, K…), trừ Esc.
+        if (EditorOpen && e.Key != VirtualKey.Escape) return;
         // Modal phím tắt đang mở: chỉ Esc / F1 / ? (không đổi công cụ phía sau lớp mờ).
         if (_modalLayer.Visibility == Visibility.Visible &&
             e.Key is not (VirtualKey.Escape or VirtualKey.F1 or (VirtualKey)191))

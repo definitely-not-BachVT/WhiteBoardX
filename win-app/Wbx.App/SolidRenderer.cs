@@ -4,6 +4,7 @@ using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using Windows.UI;
 using WbxEngine.Board;
+using WbxEngine.Solid;
 
 namespace Wbx.App;
 
@@ -11,7 +12,7 @@ namespace Wbx.App;
 internal static class SolidRenderer
 {
     private static readonly Color Edge = Tok.C(0xFF1F2328), Hidden = Tok.C(0xFF5B6570), Label = Tok.C(0xFF1D5BD6),
-        Face = Tok.C(0x121D5BD6);
+        Face = Tok.C(0x121D5BD6), Cut = Tok.C(0xFFD55E00), CutFill = Tok.C(0x33D55E00);
     private static readonly CanvasStrokeStyle Round = new() { StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round, LineJoin = CanvasLineJoin.Round };
     private static readonly CanvasStrokeStyle Dashed = new()
     {
@@ -38,12 +39,33 @@ internal static class SolidRenderer
             using var face = CanvasGeometry.CreatePolygon(s, model.Faces[f].Select(At).ToArray());
             s.FillGeometry(face, Face);
         }
+        var extras = SolidObject.Extras(p, view);
+        static Vector2 V((double X, double Y) q) => new((float)q.X, (float)q.Y);
+        // Thiết diện tô màu cam (Okabe–Ito, khác màu nhãn xanh), nằm dưới các cạnh.
+        foreach (var cut in extras.Sections.OfType<ViewPath>())
+        {
+            using var poly = CanvasGeometry.CreatePolygon(s, cut.Points.Select(V).ToArray());
+            s.FillGeometry(poly, CutFill);
+        }
+        void Path(ViewPath path, Color color, float width)
+        {
+            for (int i = 0; i < path.Hidden.Count; i++)
+            {
+                var (a, b) = (V(path.Points[i]), V(path.Points[(i + 1) % path.Points.Count]));
+                if (path.Hidden[i]) s.DrawLine(a, b, color == Edge ? Hidden : color, 2f, Dashed);
+                else s.DrawLine(a, b, color, width, Round);
+            }
+        }
         foreach (var e in view.Edges.Where(e => e.Hidden)) s.DrawLine(At(e.A), At(e.B), Hidden, 2f, Dashed);
         foreach (var e in view.Edges.Where(e => !e.Hidden)) s.DrawLine(At(e.A), At(e.B), Edge, 3f, Round);
-        for (int i = 0; i < p.Labels.Count; i++)
+        foreach (var seg in extras.Segments) Path(seg, Edge, 2.5f);
+        foreach (var cut in extras.Sections.OfType<ViewPath>()) Path(cut, Cut, 2.5f);
+        var labels = SolidObject.AllLabels(p);
+        for (int i = 0; i < labels.Count; i++)
         {
-            var (x, y) = view.LabelAnchor(i, SolidObject.LabelGap);
-            s.DrawText(p.Labels[i], new Vector2((float)x, (float)y), Label, LabelFormat);
+            if (i >= p.Labels.Count) s.FillCircle(V(extras.Points[i]), 3.5f, Edge); // điểm dựng: chấm đậm
+            var (x, y) = view.LabelAnchor(extras.Points[i], SolidObject.LabelGap);
+            s.DrawText(labels[i], new Vector2((float)x, (float)y), Label, LabelFormat);
         }
     }
 }
