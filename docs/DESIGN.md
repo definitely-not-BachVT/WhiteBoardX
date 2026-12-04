@@ -60,6 +60,22 @@ File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
 - Eraser ở chế độ "bẻ" nét (stroke-level erase) hay "tẩy trắng" (stroke color = bg) — nền này dùng **tẩy theo pixel (destination-out)** qua composite, stroke eraser lưu nguyên vẹn để undo được.
 - `objects` để trống ở v0.1 — dành cho hình chuẩn 3D/text block (P0 #4 sau này).
 
+### 2.1. Khối 3D — object `geometry3d` (WinUI, 2026-12-04)
+
+```jsonc
+{ "id": "o7", "type": "geometry3d",
+  "props": { "kind": "pyramid", "base": "square", "foot": -1, "height": 1.2,
+             "labels": ["S","A","B","C","D"], "x": 640, "y": 360, "size": 140, "yaw": -25, "pitch": 20,
+             "points": [{ "label": "M", "a": 0, "b": 1, "t": 0.5 }],
+             "segments": [[0, 5]], "sections": [[5, 2, 3]] } }
+```
+
+- `kind`: `pyramid` | `prism` (cần `base`: `triangle`, `equilateral`, `rightTriangle`, `square`, `rectangle`, `rhombus`, `trapezoid`) hoặc `cylinder` | `cone` | `frustum` | `sphere` (`base` = `""`). `foot`: chân đường cao của chóp, −1 = tâm đáy, i = đỉnh đáy thứ i.
+- Hình học chỉ lưu tham số; đỉnh dựng lại khi đọc (`WbxEngine/Solid/SolidModel.cs`). Khối tròn xoay là đa diện 72 cạnh để dùng chung phép chiếu và quy tắc nét khuất.
+- Vẽ: chiếu song song (giữ song song và trung điểm như hình SGK), xoay `yaw` quanh trục đứng rồi nghiêng `pitch` (|pitch| ≤ 89). Cạnh khuất khi cả hai mặt kề quay lưng — đúng cho khối lồi. Khối tròn xoay chỉ vẽ viền đáy, hai đường sinh biên và xích đạo cầu.
+- `points`: chia đoạn từ điểm `a` tới `b` theo `t` ∈ [0, 1]; chỉ số chung = đỉnh rồi điểm dựng, điểm chỉ trỏ tới đỉnh và điểm đứng trước nó. `segments` nối hai điểm (nét đứt khi không nằm trên mặt thấy được); `sections` là mặt phẳng qua ba điểm cắt khối thành đa giác (`WbxEngine/Solid/SolidConstruct.cs`). Khối tròn xoay chưa có phần dựng thêm.
+- `SolidObject.Read` từ chối props sai (NaN, ngoài khoảng, chỉ số sai, số nhãn ≠ số đỉnh); object hỏng thì không vẽ. Giới hạn: 26 điểm, 40 đoạn, 4 thiết diện.
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

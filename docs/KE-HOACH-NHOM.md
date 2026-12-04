@@ -113,6 +113,8 @@ Vẽ đồ thị xong, object có thêm `graph` (`curves`, `params`, `points` nh
 
 Lập bảng biến thiên xong, object có thêm `table` (`derivative`, `columns`, `signs` như 3.1), `tableWidth`, `tableHeight`. Bảng nằm dưới công thức (cách 16), dưới cả kết quả giải nếu có. App kiểm hình dạng bằng `TableData.IsValid()` (`WbxEngine/Table/TableLayout.cs`), sai thì không vẽ.
 
+Khối 3D là object `geometry3d` (không cần AI): tham số khối, góc nhìn, điểm, đoạn và thiết diện; định dạng ở `docs/DESIGN.md §2.1`. Web chưa vẽ khối nhưng giữ nguyên object khi lưu.
+
 ### 3.3. Bản giả lập (mock)
 
 A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợp đồng. Nhờ đó B và C làm song song, không chờ model.
@@ -189,7 +191,7 @@ Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.T
 3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
 4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Chưa có: pan/zoom và đổi cỡ đồ thị, đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
 5. **Bảng biến thiên** (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-04): phím `B` / nút "BBT", dòng `y' = …` rồi bảng ba hàng `x`, `y'`, `y` kiểu SGK (mũi tên chéo, giá trị cao/thấp theo chiều biến thiên, vạch `||` tại điểm không xác định), trình đọc màn hình đọc tóm tắt đồng biến/nghịch biến và cực trị. Chưa có: hàm lượng giác/mũ/log/căn, hàm có tham số, tiệm cận xiên, đổi cỡ bảng, bảng trên web.
-6. Khối 3D (sau đồ thị); công nghệ chưa chốt.
+6. **Khối 3D.** **Đã làm trên WinUI** (2026-12-04), Win2D, chiếu song song: phím `K` / menu Thêm → 18 khối có sẵn (chóp, tứ diện, lăng trụ, lập phương, hộp, trụ, nón, nón cụt, cầu), vẽ kiểu SGK (cạnh khuất nét đứt, nhãn đỉnh); xoay bằng tay nắm, nút hoặc phím mũi tên, nút "Góc SGK"; thêm điểm chia đoạn, đoạn nối, thiết diện qua ba điểm (tô cam); trình đọc màn hình đọc tên khối, cạnh khuất và phần dựng thêm. Chưa có: xoá riêng điểm/đoạn (chỉ hoàn tác), đổi tên đỉnh, sửa kích thước bằng kéo, dựng trên khối tròn xoay, khoảng cách/góc/thể tích, khối 3D trên web.
 7. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
 
 Giữ nguyên: design "WhiteBoardX Design System", `docs/input-map.md`, mọi chuỗi mới có cả Việt và Anh (`Strings.cs`, `i18n.js`).
@@ -207,7 +209,7 @@ Không đặt ngày; mốc sau phụ thuộc mốc trước.
 | **M2** Nối thông      | Dịch vụ thật                            | Gọi tiến trình, lưu `latex` | Khoanh vùng → hiện kết quả | Viết công thức đơn giản trong app và thấy LaTeX               |
 | **M3** Chất lượng     | Đo trên nét của app, mẫu mới, giấy phép | Đóng gói thử                | Sửa tay, vẽ LaTeX đủ dùng  | Đạt tiêu chí mục 8 trên `test` mới; máy sạch cài và chạy được |
 | **M4** Giải và đồ thị | Cải thiện model                         | SymPy, dữ liệu đồ thị, BBT  | Đồ thị, thanh kéo, BBT     | Viết hàm số → thấy đồ thị và bảng biến thiên (WinUI: đạt, chưa thử tay trên máy thật) |
-| **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chốt phạm vi khi tới M4                                       |
+| **M5** 3D             | —                                       | Suy hình                    | Hiển thị, xoay             | Chèn khối, xoay, dựng thiết diện (WinUI: đạt, chưa thử tay trên máy thật); còn suy hình từ nét phác |
 
 ## 8. Cần chốt
 
