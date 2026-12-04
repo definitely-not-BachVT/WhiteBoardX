@@ -740,7 +740,7 @@ public sealed partial class MainWindow : Window
         ClearPick();
         _selectedId = null;
         _title.Text = doc.Name;
-        _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), doc.Objects);
+        _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), GraphObject.Split(doc.Objects)); // file cũ: đồ thị nằm trong công thức
         SetSaveState(SaveState.Saved);
         if (fit) ViewFit();
         MarkFrame();

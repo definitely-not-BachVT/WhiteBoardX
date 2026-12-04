@@ -26,7 +26,7 @@ public sealed class LatexProps
     /// <summary>Khung vẽ kết quả, nằm ngay dưới công thức; 0 khi chưa có.</summary>
     public double ResultWidth { get; set; }
     public double ResultHeight { get; set; }
-    /// <summary>Đồ thị từ phím G; null khi chưa vẽ. Khung đặt bên phải công thức.</summary>
+    /// <summary>Chỉ còn ở file cũ: đồ thị nay là object graph2d riêng (<see cref="GraphObject.Split"/> tách khi mở).</summary>
     public GraphData? Graph { get; set; }
     public double GraphWidth { get; set; }
     public double GraphHeight { get; set; }
@@ -67,13 +67,12 @@ public static class LatexObject
         return s;
     }
 
-    /// <summary>Khung cả object: công thức, kết quả, đồ thị và bảng biến thiên (nếu có).</summary>
+    /// <summary>Khung cả object: công thức, kết quả và bảng biến thiên (nếu có).</summary>
     public static Rect2 Bounds(LatexProps p)
     {
         var formula = new Rect2(p.X, p.Y, p.X + p.Width, p.Y + p.Height);
         if (ResultArea(p) is { } result) formula = formula.Union(result);
-        if (TableArea(p) is { } table) formula = formula.Union(table);
-        return GraphArea(p) is { } graph ? formula.Union(graph) : formula;
+        return TableArea(p) is { } table ? formula.Union(table) : formula;
     }
 
     /// <summary>Chỗ vẽ bảng biến thiên: dưới công thức, dưới cả kết quả giải nếu có; hoặc null khi chưa có.</summary>
@@ -86,7 +85,7 @@ public static class LatexObject
 
     public const double TableGap = 16;
 
-    /// <summary>Chỗ vẽ đồ thị (bên phải công thức, canh trên), hoặc null khi chưa có.</summary>
+    /// <summary>Chỗ đồ thị đã nằm trong file cũ (bên phải công thức, canh trên), hoặc null khi không có.</summary>
     public static Rect2? GraphArea(LatexProps p)
     {
         if (p.Graph is null || !(p.GraphWidth > 0) || !(p.GraphHeight > 0)) return null;
