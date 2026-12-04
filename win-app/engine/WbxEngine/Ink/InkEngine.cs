@@ -270,7 +270,7 @@ public sealed class InkEngine
                 return moved;
             }).ToList();
             var strokes = selection.Remaining(Strokes).Concat(lifted).ToArray();
-            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? LatexObject.Moved(o, dx, dy) : o)
+            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? BoardObjects.Moved(o, dx, dy) : o)
                 .ToArray();
             Do(strokes, objects);
             return BoardSelection.Create(lifted.Select(s => new StrokePick(s, [s], [])).ToList(), selection.ObjectIds, Objects);
