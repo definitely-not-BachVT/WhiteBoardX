@@ -297,4 +297,35 @@ public class SolidTests
         obj.Props[key] = JsonDocument.Parse(json).RootElement.Clone();
         Assert.Null(SolidObject.Read(obj));
     }
+
+    [Fact]
+    public void Chains_CylinderRimIsOneDashedArcAndCubeKeepsThreeHiddenEdges()
+    {
+        var cyl = Curved(SolidPresets.Cylinder);
+        var m = SolidObject.Model(cyl);
+        var chains = SolidObject.Chains(SolidObject.Outline(cyl, SolidObject.View(cyl)));
+        var hidden = chains.Where(c => c.Hidden).ToList();
+        Assert.Single(hidden);                                              // nửa sau đáy dưới: một đường liền mạch
+        Assert.All(hidden[0].Path, v => Assert.True(m.Vertices[v].Z < 1e-9));
+        Assert.Equal(SolidPresets.Segments / 2 + 1, hidden[0].Path.Count);
+        // Nét thấy: đáy trên tách ở hai chân đường sinh biên (điểm ba cạnh) thành 2 cung; hai đường sinh nối liền nửa trước đáy dưới.
+        Assert.Equal(3, chains.Count(c => !c.Hidden));
+        int drawn = chains.Sum(c => c.Path.Count - 1);
+        Assert.Equal(SolidObject.Outline(cyl, SolidObject.View(cyl)).Count(), drawn); // không mất, không lặp cạnh
+
+        var cube = Props();
+        var cubeChains = SolidObject.Chains(SolidObject.View(cube).Edges);
+        Assert.Equal(3, cubeChains.Where(c => c.Hidden).Sum(c => c.Path.Count - 1));
+        Assert.Equal(12, cubeChains.Sum(c => c.Path.Count - 1));
+    }
+
+    [Fact]
+    public void Bounds_PaddingGrowsWithSize()
+    {
+        var small = Props();
+        var big = Props();
+        big.Size = small.Size * 5;
+        double Pad(SolidProps p) => SolidObject.View(p).Bounds().X0 - SolidObject.Bounds(p).X0;
+        Assert.Equal(5 * Pad(small), Pad(big), 9);
+    }
 }

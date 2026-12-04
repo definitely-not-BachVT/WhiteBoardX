@@ -43,8 +43,17 @@ public static class SolidObject
 {
     public const string Type = "geometry3d";
 
-    /// <summary>Khoảng trống quanh hình cho nhãn đỉnh (px).</summary>
+    /// <summary>
+    /// Cỡ chuẩn (px mỗi đơn vị) mà mọi kích thước nét và nhãn được đặt theo; khối lớn hơn thì nét, nhãn, khoảng trống
+    /// to theo, để khối chèn ở mức zoom nào cũng có nét như nhau trên màn và thu phóng cùng bảng.
+    /// </summary>
+    public const double RefSize = 140;
+
+    /// <summary>Khoảng trống quanh hình cho nhãn đỉnh (px ở cỡ chuẩn).</summary>
     public const double LabelGap = 14, Padding = 28;
+
+    /// <summary>Hệ số nhân kích thước nét và nhãn của khối.</summary>
+    public static double Unit(SolidProps p) => p.Size / RefSize;
     public const double MaxPitch = 89;
 
     private static readonly JsonSerializerOptions Camel = new(JsonSerializerDefaults.Web);
@@ -105,7 +114,44 @@ public static class SolidObject
                 ? Path(poly, closed: true) : null).ToList());
     }
 
-    public static Rect2 Bounds(SolidProps p) => View(p).Bounds().Inflate(Padding);
+    public static Rect2 Bounds(SolidProps p) => View(p).Bounds().Inflate(Padding * Unit(p));
+
+    /// <summary>
+    /// Nối các cạnh liền nhau cùng kiểu (thấy/khuất) thành đường gấp khúc, dừng ở điểm có ba cạnh trở lên. Vẽ cả
+    /// đường một lần thì mẫu nét đứt chạy liên tục, không bắt đầu lại ở từng đoạn ngắn của viền tròn. Đường khép kín
+    /// có đỉnh cuối trùng đỉnh đầu.
+    /// </summary>
+    public static List<(List<int> Path, bool Hidden)> Chains(IEnumerable<ViewEdge> edges)
+    {
+        var result = new List<(List<int>, bool)>();
+        foreach (var group in edges.GroupBy(e => e.Hidden))
+        {
+            var list = group.ToList();
+            var used = new bool[list.Count];
+            var at = new Dictionary<int, List<int>>();
+            for (int i = 0; i < list.Count; i++)
+                foreach (int v in new[] { list[i].A, list[i].B })
+                    (at.TryGetValue(v, out var l) ? l : at[v] = new()).Add(i);
+            void Grow(List<int> path)
+            {
+                while (path[^1] != path[0] && at[path[^1]] is { Count: 2 } next && next.FirstOrDefault(i => !used[i], -1) is var i and >= 0)
+                {
+                    used[i] = true;
+                    path.Add(list[i].A == path[^1] ? list[i].B : list[i].A);
+                }
+            }
+            for (int s = 0; s < list.Count; s++)
+            {
+                if (used[s]) continue;
+                used[s] = true;
+                var path = new List<int> { list[s].A, list[s].B };
+                Grow(path);
+                if (path[^1] != path[0]) { path.Reverse(); Grow(path); }
+                result.Add((path, group.Key));
+            }
+        }
+        return result;
+    }
 
     public static ObjectJson Moved(ObjectJson obj, double dx, double dy)
     {

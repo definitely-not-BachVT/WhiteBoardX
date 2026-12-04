@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         {
             Kind = preset.Kind, Base = preset.Base, Foot = preset.Foot, Height = preset.Height,
             Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
-            X = center.X, Y = center.Y, Size = Math.Clamp(140 / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn
+            X = center.X, Y = center.Y, Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
         };
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(SolidObject.Create(id, props))) return;
