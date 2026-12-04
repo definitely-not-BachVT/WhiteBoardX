@@ -63,18 +63,28 @@ public static class SolidPresets
     public const string Pyramid = "pyramid";
     public const string Prism = "prism";
 
-    /// <summary>Đáy (cạnh AB dài 1), đỉnh theo thứ tự A, B, C, … nhìn từ trên. A ở trước-trái, đỉnh cuối ở sau.</summary>
+    /// <summary>
+    /// Đáy, đỉnh theo thứ tự A, B, C, … (y lớn là xa). Như hình SGK: tam giác có B ở trước và AC ở sau; tứ giác có
+    /// AB ở trước, D ở sau-trái.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, (double X, double Y)[]> Bases =
         new Dictionary<string, (double, double)[]>
         {
-            ["triangle"] = [(0, 0), (1, 0), (0.35, 0.8)],
-            ["equilateral"] = [(0, 0), (1, 0), (0.5, Math.Sqrt(3) / 2)],
-            ["rightTriangle"] = [(0, 0), (1, 0), (1, 0.8)],     // vuông tại B
+            ["triangle"] = Turn15([(0, 0), (0.35, -0.8), (1.2, 0)]),
+            ["equilateral"] = Turn15([(0, 0), (0.5, -Math.Sqrt(3) / 2), (1, 0)]),
+            ["rightTriangle"] = Turn15([(-0.7, 0.7), (0, 0), (0.7, 0.7)]), // vuông tại B
             ["square"] = [(0, 0), (1, 0), (1, 1), (0, 1)],
             ["rectangle"] = [(0, 0), (1, 0), (1, 1.6), (0, 1.6)],
             ["rhombus"] = [(0, 0), (1, 0), (1.5, 0.866), (0.5, 0.866)], // góc A = 60°
             ["trapezoid"] = [(0, 0), (2, 0), (1.5, 0.8), (0.5, 0.8)],   // đáy lớn AB = 2 lần đáy nhỏ CD
         };
+
+    /// <summary>Xoay 15° ngược chiều góc nhìn mặc định: ở góc nhìn đó B nằm trước, hơi lệch trái, không che A.</summary>
+    private static (double X, double Y)[] Turn15((double X, double Y)[] pts)
+    {
+        double a = 15 * Math.PI / 180;
+        return pts.Select(p => (p.X * Math.Cos(a) - p.Y * Math.Sin(a), p.X * Math.Sin(a) + p.Y * Math.Cos(a))).ToArray();
+    }
 
     /// <summary>Số đỉnh của khối, hoặc 0 nếu kind/base không hợp lệ.</summary>
     public static int VertexCount(string kind, string baseName) =>

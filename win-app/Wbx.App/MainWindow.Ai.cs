@@ -262,7 +262,7 @@ public sealed partial class MainWindow
         if (stroke.Points.Count == 0) return null;
         var r = Rect2.Of(stroke);
         if (Math.Max(r.Width, r.Height) * _scale >= 6) return null;
-        return LatexObject.HitTest(_engine.Objects, stroke.Points[0].X, stroke.Points[0].Y)?.Id;
+        return BoardObjects.HitTest(_engine.Objects, stroke.Points[0].X, stroke.Points[0].Y)?.Id;
     }
 
     private void TapObject(string id)
@@ -378,6 +378,7 @@ public sealed partial class MainWindow
     private void RenderObjectBar()
     {
         var props = SelectedProps();
+        if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (props is null) _selectedId = null;
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
@@ -497,6 +498,7 @@ public sealed partial class MainWindow
         if (_aiCard.Visibility == Visibility.Visible && _rec is not null) PlaceBeside(_aiCard, _rec.Selection.Bounds);
         if (_objectBar.Visibility != Visibility.Visible) return;
         if (SelectedProps() is { } p) PlaceAbove(_objectBar, LatexObject.Bounds(p));
+        else if (SelectedSolid() is { } solid) PlaceAbove(_objectBar, SolidObject.Bounds(solid));
         else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
     }
 
@@ -541,6 +543,7 @@ public sealed partial class MainWindow
     {
         foreach (var obj in objects)
         {
+            if (SolidObject.Read(obj) is { } solid) SolidRenderer.Draw(s, obj.Id, solid);
             if (LatexObject.Read(obj) is not { Width: > 0, Height: > 0 } p) continue;
             MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
             if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
@@ -567,6 +570,7 @@ public sealed partial class MainWindow
         if (_rec is not null) Region(_rec.Selection.Bounds.Inflate(10 / _scale), dash: true);
         if (_pickFrom is not null) Region(_pickArea, dash: true);
         if (SelectedProps() is { } p) Region(Dragged(LatexObject.Bounds(p)).Inflate(6 / _scale), dash: false);
+        else if (SelectedSolid() is { } solid) Region(Dragged(SolidObject.Bounds(solid)).Inflate(6 / _scale), dash: false);
         else if (_pick is { } pick) Region(Dragged(pick.Bounds).Inflate(6 / _scale), dash: false);
     }
 }

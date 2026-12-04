@@ -141,6 +141,7 @@ public sealed partial class MainWindow : Window
         // WinUI3: IsLeftButtonPressed true cho chuột (nút trái), bút và touch khi chạm.
         if (!pt.Properties.IsLeftButtonPressed || !pt.Properties.IsPrimary)
             return;
+        if (StartSolidTurn(pt.Position, e.Pointer)) return;
         var bp = ToBoard(pt.Position, _scale, _offsetX, _offsetY);
         if (_selecting)
         {
@@ -204,6 +205,11 @@ public sealed partial class MainWindow : Window
             MarkFrame();
             return;
         }
+        if (_turnFrom is not null)
+        {
+            MoveSolidTurn(pt.Position);
+            return;
+        }
         if (_selStart is Point start)
         {
             var corner = ToBoard(pt.Position, _scale, _offsetX, _offsetY);
@@ -237,6 +243,12 @@ public sealed partial class MainWindow : Window
             _overlay.ReleasePointerCapture(e.Pointer);
             return;
         }
+        if (_turnFrom is not null)
+        {
+            _overlay.ReleasePointerCapture(e.Pointer);
+            EndSolidTurn(commit: true);
+            return;
+        }
         if (_selStart is not null)
         {
             EndSelectionDrag();
@@ -254,6 +266,7 @@ public sealed partial class MainWindow : Window
     {
         _panning = false;
         _selStart = null;
+        EndSolidTurn(commit: false);
         if (_pickFrom is not null || _dragFrom is not null)
         {
             CancelPickDrag();
@@ -328,7 +341,7 @@ public sealed partial class MainWindow : Window
     private Rect2? ContentBounds()
     {
         var rects = _engine.Strokes.Where(s => s.Points.Count > 0).Select(Rect2.Of)
-            .Concat(_engine.Objects.Select(LatexObject.Read).OfType<LatexProps>().Select(LatexObject.Bounds))
+            .Concat(_engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>())
             .ToList();
         return rects.Count == 0 ? null : rects.Aggregate((a, b) => a.Union(b));
     }
@@ -422,6 +435,7 @@ public sealed partial class MainWindow : Window
         if (_live is not null && _live.Tool != InkTool.Eraser)
             DrawStroke(s, _live);
         DrawAiMarks(s);
+        DrawSolidHandle(s);
         if (_hover is Point h && !_panning && !_selecting && _mode == Mode.Draw)
             DrawCursorRing(s, h);
         if (_inputTs != 0)
@@ -611,6 +625,11 @@ public sealed partial class MainWindow : Window
             case VirtualKey.S when !ctrl: SolveSelected(); break;
             case VirtualKey.G when !ctrl: GraphSelected(); break;
             case VirtualKey.B when !ctrl: TableSelected(); break;
+            case VirtualKey.K when !ctrl: OpenSolidMenu(); break;
+            case VirtualKey.Left when SelectedSolid() is not null: RotateSelected(-SolidStep, 0); break;
+            case VirtualKey.Right when SelectedSolid() is not null: RotateSelected(SolidStep, 0); break;
+            case VirtualKey.Up when SelectedSolid() is not null: RotateSelected(0, -SolidStep); break;
+            case VirtualKey.Down when SelectedSolid() is not null: RotateSelected(0, SolidStep); break;
 
             case VirtualKey.Number1 or VirtualKey.NumberPad1 when shift: ViewFit(); break;
             case VirtualKey.Number0 or VirtualKey.NumberPad0 when shift: ViewReset(); break;

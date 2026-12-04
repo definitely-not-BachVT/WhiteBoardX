@@ -589,6 +589,7 @@ public sealed partial class MainWindow
     private void RenderMoreMenu()
     {
         var p = new StackPanel();
+        _moreMenu.Width = 288;
         p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, ToggleSidebar));
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
@@ -598,7 +599,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.Ink, SolveSelected));
         p.Children.Add(MenuItem(Ico.Graph, L.T("graph"), "G", Tok.Ink, GraphSelected));
         p.Children.Add(MenuItem(Ico.Table, L.T("table"), "B", Tok.Ink, TableSelected));
-        p.Children.Add(MenuItem(Ico.Solid3D, L.T("soonTag", L.T("solid")), "", Tok.InkSoft, () => ShowSoon("solid")));
+        p.Children.Add(MenuItem(Ico.Solid3D, L.T("solid"), "K", Tok.Ink, OpenSolidMenu));
         p.Children.Add(MenuHeader(L.T("system")));
         p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));
         p.Children.Add(MenuItem(Ico.Fullscreen, L.T("fullscreen"), "F", Tok.Ink, TogglePresentation));
@@ -654,9 +655,6 @@ public sealed partial class MainWindow
         WakeToolbar();
         return true;
     }
-
-    private void ShowSoon(string key) =>
-        ShowToast(L.T("soon", L.T(key)), ToastKind.Info, duration: TimeSpan.FromSeconds(3));
 
     // ---------------- Toast (tối đa 1, trên-giữa canvas) ----------------
 

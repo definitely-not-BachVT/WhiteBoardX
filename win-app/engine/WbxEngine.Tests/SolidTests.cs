@@ -136,4 +136,14 @@ public class SolidTests
         Assert.Equal((530.0, 380.0), (moved.X, moved.Y));
         Assert.Equal(p.Yaw, moved.Yaw);
     }
+
+    [Fact]
+    public void AddObject_IsOneUndoStep()
+    {
+        var engine = new InkEngine();
+        Assert.True(engine.AddObject(SolidObject.Create("s1", Props())));
+        Assert.Single(engine.Objects);
+        Assert.True(engine.Undo());
+        Assert.Empty(engine.Objects);
+    }
 }
