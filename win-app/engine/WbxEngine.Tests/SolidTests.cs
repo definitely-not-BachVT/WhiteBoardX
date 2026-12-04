@@ -231,4 +231,70 @@ public class SolidTests
         obj.Props[key] = JsonDocument.Parse(json).RootElement.Clone();
         Assert.Null(SolidObject.Read(obj));
     }
+
+    private static SolidProps Curved(string kind, double height = 1.2) => new()
+    {
+        Kind = kind, Base = "", Height = height, X = 500, Y = 400, Labels = SolidPresets.DefaultLabels(kind, ""),
+    };
+
+    [Theory]
+    [InlineData(SolidPresets.Cone)]
+    [InlineData(SolidPresets.Cylinder)]
+    [InlineData(SolidPresets.Frustum)]
+    [InlineData(SolidPresets.Sphere)]
+    public void CurvedSolids_AreClosedConvexWithOutwardFaces(string kind)
+    {
+        var m = SolidPresets.Build(kind, "", -1, 1.2);
+        Assert.Equal(2, m.Vertices.Count - m.Edges().Count + m.Faces.Count);
+        Assert.Equal(m.Faces.Sum(f => f.Length), 2 * m.Edges().Count);
+        for (int f = 0; f < m.Faces.Count; f++)
+        {
+            var n = m.Normal(f);
+            var p0 = m.Vertices[m.Faces[f][0]];
+            Assert.All(m.Faces[f], i => Assert.True(Math.Abs(n.Dot(m.Vertices[i] - p0)) < 1e-9));
+            Assert.True(n.Dot(m.Center - p0) < 0);
+        }
+        Assert.NotNull(SolidObject.Read(SolidObject.Create("s1", Curved(kind))));
+    }
+
+    [Theory]
+    [InlineData(SolidPresets.Cylinder, 2)]
+    [InlineData(SolidPresets.Frustum, 2)]
+    [InlineData(SolidPresets.Cone, 2)]
+    public void Curved_DefaultView_TwoGeneratorsTopRimSolidBottomRimHalfDashed(string kind, int generators)
+    {
+        var p = Curved(kind);
+        var m = SolidObject.Model(p);
+        var edges = SolidObject.Outline(p, SolidObject.View(p)).ToList();
+        bool Bottom(ViewEdge e) => m.Vertices[e.A].Z < 1e-9 && m.Vertices[e.B].Z < 1e-9;
+        bool Top(ViewEdge e) => m.Vertices[e.A].Z > 1e-9 && m.Vertices[e.B].Z > 1e-9;
+        var bottom = edges.Where(Bottom).ToList();
+        Assert.Equal(SolidPresets.Segments, bottom.Count);
+        // Trụ: đúng nửa sau khuất; nón: ít hơn nửa vì hai đường sinh biên tiếp xúc đáy lùi về phía sau.
+        Assert.InRange(bottom.Count(e => e.Hidden), SolidPresets.Segments / 4, SolidPresets.Segments / 2 + 2);
+        Assert.Equal(generators, edges.Count(e => !Bottom(e) && !Top(e)));
+        Assert.All(edges.Where(Top), e => Assert.False(e.Hidden));
+    }
+
+    [Fact]
+    public void Sphere_DrawsOnlyEquatorHalfDashed()
+    {
+        var p = Curved(SolidPresets.Sphere);
+        var edges = SolidObject.Outline(p, SolidObject.View(p)).ToList();
+        Assert.Equal(SolidPresets.Segments, edges.Count);
+        Assert.Contains(edges, e => e.Hidden);
+        Assert.Contains(edges, e => !e.Hidden);
+        Assert.Single(SolidObject.LabelPoints(p, SolidObject.View(p)));
+    }
+
+    [Theory]
+    [InlineData("base", "\"square\"")]
+    [InlineData("labels", "[\"S\"]")]
+    [InlineData("points", "[{\"label\":\"M\",\"a\":0,\"b\":1,\"t\":0.5}]")] // chưa dựng hình trên khối tròn xoay
+    public void Read_RejectsBrokenCurved(string key, string json)
+    {
+        var obj = SolidObject.Create("s1", Curved(SolidPresets.Cone));
+        obj.Props[key] = JsonDocument.Parse(json).RootElement.Clone();
+        Assert.Null(SolidObject.Read(obj));
+    }
 }

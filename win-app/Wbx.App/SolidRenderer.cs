@@ -33,14 +33,37 @@ internal static class SolidRenderer
         var view = SolidObject.View(p);
         var model = SolidObject.Model(p);
         Vector2 At(int i) => new((float)view.Points[i].X, (float)view.Points[i].Y);
-        for (int f = 0; f < model.Faces.Count; f++)
+        static Vector2 V((double X, double Y) q) => new((float)q.X, (float)q.Y);
+        bool curved = SolidPresets.IsCurved(p.Kind);
+        // Khối tròn xoay có hàng trăm mặt nhỏ: tô không khử răng cưa để mép giữa các mặt không thành vệt.
+        if (curved) s.Antialiasing = CanvasAntialiasing.Aliased;
+        if (p.Kind == SolidPresets.Sphere) s.FillCircle(V(view.Project(model.Center)), (float)(SolidPresets.Radius * p.Size), Face);
+        else for (int f = 0; f < model.Faces.Count; f++)
         {
             if (!view.FaceVisible[f]) continue;
             using var face = CanvasGeometry.CreatePolygon(s, model.Faces[f].Select(At).ToArray());
             s.FillGeometry(face, Face);
         }
+        s.Antialiasing = CanvasAntialiasing.Antialiased;
+        if (curved)
+        {
+            var centers = SolidObject.LabelPoints(p, view);
+            if (centers.Count == 2) s.DrawLine(V(centers[0]), V(centers[1]), Hidden, 2f, Dashed); // trục / đường cao
+            foreach (var e in SolidObject.Outline(p, view).OrderByDescending(e => e.Hidden))
+                if (e.Hidden) s.DrawLine(At(e.A), At(e.B), Hidden, 2f, Dashed);
+                else s.DrawLine(At(e.A), At(e.B), Edge, 3f, Round);
+            if (p.Kind == SolidPresets.Sphere) // hình chiếu song song của mặt cầu là đường tròn bán kính R
+                s.DrawCircle(V(centers[0]), (float)(SolidPresets.Radius * p.Size), Edge, 3f);
+            for (int i = 0; i < centers.Count; i++)
+            {
+                s.FillCircle(V(centers[i]), 3.5f, Edge);
+                bool apex = p.Kind == SolidPresets.Cone && i == 0;
+                var at = apex ? view.LabelAnchor(centers[i], SolidObject.LabelGap) : (centers[i].X + 14, centers[i].Y + 10);
+                s.DrawText(p.Labels[i], V(at), Label, LabelFormat);
+            }
+            return;
+        }
         var extras = SolidObject.Extras(p, view);
-        static Vector2 V((double X, double Y) q) => new((float)q.X, (float)q.Y);
         // Thiết diện tô màu cam (Okabe–Ito, khác màu nhãn xanh), nằm dưới các cạnh.
         foreach (var cut in extras.Sections.OfType<ViewPath>())
         {

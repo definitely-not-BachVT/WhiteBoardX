@@ -38,6 +38,10 @@ public sealed partial class MainWindow
         new("sPrismTri", SolidPresets.Prism, "triangle", -1, 1.3),
         new("sCube", SolidPresets.Prism, "square", -1, 1),
         new("sBox", SolidPresets.Prism, "rectangle", -1, 0.9),
+        new("sCylinder", SolidPresets.Cylinder, "", -1, 1.2),
+        new("sCone", SolidPresets.Cone, "", -1, 1.3),
+        new("sFrustum", SolidPresets.Frustum, "", -1, 0.9),
+        new("sSphere", SolidPresets.Sphere, "", -1, 1.2),
     ];
 
     private const double SolidStep = 15;      // độ, mỗi lần bấm nút / phím mũi tên
@@ -160,22 +164,21 @@ public sealed partial class MainWindow
         if (changed)
         {
             _objectBar.Tag = tag;
-            _objectBar.Child = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    Row(CardButton("←", () => RotateSelected(-SolidStep, 0), tip: L.T("solidLeft") + " · ←"),
-                        CardButton("→", () => RotateSelected(SolidStep, 0), tip: L.T("solidRight") + " · →"),
-                        CardButton("↑", () => RotateSelected(0, -SolidStep), tip: L.T("solidUp") + " · ↑"),
-                        CardButton("↓", () => RotateSelected(0, SolidStep), tip: L.T("solidDown") + " · ↓"),
-                        CardButton(L.T("solidResetBtn"), ResetSolidView, tip: L.T("solidReset"))),
-                    Row(CardButton(L.T("solidPointBtn"), () => OpenSolidForm(SolidForm.Point), tip: L.T("solidPointTitle")),
-                        CardButton(L.T("solidSegmentBtn"), () => OpenSolidForm(SolidForm.Segment), tip: L.T("solidSegmentTitle")),
-                        CardButton(L.T("solidSectionBtn"), () => OpenSolidForm(SolidForm.Section), tip: L.T("solidSectionTitle")),
-                        CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")),
-                },
-            };
+            var delete = CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del");
+            var turn = Row(CardButton("←", () => RotateSelected(-SolidStep, 0), tip: L.T("solidLeft") + " · ←"),
+                CardButton("→", () => RotateSelected(SolidStep, 0), tip: L.T("solidRight") + " · →"),
+                CardButton("↑", () => RotateSelected(0, -SolidStep), tip: L.T("solidUp") + " · ↑"),
+                CardButton("↓", () => RotateSelected(0, SolidStep), tip: L.T("solidDown") + " · ↓"),
+                CardButton(L.T("solidResetBtn"), ResetSolidView, tip: L.T("solidReset")));
+            var rows = new StackPanel { Spacing = 8, Children = { turn } };
+            if (SolidPresets.IsCurved(p.Kind)) turn.Children.Add(delete); // chưa dựng điểm/thiết diện trên khối tròn xoay
+            else
+                rows.Children.Add(Row(
+                    CardButton(L.T("solidPointBtn"), () => OpenSolidForm(SolidForm.Point), tip: L.T("solidPointTitle")),
+                    CardButton(L.T("solidSegmentBtn"), () => OpenSolidForm(SolidForm.Segment), tip: L.T("solidSegmentTitle")),
+                    CardButton(L.T("solidSectionBtn"), () => OpenSolidForm(SolidForm.Section), tip: L.T("solidSectionTitle")),
+                    delete));
+            _objectBar.Child = rows;
             AutomationProperties.SetName(_objectBar, DescribeSolid(p));
         }
         _objectBar.Visibility = Visibility.Visible;
@@ -187,6 +190,7 @@ public sealed partial class MainWindow
     private static string DescribeSolid(SolidProps p)
     {
         var l = p.Labels;
+        if (SolidPresets.IsCurved(p.Kind)) return L.T("solid_" + p.Kind, [.. l]) + ". " + L.T("solidCurvedHidden") + ".";
         int n = SolidPresets.Bases[p.Base].Length;
         bool pyramid = p.Kind == SolidPresets.Pyramid;
         string name = pyramid

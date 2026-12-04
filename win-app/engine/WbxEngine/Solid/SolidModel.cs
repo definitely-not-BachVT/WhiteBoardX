@@ -20,6 +20,8 @@ public readonly record struct Vec3(double X, double Y, double Z)
 /// </summary>
 public sealed record SolidModel(IReadOnlyList<Vec3> Vertices, IReadOnlyList<int[]> Faces)
 {
+    private (IReadOnlyList<int[]> Of, IReadOnlyList<(int A, int B, int F1, int F2)> Edges)? _edges; // `with` sao chép trường: so theo Faces
+
     public Vec3 Center => Vec3.Mean(Vertices);
 
     public Vec3 Normal(int face)
@@ -30,6 +32,12 @@ public sealed record SolidModel(IReadOnlyList<Vec3> Vertices, IReadOnlyList<int[
 
     /// <summary>Mỗi cạnh một lần (đỉnh nhỏ trước), kèm hai mặt kề.</summary>
     public IReadOnlyList<(int A, int B, int F1, int F2)> Edges()
+    {
+        if (_edges is not { } e || e.Of != Faces) _edges = e = (Faces, FindEdges());
+        return e.Edges;
+    }
+
+    private IReadOnlyList<(int A, int B, int F1, int F2)> FindEdges()
     {
         var seen = new Dictionary<(int, int), int>();
         var edges = new List<(int, int, int, int)>();
@@ -57,11 +65,24 @@ public sealed record SolidModel(IReadOnlyList<Vec3> Vertices, IReadOnlyList<int[
     }
 }
 
-/// <summary>Các khối có sẵn: hình chóp và lăng trụ đứng trên một đáy trong <see cref="Bases"/>.</summary>
+/// <summary>
+/// Các khối có sẵn: hình chóp và lăng trụ đứng trên một đáy trong <see cref="Bases"/>; khối tròn xoay (nón, trụ,
+/// nón cụt, cầu) dựng thành đa diện nhiều mặt để dùng chung phép chiếu và quy tắc nét khuất.
+/// </summary>
 public static class SolidPresets
 {
     public const string Pyramid = "pyramid";
     public const string Prism = "prism";
+    public const string Cone = "cone", Cylinder = "cylinder", Frustum = "frustum", Sphere = "sphere";
+
+    /// <summary>Bán kính đáy (cầu: bán kính cầu) và số cạnh của đa giác xấp xỉ đường tròn.</summary>
+    public const double Radius = 0.6;
+    public const int Segments = 72, SphereBands = 24;
+
+    public static bool IsCurved(string kind) => kind is Cone or Cylinder or Frustum or Sphere;
+
+    /// <summary>Số mặt đáy đứng đầu danh sách mặt (nón 1, trụ và nón cụt 2, cầu 0); còn lại là mặt xung quanh.</summary>
+    public static int CapCount(string kind) => kind switch { Cone => 1, Cylinder or Frustum => 2, _ => 0 };
 
     /// <summary>
     /// Đáy, đỉnh theo thứ tự A, B, C, … (y lớn là xa). Như hình SGK: tam giác có B ở trước và AC ở sau; tứ giác có
@@ -86,6 +107,21 @@ public static class SolidPresets
         return pts.Select(p => (p.X * Math.Cos(a) - p.Y * Math.Sin(a), p.X * Math.Sin(a) + p.Y * Math.Cos(a))).ToArray();
     }
 
+    /// <summary>
+    /// Số tên điểm của khối: đa diện thì bằng số đỉnh; khối tròn xoay thì là các tâm và đỉnh nón (đáy phải để trống).
+    /// 0 nếu kind/base không hợp lệ.
+    /// </summary>
+    public static int LabelCount(string kind, string baseName) =>
+        IsCurved(kind) ? (baseName != "" ? 0 : kind == Sphere ? 1 : 2) : VertexCount(kind, baseName);
+
+    /// <summary>Điểm mang tên của khối tròn xoay: đỉnh và tâm đáy (nón), tâm hai đáy (trụ, nón cụt), tâm (cầu).</summary>
+    public static List<Vec3> Centers(string kind, SolidModel m) => kind switch
+    {
+        Cone => [m.Vertices[0], Vec3.Mean(m.Vertices.Skip(1))],
+        Cylinder or Frustum => [Vec3.Mean(m.Vertices.Take(Segments)), Vec3.Mean(m.Vertices.Skip(Segments))],
+        _ => [m.Center],
+    };
+
     /// <summary>Số đỉnh của khối, hoặc 0 nếu kind/base không hợp lệ.</summary>
     public static int VertexCount(string kind, string baseName) =>
         !Bases.TryGetValue(baseName, out var b) ? 0 : kind switch { Pyramid => b.Length + 1, Prism => 2 * b.Length, _ => 0 };
@@ -93,6 +129,7 @@ public static class SolidPresets
     /// <summary>Tên đỉnh mặc định: S.ABCD cho chóp, ABC.A'B'C' cho lăng trụ.</summary>
     public static List<string> DefaultLabels(string kind, string baseName)
     {
+        if (IsCurved(kind)) return kind switch { Cone => ["S", "O"], Sphere => ["O"], _ => ["O", "O'"] };
         int n = Bases[baseName].Length;
         var names = Enumerable.Range(0, n).Select(i => ((char)('A' + i)).ToString()).ToList();
         return kind == Pyramid ? ["S", .. names] : [.. names, .. names.Select(s => s + "'")];
@@ -102,22 +139,70 @@ public static class SolidPresets
     /// Dựng khối. Chóp: đỉnh S (chỉ số 0) ở độ cao <paramref name="height"/> trên tâm đáy (foot = -1) hoặc trên
     /// đỉnh đáy thứ foot (SA ⊥ đáy khi foot = 0). Lăng trụ: đứng, A' trên A.
     /// </summary>
-    public static SolidModel Build(string kind, string baseName, int foot, double height)
+    public static SolidModel Build(string kind, string baseName, int foot, double height) =>
+        // Mỗi khung hình vẽ lại mọi khối; khối tròn xoay có hàng nghìn mặt nên giữ lại bản đã dựng (mô hình bất biến).
+        // shortcut: bộ nhớ đệm không giới hạn (chiều cao chỉ lấy từ khối có sẵn), giới hạn nó khi cho kéo sửa kích thước.
+        Cache.GetOrAdd((kind, baseName, foot, height), k => Create(k.Kind, k.Base, k.Foot, k.Height));
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Kind, string Base, int Foot, double Height), SolidModel> Cache = new();
+
+    private static SolidModel Create(string kind, string baseName, int foot, double height)
     {
-        var b = Bases[baseName].Select(p => new Vec3(p.X, p.Y, 0)).ToList();
-        int n = b.Count;
-        if (kind == Pyramid)
+        if (kind == Sphere) return UvSphere();
+        if (IsCurved(kind))
         {
-            var under = foot >= 0 ? b[foot] : Vec3.Mean(b);
-            var vertices = new List<Vec3> { under with { Z = height } };
-            vertices.AddRange(b);
-            var faces = new List<int[]> { Enumerable.Range(1, n).ToArray() };
-            faces.AddRange(Enumerable.Range(0, n).Select(i => new[] { 0, 1 + i, 1 + (i + 1) % n }));
-            return SolidModel.Build(vertices, faces);
+            var circle = Enumerable.Range(0, Segments).Select(i => 2 * Math.PI * i / Segments)
+                .Select(a => new Vec3(Radius * Math.Cos(a), Radius * Math.Sin(a), 0)).ToList();
+            return kind == Cone ? BuildPyramid(circle, -1, height)
+                : BuildPrism(circle, circle.Select(p => (kind == Frustum ? p * 0.5 : p) with { Z = height }).ToList());
         }
-        var prism = b.Concat(b.Select(p => p with { Z = height })).ToList();
+        var b = Bases[baseName].Select(p => new Vec3(p.X, p.Y, 0)).ToList();
+        return kind == Pyramid ? BuildPyramid(b, foot, height) : BuildPrism(b, b.Select(p => p with { Z = height }).ToList());
+    }
+
+    private static SolidModel BuildPyramid(List<Vec3> b, int foot, double height)
+    {
+        int n = b.Count;
+        var under = foot >= 0 ? b[foot] : Vec3.Mean(b);
+        var vertices = new List<Vec3> { under with { Z = height } };
+        vertices.AddRange(b);
+        var faces = new List<int[]> { Enumerable.Range(1, n).ToArray() };
+        faces.AddRange(Enumerable.Range(0, n).Select(i => new[] { 0, 1 + i, 1 + (i + 1) % n }));
+        return SolidModel.Build(vertices, faces);
+    }
+
+    /// <summary>Lăng trụ (hoặc nón cụt) từ đáy dưới và đáy trên cùng số đỉnh; mặt 0, 1 là hai đáy.</summary>
+    private static SolidModel BuildPrism(List<Vec3> b, List<Vec3> top)
+    {
+        int n = b.Count;
+        var prism = b.Concat(top).ToList();
         var prismFaces = new List<int[]> { Enumerable.Range(0, n).ToArray(), Enumerable.Range(n, n).ToArray() };
         prismFaces.AddRange(Enumerable.Range(0, n).Select(i => new[] { i, (i + 1) % n, n + (i + 1) % n, n + i }));
         return SolidModel.Build(prism, prismFaces);
+    }
+
+    /// <summary>Cầu bán kính <see cref="Radius"/>: hai cực và các vòng vĩ tuyến, vòng giữa là xích đạo (z = Radius).</summary>
+    private static SolidModel UvSphere()
+    {
+        int n = Segments, rings = SphereBands - 1;
+        var v = new List<Vec3> { new(0, 0, 0), new(0, 0, 2 * Radius) };
+        for (int i = 1; i <= rings; i++)
+        {
+            double lat = -Math.PI / 2 + Math.PI * i / SphereBands;
+            for (int j = 0; j < n; j++)
+            {
+                double lon = 2 * Math.PI * j / n;
+                v.Add(new(Radius * Math.Cos(lat) * Math.Cos(lon), Radius * Math.Cos(lat) * Math.Sin(lon), Radius * (1 + Math.Sin(lat))));
+            }
+        }
+        int At(int ring, int j) => 2 + (ring - 1) * n + (j % n);
+        var faces = new List<int[]>();
+        for (int j = 0; j < n; j++)
+        {
+            faces.Add([0, At(1, j), At(1, j + 1)]);
+            faces.Add([1, At(rings, j), At(rings, j + 1)]);
+            for (int i = 1; i < rings; i++) faces.Add([At(i, j), At(i, j + 1), At(i + 1, j + 1), At(i + 1, j)]);
+        }
+        return SolidModel.Build(v, faces);
     }
 }

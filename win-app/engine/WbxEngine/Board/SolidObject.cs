@@ -66,6 +66,29 @@ public static class SolidObject
     /// <summary>Tên đỉnh nối tiếp tên điểm dựng, theo chỉ số chung.</summary>
     public static List<string> AllLabels(SolidProps p) => [.. p.Labels, .. p.Points.Select(q => q.Label)];
 
+    /// <summary>
+    /// Cạnh cần vẽ. Đa diện: mọi cạnh. Khối tròn xoay (đa diện nhiều mặt): chỉ viền đáy, đường sinh biên (một mặt
+    /// kề thấy, một khuất) và xích đạo của cầu; viền đáy và xích đạo nửa sau tự thành nét đứt.
+    /// </summary>
+    public static IEnumerable<ViewEdge> Outline(SolidProps p, SolidView view)
+    {
+        if (!SolidPresets.IsCurved(p.Kind)) return view.Edges;
+        var m = Model(p);
+        int caps = SolidPresets.CapCount(p.Kind);
+        double equator = SolidPresets.Radius;
+        bool Equator(int a, int b) => p.Kind == SolidPresets.Sphere
+            && Math.Abs(m.Vertices[a].Z - equator) < 1e-9 && Math.Abs(m.Vertices[b].Z - equator) < 1e-9;
+        return m.Edges().Zip(view.Edges, (e, v) =>
+                e.F1 < caps || e.F2 < caps || Equator(e.A, e.B) ? v
+                : view.FaceVisible[e.F1] != view.FaceVisible[e.F2] && p.Kind != SolidPresets.Sphere ? v with { Hidden = false }
+                : (ViewEdge?)null)
+            .OfType<ViewEdge>();
+    }
+
+    /// <summary>Điểm mang tên trên board: đỉnh khối đa diện, hoặc đỉnh nón và các tâm của khối tròn xoay.</summary>
+    public static List<(double X, double Y)> LabelPoints(SolidProps p, SolidView view) =>
+        SolidPresets.IsCurved(p.Kind) ? SolidPresets.Centers(p.Kind, Model(p)).Select(view.Project).ToList() : [.. view.Points];
+
     public static SolidExtras Extras(SolidProps p, SolidView view)
     {
         var model = Model(p);
@@ -109,16 +132,18 @@ public static class SolidObject
         try { p = JsonSerializer.SerializeToElement(obj.Props).Deserialize<SolidProps>(Camel); }
         catch (JsonException) { return null; }
         if (p?.Labels is null || p.Kind is null || p.Base is null) return null;
-        int n = SolidPresets.VertexCount(p.Kind, p.Base);
+        int n = SolidPresets.LabelCount(p.Kind, p.Base);
+        bool curved = SolidPresets.IsCurved(p.Kind);
         bool ok = n > 0
-            && p.Foot >= -1 && p.Foot < SolidPresets.Bases[p.Base].Length
+            && (curved || p.Foot >= -1 && p.Foot < SolidPresets.Bases[p.Base].Length)
             && p.Height is >= 0.1 and <= 10
             && p.Size is >= 10 and <= 2000
             && Math.Abs(p.X) < 1e7 && Math.Abs(p.Y) < 1e7 // cũng loại NaN
             && Math.Abs(p.Yaw) <= 360 && Math.Abs(p.Pitch) <= MaxPitch
             && p.Labels.Count == n && p.Labels.All(l => l is { Length: > 0 and <= 4 })
             && p.Points is { Count: <= MaxPoints } && p.Segments is { Count: <= MaxSegments }
-            && p.Sections is { Count: <= MaxSections };
+            && p.Sections is { Count: <= MaxSections }
+            && !(curved && p.Points.Count + p.Segments.Count + p.Sections.Count > 0); // chưa dựng hình trên khối tròn xoay
         if (!ok) return null;
         for (int i = 0; i < p.Points.Count; i++) // điểm chỉ dựa trên đỉnh và điểm dựng trước nó
             if (p.Points[i] is not { Label: { Length: > 0 and <= 4 }, T: >= 0 and <= 1 } q
