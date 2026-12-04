@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WbxEngine.Graph;
+using WbxEngine.Table;
 
 namespace WbxEngine.Ai;
 
@@ -19,6 +20,10 @@ public sealed class AiReply
     public List<GraphCurve>? Curves { get; init; }
     public List<string>? Params { get; init; }
     public List<double[]>? Points { get; init; }
+    /// <summary>Op "table": y' (LaTeX), các cột và dấu y' của bảng biến thiên.</summary>
+    public string? Derivative { get; init; }
+    public List<TableColumn>? Columns { get; init; }
+    public List<string>? Signs { get; init; }
     public string? Model { get; init; }
     public int Ms { get; init; }
     public AiError? Error { get; init; }
@@ -98,6 +103,9 @@ public sealed class AiService : IDisposable
 
     public Task<AiReply> GraphAsync(string latex, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "graph", ["latex"] = latex }, RequestTimeout, ct);
+
+    public Task<AiReply> TableAsync(string latex, CancellationToken ct = default) =>
+        SendAsync(new JsonObject { ["op"] = "table", ["latex"] = latex }, RequestTimeout, ct);
 
     /// <summary>Gửi một yêu cầu (thêm v, id). Quá giờ thì giết tiến trình để lần sau khởi động sạch.</summary>
     public async Task<AiReply> SendAsync(JsonObject request, TimeSpan timeout, CancellationToken ct = default)

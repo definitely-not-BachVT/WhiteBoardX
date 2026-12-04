@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     private void ApplyGraph(string id, LatexProps p, AiReply reply)
     {
         var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [] };
-        if (data.Curves.Count == 0 || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, graph: true); return; }
+        if (data.Curves.Count == 0 || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, AiOp.Graph); return; }
         var v = plot.View;
         data.View = [v.X0, v.Y0, v.X1, v.Y1];
         // Giữ giá trị tham số đã kéo khi vẽ lại cùng tham số.

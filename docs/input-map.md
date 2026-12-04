@@ -52,6 +52,7 @@
 | Nhận diện công thức (region) | `R`     | toast "P0 #2"   |
 | Giải + vẽ đồ thị             | `S`     | toast "P0 #3"   |
 | Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
+| Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức theo x); `Ctrl+B` vẫn là danh sách board |
 | Chèn khối 3D (preset)        | (chưa gán) | toast "P0 #4" |
 
 ## 6. Hệ thống
