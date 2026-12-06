@@ -404,7 +404,7 @@ public sealed partial class MainWindow
         _moreMenu.Padding = new Thickness(8);
         _dock.Children.Add(_moreMenu);
 
-        // Tự mờ khi rảnh (design: 5 s rồi mờ dần 1.2 s về 15%); hiện lại khi trỏ vào / dùng phím.
+        // Tự mờ khi rảnh: 5 s rồi mờ 300 ms về 40% (15% gần như mất trên máy chiếu); hiện lại khi trỏ vào / dùng phím.
         _idleTimer = Timer(TimeSpan.FromSeconds(5), SleepToolbar);
         _dock.PointerEntered += (_, _) => { _toolbarHot = true; WakeToolbar(); };
         _dock.PointerExited += (_, _) => { _toolbarHot = false; WakeToolbar(); };
@@ -447,8 +447,8 @@ public sealed partial class MainWindow
     private void SleepToolbar()
     {
         if (_toolbarHot || FlyoutOpen) return;
-        _toolbar.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(1200) } : null;
-        _toolbar.Opacity = 0.15;
+        _toolbar.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(300) } : null;
+        _toolbar.Opacity = 0.4;
     }
 
     private bool FlyoutOpen =>
