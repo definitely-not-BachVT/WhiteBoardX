@@ -63,6 +63,8 @@ public static class GraphPlot
         {
             var (x0, x1) = XRange(verticals.Select(v => v.X).Concat(points.Select(p => p.X)));
             var (y0, y1) = YRange(branches.Select(b => b.F), points, x0, x1, aspect);
+            if ((y1 - y0) * aspect > 3 * (x1 - x0) && Focus(branches.Select(b => b.F), points, x0, x1, aspect) is { } focus)
+                (x0, y0, x1, y1) = focus;
             // Cao hơn khung 1:1 không quá 3 lần (vd đường tròn cắt đường thẳng): nới trục x để giữ 1:1, đường tròn không méo.
             double span = (y1 - y0) * aspect, mid = (x0 + x1) / 2;
             if (span > x1 - x0 && span <= 3 * (x1 - x0)) (x0, x1) = (mid - span / 2, mid + span / 2);
@@ -102,7 +104,44 @@ public static class GraphPlot
         }
         if (ys.Count == 0 && points.Count > 0) (lo, hi) = (points[0].Y, points[0].Y);
         foreach (var p in points) { lo = Math.Min(lo, p.Y); hi = Math.Max(hi, p.Y); }
-        double pad = Math.Max((hi - lo) * 0.1, 1);
+        return PadY(lo, hi, 0.1, x0, x1, aspect);
+    }
+
+    /// <summary>
+    /// Đường cong quá cao so với khung (đa thức bậc 3/4, mũ): khung quanh nghiệm, cực trị, giao trục tung và giao
+    /// điểm, như hình trong SGK (phần vượt khung bị cắt). null nếu không tìm thấy điểm nào.
+    /// </summary>
+    private static Rect2? Focus(IEnumerable<Func<double, double>> fs, List<Pt> points, double x0, double x1, double aspect)
+    {
+        var keys = new List<Pt>(points);
+        foreach (var f in fs)
+        {
+            double ppy = double.NaN, px = double.NaN, py = double.NaN;
+            for (int i = 0; i <= Samples; i++)
+            {
+                double x = x0 + (x1 - x0) * i / Samples, y = f(x);
+                if (double.IsFinite(y) && double.IsFinite(py))
+                {
+                    double mid = f((px + x) / 2); // đổi dấu qua tiệm cận không phải nghiệm
+                    if (py * y <= 0 && py != 0 && double.IsFinite(mid) && mid >= Math.Min(py, y) && mid <= Math.Max(py, y))
+                        keys.Add(new Pt(Math.Abs(py) < Math.Abs(y) ? px : x, 0));
+                    if (double.IsFinite(ppy) && (py - ppy) * (y - py) < 0) keys.Add(new Pt(px, py));
+                }
+                (ppy, px, py) = (double.IsFinite(py) ? py : double.NaN, x, y);
+            }
+            if (0 >= x0 && 0 <= x1 && f(0) is var y0 && double.IsFinite(y0)) keys.Add(new Pt(0, y0));
+        }
+        if (keys.Count == 0) return null;
+        double lo = keys.Min(k => k.X), hi = keys.Max(k => k.X), pad = Math.Max(2, (hi - lo) / 2);
+        var (fx0, fx1) = (Math.Max(x0, lo - pad), Math.Min(x1, hi + pad));
+        var (fy0, fy1) = PadY(keys.Min(k => k.Y), keys.Max(k => k.Y), 0.25, fx0, fx1, aspect);
+        return new Rect2(fx0, fy0, fx1, fy1);
+    }
+
+    /// <summary>Thêm lề (tối thiểu 1); vừa khung tỉ lệ 1:1 thì giãn ra 1:1.</summary>
+    private static (double, double) PadY(double lo, double hi, double share, double x0, double x1, double aspect)
+    {
+        double pad = Math.Max((hi - lo) * share, 1);
         (lo, hi) = (lo - pad, hi + pad);
         double equal = (x1 - x0) / aspect;
         if (hi - lo <= equal)

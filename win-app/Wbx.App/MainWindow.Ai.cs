@@ -491,9 +491,30 @@ public sealed partial class MainWindow
     {
         if (_editor.Visibility == Visibility.Visible) PlaceBeside(_editor, _editorAnchor);
         if (_aiCard.Visibility == Visibility.Visible && _rec is not null) PlaceBeside(_aiCard, _rec.Selection.Bounds);
-        if (_objectBar.Visibility != Visibility.Visible) return;
-        if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
-        else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
+        if (_objectBar.Visibility == Visibility.Visible)
+        {
+            if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
+            else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
+        }
+        PlaceToast();
+    }
+
+    /// <summary>Toast ở trên-giữa; đè lên thanh nổi hay thẻ đang mở thì chuyển xuống dưới, ngay trên thanh công cụ.</summary>
+    private void PlaceToast()
+    {
+        if (_toast.Visibility != Visibility.Visible) return;
+        _toast.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // chữ vừa đổi, ActualWidth còn cũ
+        var size = _toast.DesiredSize;
+        var slot = new Rect((_overlay.ActualWidth - size.Width) / 2, 8, size.Width, size.Height + 16);
+        bool covers = new FrameworkElement[] { _objectBar, _editor, _aiCard }.Any(c =>
+        {
+            if (c.Visibility != Visibility.Visible) return false;
+            var r = new Rect(new Point(Canvas.GetLeft(c), Canvas.GetTop(c)), SizeOf(c));
+            r.Intersect(slot);
+            return !r.IsEmpty;
+        });
+        _toast.VerticalAlignment = covers ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        _toast.Margin = covers ? new Thickness(16, 0, 16, 24 + _dock.ActualHeight + 12) : new Thickness(16, 16, 16, 0);
     }
 
     private Rect ToScreen(Rect2 r) => new(
