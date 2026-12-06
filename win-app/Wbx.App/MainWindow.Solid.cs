@@ -263,27 +263,32 @@ public sealed partial class MainWindow
             SolidForm.Segment => Row(Field(L.T("fFrom"), picks[0]), Field(L.T("fTo"), picks[1])),
             _ => Row(picks.Select((c, i) => (UIElement)Field(L.T("fPoint", i + 1), c)).ToArray()),
         };
+        var error = InlineError();
+        void Fail(string key) => ShowInlineError(error, L.T(key), Tok.Danger);
+        void Clear() => ShowInlineError(error, null, Tok.Danger); // sửa ô là lỗi cũ không còn đúng
+        name.TextChanged += (_, _) => Clear();
+        foreach (var c in picks.Append(ratio)) c.SelectionChanged += (_, _) => Clear();
         void Submit()
         {
             var ids = picks.Select(c => c.SelectedIndex).ToArray();
-            if (ids.Distinct().Count() != ids.Length) { ShowToast(L.T("solidErrSame"), ToastKind.Error); return; }
+            if (ids.Distinct().Count() != ids.Length) { Fail("solidErrSame"); return; }
             switch (form)
             {
                 case SolidForm.Point:
                     var label = name.Text.Trim();
-                    if (label.Length == 0 || labels.Contains(label)) { ShowToast(L.T("solidErrName"), ToastKind.Error); return; }
-                    if (p.Points.Count >= SolidObject.MaxPoints) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    if (label.Length == 0 || labels.Contains(label)) { Fail("solidErrName"); return; }
+                    if (p.Points.Count >= SolidObject.MaxPoints) { Fail("solidErrFull"); return; }
                     p.Points.Add(new SolidPoint { Label = label, A = ids[0], B = ids[1], T = Ratios[Math.Max(0, ratio.SelectedIndex)].T });
                     break;
                 case SolidForm.Segment:
-                    if (p.Segments.Count >= SolidObject.MaxSegments) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    if (p.Segments.Count >= SolidObject.MaxSegments) { Fail("solidErrFull"); return; }
                     p.Segments.Add(ids);
                     break;
                 default:
                     var all = SolidConstruct.AllPoints(SolidObject.Model(p), p.Points);
                     if (SolidConstruct.Section(SolidObject.Model(p), all[ids[0]], all[ids[1]], all[ids[2]]) is null)
-                    { ShowToast(L.T("solidErrSection"), ToastKind.Error); return; }
-                    if (p.Sections.Count >= SolidObject.MaxSections) { ShowToast(L.T("solidErrFull"), ToastKind.Error); return; }
+                    { Fail("solidErrSection"); return; }
+                    if (p.Sections.Count >= SolidObject.MaxSections) { Fail("solidErrFull"); return; }
                     p.Sections.Add(ids);
                     break;
             }
@@ -299,6 +304,7 @@ public sealed partial class MainWindow
             {
                 Ui.Text(title, 13, Tok.InkSoft, FontWeights.SemiBold),
                 fields,
+                error,
                 Row(CardButton(L.T("add") + "  ↵", Submit, primary: true, tip: L.T("add") + " · Enter"),
                     CardButton(L.T("cancel"), CloseEditor, tip: L.T("cancel") + " · Esc")),
             },

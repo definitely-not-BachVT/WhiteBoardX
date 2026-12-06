@@ -132,6 +132,10 @@ public static class L
         ["dismiss"] = ("Bỏ qua · Esc", "Dismiss · Esc"),
         ["save"] = ("Lưu", "Save"),
         ["editLatex"] = ("Sửa LaTeX", "Edit LaTeX"),
+        ["latexPreview"] = ("Xem trước: {0}", "Preview: {0}"),
+        ["latexEmpty"] = ("Nhập công thức trước khi lưu.", "Enter a formula before saving."),
+        ["latexRaw"] = ("Chưa dựng được công thức này, sẽ lưu dạng chữ thô. Kiểm tra các cặp ngoặc { }.",
+                        "This formula can't be typeset yet and will be saved as plain text. Check the { } pairs."),
         // Bảng trống
         ["emptyTitle"] = ("Viết bằng bút hoặc chuột để bắt đầu", "Write with a pen or mouse to start"),
         ["emptyRecognize"] = ("nhận diện công thức", "recognize a formula"),

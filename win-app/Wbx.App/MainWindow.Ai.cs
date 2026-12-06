@@ -332,6 +332,26 @@ public sealed partial class MainWindow
         return b;
     }
 
+    private TextBlock _editorError = null!;
+
+    /// <summary>Dòng báo lỗi ngay dưới ô nhập của thẻ (không dùng toast ở xa); ẩn khi không có lỗi.</summary>
+    private static TextBlock InlineError()
+    {
+        var t = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 380, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetLiveSetting(t, AutomationLiveSetting.Assertive);
+        return t;
+    }
+
+    private static void ShowInlineError(TextBlock t, string? message, Brush color)
+    {
+        bool changed = t.Text != (message ?? "") || (message is not null && t.Visibility != Visibility.Visible);
+        t.Text = message ?? "";
+        t.Foreground = color;
+        t.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        if (changed && message is not null && FrameworkElementAutomationPeer.FromElement(t) is { } peer)
+            peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
     private static StackPanel Row(params UIElement[] items)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -450,6 +470,29 @@ public sealed partial class MainWindow
             e.Handled = true;
             SaveEditor();
         };
+        // Xem trước công thức đã dựng: giáo viên không đọc LaTeX thô vẫn thấy mình đang sửa thành gì.
+        var preview = new CanvasControl { Height = 64, Margin = new Thickness(8, 4, 8, 4) };
+        preview.Draw += (c, e) =>
+        {
+            var text = LatexObject.StripDelimiters(_editorBox.Text);
+            if (text.Length > 0) MathRenderer.Draw(e.DrawingSession, text, new Rect(0, 0, c.Size.Width, c.Size.Height), Tok.C(0xFF1F2328));
+        };
+        preview.Unloaded += (s, _) => ((CanvasControl)s).RemoveFromVisualTree(); // mỗi lần sửa một control mới: trả tài nguyên Win2D
+        var previewBox = new Border
+        {
+            Background = Tok.PaperB,
+            BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Child = preview,
+        };
+        _editorError = InlineError();
+        void Refresh()
+        {
+            var text = LatexObject.StripDelimiters(_editorBox.Text);
+            preview.Invalidate();
+            AutomationProperties.SetName(previewBox, L.T("latexPreview", text));
+            // Chữ thô vẫn lưu được (công thức dạng lạ hiện như chữ), chỉ báo trước; ô trống thì báo khi bấm Lưu.
+            ShowInlineError(_editorError, text.Length > 0 && LatexParser.TryParse(text) is null ? L.T("latexRaw") : null, Tok.Warn);
+        }
+        _editorBox.TextChanged += (_, _) => Refresh();
         _editor.Child = new StackPanel
         {
             Spacing = 8,
@@ -457,10 +500,13 @@ public sealed partial class MainWindow
             {
                 Ui.Text(L.T("editLatex"), 13, Tok.InkSoft, FontWeights.SemiBold),
                 _editorBox,
+                previewBox,
+                _editorError,
                 Row(CardButton(L.T("save") + "  ↵", SaveEditor, primary: true, tip: L.T("save") + " · Enter"),
                     CardButton(L.T("cancel"), CloseEditor, tip: L.T("cancel") + " · Esc")),
             },
         };
+        Refresh();
         _editor.Visibility = Visibility.Visible;
         _aiCard.Visibility = _objectBar.Visibility = Visibility.Collapsed;
         _editorBox.Loaded += (s, _) => { var box = (TextBox)s; box.Focus(FocusState.Programmatic); box.SelectionStart = box.Text.Length; };
@@ -470,7 +516,12 @@ public sealed partial class MainWindow
     private void SaveEditor()
     {
         var text = LatexObject.StripDelimiters(_editorBox.Text);
-        if (text.Length == 0) return; // để trống: giữ ô sửa mở
+        if (text.Length == 0) // để trống: giữ ô sửa mở, nói rõ vì sao
+        {
+            ShowInlineError(_editorError, L.T("latexEmpty"), Tok.Danger);
+            _editorBox.Focus(FocusState.Programmatic);
+            return;
+        }
         var save = _editorSave;
         CloseEditor();
         save?.Invoke(text);
