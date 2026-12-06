@@ -452,7 +452,7 @@ public sealed partial class MainWindow
         header.Children.Add(new StackPanel { Children = { title, sub } });
 
         _langButtons.RemoveAll(x => x.Btn.Tag as string == "modal");
-        var lang = LangGroup(38, 44);
+        var lang = LangGroup(44, 44);
         foreach (var (b, _) in _langButtons.TakeLast(2)) b.Tag = "modal";
         Grid.SetColumn(lang, 1);
         header.Children.Add(lang);

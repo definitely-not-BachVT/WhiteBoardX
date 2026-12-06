@@ -215,8 +215,8 @@ public sealed partial class MainWindow
             Width = 52, FontSize = 14, FontFamily = Tok.Mono, Foreground = Tok.Ink,
             TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
-        var zoomOut = Ui.Btn(Ui.Text("−", 18, Tok.Ink), 40, 40, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
-        var zoomIn = Ui.Btn(Ui.Text("+", 18, Tok.Ink), 40, 40, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
+        var zoomOut = Ui.Btn(Ui.Text("−", 18, Tok.Ink), 44, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
+        var zoomIn = Ui.Btn(Ui.Text("+", 18, Tok.Ink), 44, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
         zoomOut.Click += (_, _) => ZoomBy(1 / 1.25);
         zoomIn.Click += (_, _) => ZoomBy(1.25);
         Loc(() => { Tip(zoomOut, L.T("zoomOut")); Tip(zoomIn, L.T("zoomIn")); });
@@ -231,7 +231,7 @@ public sealed partial class MainWindow
         Loc(() => Tip(fit, L.T("fitTip")));
         right.Children.Add(fit);
 
-        var lang = LangGroup(36, 40);
+        var lang = LangGroup(44, 44); // 44 = cỡ chạm tối thiểu, cả với ngón tay trên màn tương tác
         lang.Margin = new Thickness(4, 0, 0, 0);
         Loc(() => AutomationProperties.SetName(lang, L.T("lang")));
         right.Children.Add(lang);
