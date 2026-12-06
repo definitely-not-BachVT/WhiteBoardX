@@ -45,12 +45,12 @@
 | Xóa board             | `Del` (khi trong danh sách) + xác nhận |                                                     |
 | Danh sách board       | `Ctrl+B`                               | sidebar                                             |
 
-## 5. AI (dự phòng — hiện chỉ toast "sắp có")
+## 5. AI (app PC, chạy cục bộ; web chưa có)
 
 | Hành động                    | Phím PC | Trạng thái v0.1 |
 | :--------------------------- | :------ | :-------------- |
-| Nhận diện công thức (region) | `R`     | toast "P0 #2"   |
-| Giải + vẽ đồ thị             | `S`     | toast "P0 #3"   |
+| Nhận diện công thức (region) | `R`     | có: kéo khung quanh chữ viết tay; `Enter` nhận gợi ý, `Esc` bỏ |
+| Giải công thức đang chọn     | `S`     | có (phương trình, hệ phương trình); kết quả hiện dưới công thức |
 | Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
 | Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức theo x); `Ctrl+B` vẫn là danh sách board |
 | Chèn khối 3D (preset)        | `K`     | có (menu khối có sẵn); khối đang chọn: `← → ↑ ↓` xoay 15°, kéo tay nắm xanh để xoay tự do |
