@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         if (p.Result == result) return; // giải lại ra như cũ: không thêm bước hoàn tác
         var size = MathRenderer.Resize(p.Latex, result, p.Height); // cùng cỡ chữ với công thức
         (p.Result, p.ResultWidth, p.ResultHeight) = (result, size.Width, size.Height);
-        if (_engine.UpdateObject(LatexObject.Create(id, p))) ScheduleSave();
+        if (UpdateFormula(id, p)) ScheduleSave();
     }
 
     private void ShowSolveError(AiError? error, AiOp op = AiOp.Solve)

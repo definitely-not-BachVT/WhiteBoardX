@@ -295,7 +295,7 @@ public sealed partial class MainWindow
             props.Edited = true;
             (props.Result, props.ResultWidth, props.ResultHeight) = (null, 0, 0); // kết quả cũ không còn đúng
             (props.Table, props.TableWidth, props.TableHeight) = (null, 0, 0);
-            if (_engine.UpdateObject(LatexObject.Create(id, props))) ScheduleSave();
+            if (UpdateFormula(id, props)) ScheduleSave();
             MarkFrame();
         });
     }

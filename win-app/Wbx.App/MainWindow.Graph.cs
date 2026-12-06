@@ -63,6 +63,23 @@ public sealed partial class MainWindow
         MarkFrame();
     }
 
+    /// <summary>
+    /// Ghi công thức <paramref name="id"/> (kết quả, bảng biến thiên, sửa tay có thể làm khung lớn ra): đồ thị của chính
+    /// công thức này mà bị đè thì đẩy sang phải, cùng một bước hoàn tác. false nếu công thức không còn.
+    /// </summary>
+    private bool UpdateFormula(string id, LatexProps p)
+    {
+        var bounds = LatexObject.Bounds(p);
+        var changed = new List<ObjectJson> { LatexObject.Create(id, p) };
+        foreach (var obj in _engine.Objects)
+            if (GraphObject.Read(obj) is { } g && g.SourceId == id && GraphObject.Bounds(g).Intersects(bounds))
+            {
+                g.X = bounds.X1 + LatexObject.GraphGap;
+                changed.Add(GraphObject.Create(obj.Id, g));
+            }
+        return _engine.UpdateObjects(changed);
+    }
+
     /// <summary>Thanh nổi của khối đồ thị: thanh kéo tham số (nếu có) và nút Xoá; trình đọc màn hình đọc các giao điểm.</summary>
     private void RenderGraphBar(GraphProps p)
     {
