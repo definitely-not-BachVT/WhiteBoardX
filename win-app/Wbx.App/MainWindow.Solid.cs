@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         foreach (var preset in SolidPresetList)
             p.Children.Add(MenuItem(Ico.Solid3D, L.T(preset.Key), "", Tok.Ink, () => InsertSolid(preset)));
         _moreMenu.Width = 380; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 288
-        _moreMenu.Child = new ScrollViewer { Content = p, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
+        _moreMenu.Child = MenuScroll(p);
         _moreMenu.Visibility = Visibility.Visible;
         _moreBtn.Background = Tok.ChromeHi;
         WakeToolbar();

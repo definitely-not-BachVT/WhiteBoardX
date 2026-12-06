@@ -604,8 +604,12 @@ public sealed partial class MainWindow
         p.Children.Add(MenuHeader(L.T("system")));
         p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));
         p.Children.Add(MenuItem(Ico.Fullscreen, L.T("fullscreen"), "F", Tok.Ink, TogglePresentation));
-        _moreMenu.Child = p;
+        _moreMenu.Child = MenuScroll(p);
     }
+
+    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu.</summary>
+    private ScrollViewer MenuScroll(UIElement content) =>
+        new() { Content = content, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
 
     private Button MenuItem(string icon, string label, string key, Brush fg, Action act)
     {
