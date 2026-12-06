@@ -8,10 +8,10 @@
 
 | # | Thử | Kết quả |
 |:-|:-|:-|
-| 1 | Đồ thị (G): tạo; sửa công thức rồi G lại thì cập nhật; kéo riêng; xoá; Ctrl+Z / Ctrl+Y; xoá công thức thì đồ thị còn; thanh kéo tham số | Đạt (tự động 06/12). **Lỗi:** G lại giữ giá trị tham số đã kéo nhưng khung tính theo giá trị mặc định → đường cong ra ngoài khung |
+| 1 | Đồ thị (G): tạo; sửa công thức rồi G lại thì cập nhật; kéo riêng; xoá; Ctrl+Z / Ctrl+Y; xoá công thức thì đồ thị còn; thanh kéo tham số | Đạt (tự động 06/12). Lỗi khung khi G lại: **đã sửa (PR #6)** |
 | 2 | Mở bảng cũ có đồ thị dính công thức: tự tách, không mất dữ liệu (**chép file bảng ra trước**) | Đạt (tự động 06/12) |
 | 3 | Khối 3D (K): đủ preset; xoay bằng tay nắm, nút, phím mũi tên; Góc SGK; điểm, đoạn, thiết diện; khối tròn xoay; chèn lúc thu nhỏ thì nét không mảnh | Đạt (tự động 06/12, tay nắm giả lập). Ghi chú: toast lỗi che hàng nút xoay; khối mới luôn chèn giữa màn, đè khối đã có |
-| 4 | Bảng biến thiên (B): đa thức, phân thức; G + B trên cùng công thức có đè nhau không | **Lỗi:** G rồi mới B thì bảng đè đồ thị (2/2 phân thức); B rồi G thì không |
+| 4 | Bảng biến thiên (B): đa thức, phân thức; G + B trên cùng công thức có đè nhau không | Lỗi G rồi B thì bảng đè đồ thị: **đã sửa (PR #6)**; nay đạt cả hai thứ tự |
 
 ## B. Vẽ và thao tác bằng chuột/bút
 
