@@ -77,8 +77,8 @@ public sealed partial class MainWindow
             Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
             X = center.X, Y = center.Y, Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
         };
-        // Giữa màn đã có object thì dời từng nửa khối ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình;
-        // kín hết thì vẫn đặt giữa.
+        // Giữa màn đã có object thì dời từng nửa khối ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình.
+        // Kín hết (cửa sổ nhỏ) thì chọn chỗ đè ít nhất; khối lớn hơn cả màn hình mới đặt giữa.
         var box = SolidObject.Bounds(props);
         var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().ToList();
         var (tl, br) = (ToBoard(new Point(0, 0), _scale, _offsetX, _offsetY),
@@ -89,9 +89,10 @@ public sealed partial class MainWindow
                     orderby Math.Abs(kx) + Math.Abs(ky), Math.Abs(ky), -kx
                     select (dx: kx * (box.Width / 2 + gap), dy: ky * (box.Height / 2 + gap)))
             .Select(o => (o.dx, o.dy, r: new Rect2(box.X0 + o.dx, box.Y0 + o.dy, box.X1 + o.dx, box.Y1 + o.dy)))
-            .FirstOrDefault(o => o.r.X0 >= view.X0 && o.r.Y0 >= view.Y0 && o.r.X1 <= view.X1 && o.r.Y1 <= view.Y1
-                && !taken.Any(t => t.Intersects(o.r)));
-        (props.X, props.Y) = (props.X + free.dx, props.Y + free.dy); // FirstOrDefault null → (0, 0) = giữa
+            .Where(o => o.r.X0 >= view.X0 && o.r.Y0 >= view.Y0 && o.r.X1 <= view.X1 && o.r.Y1 <= view.Y1)
+            .Select(o => (o.dx, o.dy, overlap: taken.Sum(t => Overlap(t, o.r))))
+            .MinBy(o => o.overlap); // MinBy giữ chỗ đầu tiên khi bằng nhau: thứ tự gần trước vẫn đúng
+        (props.X, props.Y) = (props.X + free.dx, props.Y + free.dy); // không ô nào lọt màn hình → (0, 0) = giữa
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(SolidObject.Create(id, props))) return;
         ClearPick();
@@ -100,6 +101,9 @@ public sealed partial class MainWindow
         ScheduleSave();
         MarkFrame();
     }
+
+    private static double Overlap(Rect2 a, Rect2 b) =>
+        Math.Max(0, Math.Min(a.X1, b.X1) - Math.Max(a.X0, b.X0)) * Math.Max(0, Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0));
 
     private void RotateSelected(double dYaw, double dPitch) => UpdateSelectedSolid(p => SolidObject.Rotated(p, dYaw, dPitch));
 

@@ -7,6 +7,7 @@ const S = {
   reset: ["Về 100% (Shift+0)", "Reset to 100% (Shift+0)"],
   language: ["Ngôn ngữ", "Language"],
   tools: ["Công cụ", "Tools"],
+  toolHand: ["Di chuyển bảng · Q", "Pan board · Q"],
   toolPen: ["Bút · P", "Pen · P"],
   toolHl: ["Bút dạ quang · H", "Highlighter · H"],
   toolEraser: ["Tẩy · E", "Eraser · E"],
