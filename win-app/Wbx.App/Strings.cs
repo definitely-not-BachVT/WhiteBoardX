@@ -44,7 +44,9 @@ public static class L
         ["boards"] = ("Danh sách bảng", "Boards"),
         ["newBoardCmd"] = ("Bảng mới", "New board"),
         ["exportCmd"] = ("Xuất PNG", "Export PNG"),
-        ["clearCmd"] = ("Xoá bảng", "Clear board"),
+        ["clearCmd"] = ("Xoá nội dung bảng", "Clear board content"),
+        ["cleared"] = ("Đã xoá nội dung bảng", "Board content cleared"),
+        ["undoAction"] = ("Hoàn tác", "Undo"),
         ["recognize"] = ("Nhận diện công thức", "Recognize formula"),
         ["solve"] = ("Giải / tính công thức", "Solve / calculate"),
         ["solid"] = ("Khối 3D", "3D solid"),
@@ -199,7 +201,8 @@ public static class L
         ["exported"] = ("Đã xuất PNG vào Pictures\\WhiteBoardX", "Exported PNG to Pictures\\WhiteBoardX"),
         ["openFolder"] = ("Mở thư mục", "Open folder"),
         ["exportEmpty"] = ("Bảng trống — không có gì để xuất", "Board is empty — nothing to export"),
-        ["exportErr"] = ("Lỗi xuất PNG", "PNG export failed"),
+        ["exportErr"] = ("Không xuất được PNG. Kiểm tra thư mục Pictures còn chỗ và cho phép ghi, rồi thử lại.",
+                         "Couldn't export the PNG. Check that the Pictures folder has space and can be written to, then try again."),
         ["newBoard"] = ("Bảng mới {0}", "New board {0}"),
 
         // Trình chiếu
