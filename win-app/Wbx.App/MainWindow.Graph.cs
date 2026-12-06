@@ -32,15 +32,16 @@ public sealed partial class MainWindow
     private void ApplyGraph(string id, LatexProps p, AiReply reply)
     {
         var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [] };
+        var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
+        var old = existing is null ? null : GraphObject.Read(existing);
+        foreach (var name in data.Params) // giữ giá trị đã kéo khi vẽ lại cùng tham số; khung tính theo các giá trị này
+            if (old is not null && old.Graph.Values.TryGetValue(name, out double value)) data.Values[name] = value;
         if (data.Curves.Count == 0 || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, AiOp.Graph); return; }
         var v = plot.View;
         data.View = [v.X0, v.Y0, v.X1, v.Y1];
-        var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
         GraphProps graph;
-        if (existing is not null && GraphObject.Read(existing) is { } old)
+        if (existing is not null && old is not null)
         {
-            foreach (var name in data.Params) // giữ giá trị đã kéo khi vẽ lại cùng tham số
-                if (old.Graph.Values.TryGetValue(name, out double value)) data.Values[name] = value;
             (graph = old).Graph = data;
             if (!_engine.UpdateObject(GraphObject.Create(existing.Id, graph))) return;
         }
