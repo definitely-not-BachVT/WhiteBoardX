@@ -217,6 +217,17 @@ public sealed class InkEngine
         }
     }
 
+    /// <summary>Thêm object lên trên cùng, một bước hoàn tác. false nếu đang vẽ dở.</summary>
+    public bool AddObject(ObjectJson obj)
+    {
+        lock (_gate)
+        {
+            if (_live is not null) return false;
+            Do(new ObjectCmd([], null, obj, Objects.Count));
+            return true;
+        }
+    }
+
     /// <summary>Thay object cùng Id (sửa tay, ghi kết quả). false nếu không tìm thấy.</summary>
     public bool UpdateObject(ObjectJson updated)
     {
@@ -270,7 +281,7 @@ public sealed class InkEngine
                 return moved;
             }).ToList();
             var strokes = selection.Remaining(Strokes).Concat(lifted).ToArray();
-            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? LatexObject.Moved(o, dx, dy) : o)
+            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? BoardObjects.Moved(o, dx, dy) : o)
                 .ToArray();
             Do(strokes, objects);
             return BoardSelection.Create(lifted.Select(s => new StrokePick(s, [s], [])).ToList(), selection.ObjectIds, Objects);

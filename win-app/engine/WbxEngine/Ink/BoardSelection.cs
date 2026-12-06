@@ -8,7 +8,7 @@ namespace WbxEngine.Ink;
 /// </summary>
 public sealed record StrokePick(Stroke Source, IReadOnlyList<Stroke> Taken, IReadOnlyList<Stroke> Left);
 
-/// <summary>Vùng chọn của công cụ Select: nét bút, nét dạ quang và công thức (không chọn nét tẩy).</summary>
+/// <summary>Vùng chọn của công cụ Select: nét bút, nét dạ quang, công thức và khối 3D (không chọn nét tẩy).</summary>
 public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyList<string> ObjectIds, Rect2 Bounds)
 {
     /// <summary>Đoạn nét và công thức nằm trong vùng ít nhất một nửa. null nếu không có gì.</summary>
@@ -20,7 +20,7 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
             var taken = pieces.Where(p => StrokeSelection.InsideFraction(p, area) >= 0.5).ToList();
             if (taken.Count > 0) picks.Add(new(stroke, taken, pieces.Except(taken).ToList()));
         }
-        var ids = objects.Where(o => LatexObject.Read(o) is { } p && CoveredFraction(LatexObject.Bounds(p), area) >= 0.5)
+        var ids = objects.Where(o => BoardObjects.Bounds(o) is { } r && CoveredFraction(r, area) >= 0.5)
             .Select(o => o.Id).ToList();
         return Create(picks, ids, objects);
     }
@@ -29,7 +29,7 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
     public static BoardSelection? At(
         IReadOnlyList<Stroke> strokes, IReadOnlyList<ObjectJson> objects, double x, double y, double tolerance)
     {
-        if (LatexObject.HitTest(objects, x, y) is { } obj) return Create([], [obj.Id], objects);
+        if (BoardObjects.HitTest(objects, x, y) is { } obj) return Create([], [obj.Id], objects);
         var point = new InkPoint(x, y);
         foreach (var (stroke, pieces) in VisibleInk(strokes, new Rect2(x, y, x, y).Inflate(tolerance)))
             foreach (var piece in pieces)
@@ -49,8 +49,7 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
     {
         var areas = picks.SelectMany(p => p.Taken)
             .Select(s => Rect2.Of(s).Inflate(InkTools.Thickness(s.Tool, s.Width) / 2))
-            .Concat(objects.Where(o => objectIds.Contains(o.Id)).Select(LatexObject.Read).OfType<LatexProps>()
-                .Select(LatexObject.Bounds))
+            .Concat(objects.Where(o => objectIds.Contains(o.Id)).Select(BoardObjects.Bounds).OfType<Rect2>())
             .ToList();
         return areas.Count == 0 ? null : new(picks, objectIds, areas.Aggregate((a, b) => a.Union(b)));
     }

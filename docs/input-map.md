@@ -53,7 +53,7 @@
 | Giải + vẽ đồ thị             | `S`     | toast "P0 #3"   |
 | Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
 | Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức theo x); `Ctrl+B` vẫn là danh sách board |
-| Chèn khối 3D (preset)        | (chưa gán) | toast "P0 #4" |
+| Chèn khối 3D (preset)        | `K`     | có (menu khối có sẵn); khối đang chọn: `← → ↑ ↓` xoay 15°, kéo tay nắm xanh để xoay tự do |
 
 ## 6. Hệ thống
 

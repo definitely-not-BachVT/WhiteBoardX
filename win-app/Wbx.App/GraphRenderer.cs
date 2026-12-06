@@ -11,7 +11,7 @@ using WbxEngine.Graph;
 
 namespace Wbx.App;
 
-/// <summary>Vẽ đồ thị của công thức (phím G) bằng Win2D, trong khung bên phải công thức, tọa độ board.</summary>
+/// <summary>Vẽ khối đồ thị (object graph2d, tạo bằng phím G) bằng Win2D, tọa độ board.</summary>
 internal static class GraphRenderer
 {
     // Okabe–Ito: phân biệt được với người mù màu đỏ–lục. Mỗi dòng của hệ còn khác kiểu nét, nên không chỉ dựa vào màu.
@@ -24,12 +24,12 @@ internal static class GraphRenderer
     private static readonly Dictionary<string, Plot?> Plots = new();
     private static readonly Dictionary<double, CanvasTextFormat> Formats = new();
 
-    /// <summary>Giá trị tham số đang kéo (chưa ghi vào board) theo id công thức.</summary>
+    /// <summary>Giá trị tham số đang kéo (chưa ghi vào board) theo id khối đồ thị.</summary>
     public static readonly Dictionary<string, Dictionary<string, double>> Preview = new();
 
-    public static Plot? PlotFor(string id, LatexProps p)
+    public static Plot? PlotFor(string id, GraphProps p)
     {
-        if (p.Graph is not { } graph || LatexObject.GraphArea(p) is not { } area) return null;
+        var (graph, area) = (p.Graph, GraphObject.Bounds(p));
         if (Preview.TryGetValue(id, out var values))
             graph = new GraphData { Curves = graph.Curves, Params = graph.Params, Points = graph.Points, View = graph.View, Values = values };
         // Vẽ lại mỗi khung hình: chỉ dựng lại khi dữ liệu hoặc tỉ lệ khung đổi.
@@ -39,15 +39,15 @@ internal static class GraphRenderer
         return Plots[key] = GraphPlot.Build(graph, area.Width / area.Height);
     }
 
-    public static void Draw(CanvasDrawingSession s, string id, LatexProps p)
+    public static void Draw(CanvasDrawingSession s, string id, GraphProps p)
     {
-        if (LatexObject.GraphArea(p) is not { } a) return;
+        var a = GraphObject.Bounds(p);
         var rect = new Rect(a.X0, a.Y0, a.Width, a.Height);
         float u = (float)(a.Height / 240), radius = 8 * u; // đơn vị theo cỡ khung, để thu phóng cùng bảng
         s.FillRoundedRectangle(rect, radius, radius, Paper);
         if (PlotFor(id, p) is { } plot)
             using (s.CreateLayer(1f, rect)) // không vẽ tràn ra ngoài khung
-                DrawPlot(s, plot, rect, u, p.Graph!);
+                DrawPlot(s, plot, rect, u, p.Graph);
         s.DrawRoundedRectangle(rect, radius, radius, Frame, u);
     }
 
