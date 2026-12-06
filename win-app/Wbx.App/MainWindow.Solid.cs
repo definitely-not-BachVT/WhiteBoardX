@@ -77,12 +77,20 @@ public sealed partial class MainWindow
             Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
             X = center.X, Y = center.Y, Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
         };
-        // Giữa màn đã có object thì thử sang phải, xuống dưới (lưới 3×3); kín hết thì vẫn đặt giữa.
+        // Giữa màn đã có object thì dời từng nửa khối ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình;
+        // kín hết thì vẫn đặt giữa.
         var box = SolidObject.Bounds(props);
         var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().ToList();
+        var (tl, br) = (ToBoard(new Point(0, 0), _scale, _offsetX, _offsetY),
+            ToBoard(new Point(_overlay.ActualWidth, _overlay.ActualHeight), _scale, _offsetX, _offsetY));
+        var view = new Rect2(tl.X, tl.Y, br.X, br.Y);
         double gap = 24 / _scale;
-        var free = Enumerable.Range(0, 9).Select(i => (dx: i % 3 * (box.Width + gap), dy: i / 3 * (box.Height + gap)))
-            .FirstOrDefault(o => !taken.Any(t => t.Intersects(new Rect2(box.X0 + o.dx, box.Y0 + o.dy, box.X1 + o.dx, box.Y1 + o.dy))));
+        var free = (from ky in Enumerable.Range(-2, 5) from kx in Enumerable.Range(-4, 9)
+                    orderby Math.Abs(kx) + Math.Abs(ky), Math.Abs(ky), -kx
+                    select (dx: kx * (box.Width / 2 + gap), dy: ky * (box.Height / 2 + gap)))
+            .Select(o => (o.dx, o.dy, r: new Rect2(box.X0 + o.dx, box.Y0 + o.dy, box.X1 + o.dx, box.Y1 + o.dy)))
+            .FirstOrDefault(o => o.r.X0 >= view.X0 && o.r.Y0 >= view.Y0 && o.r.X1 <= view.X1 && o.r.Y1 <= view.Y1
+                && !taken.Any(t => t.Intersects(o.r)));
         (props.X, props.Y) = (props.X + free.dx, props.Y + free.dy); // FirstOrDefault null → (0, 0) = giữa
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(SolidObject.Create(id, props))) return;
