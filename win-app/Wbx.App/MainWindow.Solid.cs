@@ -77,11 +77,18 @@ public sealed partial class MainWindow
             Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
             X = center.X, Y = center.Y, Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
         };
+        // Giữa màn đã có object thì thử sang phải, xuống dưới (lưới 3×3); kín hết thì vẫn đặt giữa.
+        var box = SolidObject.Bounds(props);
+        var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().ToList();
+        double gap = 24 / _scale;
+        var free = Enumerable.Range(0, 9).Select(i => (dx: i % 3 * (box.Width + gap), dy: i / 3 * (box.Height + gap)))
+            .FirstOrDefault(o => !taken.Any(t => t.Intersects(new Rect2(box.X0 + o.dx, box.Y0 + o.dy, box.X1 + o.dx, box.Y1 + o.dy))));
+        (props.X, props.Y) = (props.X + free.dx, props.Y + free.dy); // FirstOrDefault null → (0, 0) = giữa
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(SolidObject.Create(id, props))) return;
         ClearPick();
         _selectedId = id;
-        if (_mode == Mode.Select) _pick = HitAt(center);
+        if (_mode == Mode.Select) _pick = HitAt(new Point(props.X, props.Y));
         ScheduleSave();
         MarkFrame();
     }
