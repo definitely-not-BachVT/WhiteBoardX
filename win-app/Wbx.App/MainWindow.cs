@@ -553,6 +553,7 @@ public sealed partial class MainWindow : Window
         _committed.Invalidate();
         _overlay.Invalidate();
         UpdateChromeState();
+        UpdateEmptyHint();
         RenderObjectBar();
         PositionAiLayer();
     }
@@ -567,9 +568,11 @@ public sealed partial class MainWindow : Window
     {
         DismissAi();
         ClearPick();
-        if (!_engine.ClearAll()) return; // hoàn tác được bằng Ctrl+Z
+        if (!_engine.ClearAll()) return;
         MarkFrame();
         ScheduleSave();
+        // Không hỏi trước (lệnh hoàn tác được), nhưng phải cho thấy cách lấy lại: một chạm nhầm không mất cả tiết dạy.
+        ShowToast(L.T("cleared"), ToastKind.Info, L.T("undoAction"), Undo, TimeSpan.FromSeconds(8));
     }
 
     // ---------------- Keyboard ----------------
@@ -657,6 +660,8 @@ public sealed partial class MainWindow : Window
     {
         _dirty = true;
         SetSaveState(SaveState.Editing);
+        // Bảng đổi sau khi xoá nội dung: nút Hoàn tác của toast giờ sẽ gỡ thay đổi mới, không phải lệnh xoá.
+        if (_toastKind == ToastKind.Info && _toastText.Text == L.T("cleared")) HideToast();
         Restart(_saveTimer); // debounce 1.5 s sau nét cuối
     }
 
@@ -806,7 +811,7 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
-            ShowToast(L.T("exportErr"), ToastKind.Error, duration: TimeSpan.FromSeconds(4));
+            ShowToast(L.T("exportErr"), ToastKind.Error, L.T("retry"), ExportPng, TimeSpan.FromSeconds(10));
         }
     }
 

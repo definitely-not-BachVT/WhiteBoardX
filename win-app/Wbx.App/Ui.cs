@@ -114,7 +114,8 @@ internal static class Ico
     public const string Solid3D = "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9";
     public const string Done = "M5 12.5l4.5 4.5L19 7.5";
     public const string Close = "M6 6l12 12 M18 6L6 18";
-    public const string More = "M5 6.5h14 M5 12h14 M5 17.5h14";
+    public const string Search = "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5L20 20";
+    public const string More ="M5 6.5h14 M5 12h14 M5 17.5h14";
 }
 
 internal static class Ui

@@ -59,10 +59,14 @@ public sealed partial class MainWindow
         _search = new TextBox
         {
             MinHeight = 44, FontSize = 15, CornerRadius = new CornerRadius(10),
-            BorderBrush = Tok.LineInput, Padding = new Thickness(14, 10, 14, 10),
+            BorderBrush = Tok.LineInput, Padding = new Thickness(40, 10, 14, 10),
         };
         _search.TextChanged += (_, _) => { _confirmId = _renameId = null; RenderBoardList(); };
-        actions.Children.Add(_search);
+        // Kính lúp: nhận ra ngay là ô tìm, cả khi đã gõ chữ (chữ gợi ý mờ biến mất).
+        var lens = Ui.Icon(Ico.Search, 18, Tok.InkSoft);
+        lens.HorizontalAlignment = HorizontalAlignment.Left;
+        lens.Margin = new Thickness(14, 0, 0, 0);
+        actions.Children.Add(new Grid { Children = { _search, lens } });
         Grid.SetRow(actions, 1);
         g.Children.Add(actions);
 
@@ -167,15 +171,26 @@ public sealed partial class MainWindow
                 "week" => Capitalize(culture.DateTimeFormat.GetDayName(when.DayOfWeek), culture),
                 _ => when.ToString("dd/MM/yyyy"),
             };
-            int strokes = current ? _engine.Strokes.Count : b.StrokeCount;
-            string meta = (current ? L.T("openNow") + " · " : "") + time + " · " + L.T("strokes", strokes);
+            var (strokes, objects) = current ? (_engine.Strokes.Count, _engine.Objects.Count) : (b.StrokeCount, b.ObjectCount);
+            var content = new List<string>();
+            if (strokes > 0) content.Add(L.T("strokes", strokes));
+            if (objects > 0) content.Add(L.T("objects", objects));
+            if (content.Count == 0) content.Add(L.T("emptyBoard"));
+            string meta = (current ? L.T("openNow") + " · " : "") + time + " · " + string.Join(" · ", content);
             _boardList.Children.Add(b.Id == _confirmId ? ConfirmRow(b) : BoardRow(b, current, meta));
         }
         if (_boardList.Children.Count == 0)
-            _boardList.Children.Add(new TextBlock
+        {
+            // Tìm không thấy: kèm lối ra ngay tại chỗ, không bắt người dùng tự xoá chữ trong ô.
+            var clear = Ui.Btn(Ui.Text(L.T("clearSearch"), 14, Tok.Ink, FontWeights.SemiBold), 0, 44, 8, Tok.Subtle, Tok.LinePaper, Tok.Ink);
+            clear.Padding = new Thickness(14, 0, 14, 0);
+            clear.Click += (_, _) => { _search.Text = ""; _search.Focus(FocusState.Keyboard); };
+            _boardList.Children.Add(new StackPanel
             {
-                Text = L.T("noBoards"), FontSize = 14, Foreground = Tok.InkSoft, Margin = new Thickness(12),
+                Spacing = 12, Margin = new Thickness(12),
+                Children = { Ui.Text(L.T("noBoards"), 14, Tok.InkSoft), clear },
             });
+        }
     }
 
     private static string Capitalize(string s, CultureInfo c) =>
@@ -641,6 +656,7 @@ public sealed partial class MainWindow
             _presentPill.Visibility = Visibility.Collapsed;
         }
         WakeToolbar();
+        UpdateEmptyHint();
         _overlay.Focus(FocusState.Programmatic);
     }
 }

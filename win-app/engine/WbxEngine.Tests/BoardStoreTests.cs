@@ -65,6 +65,16 @@ public class BoardStoreTests : IDisposable
     }
 
     [Fact]
+    public void List_CountsObjects()
+    {
+        var doc = _store.Create("chỉ có công thức");
+        doc.Objects.Add(LatexObject.Create("f1", new LatexProps { Latex = "x=1", Width = 10, Height = 10 }));
+        _store.Save(doc, 1);
+        var summary = Assert.Single(_store.List());
+        Assert.Equal((0, 1), (summary.StrokeCount, summary.ObjectCount));
+    }
+
+    [Fact]
     public void Delete_Idempotent()
     {
         var a = _store.Create("a");
