@@ -91,6 +91,30 @@ public class GraphTests
     }
 
     [Fact]
+    public void View_TallCurve_FocusesOnRootsAndExtrema()
+    {
+        // y = x³ − 3x: nghiệm 0, ±√3; cực trị (−1; 2), (1; −2). Trước đây khung y tới ±800.
+        var cubic = GraphPlot.Build(Data("""{"op":"add","args":[{"op":"pow","args":[{"v":"x"},{"n":3}]},{"op":"mul","args":[{"n":-3},{"v":"x"}]}]}"""), 1.5)!.View;
+        Assert.InRange(cubic.X0, -6, -2.5);
+        Assert.InRange(cubic.X1, 2.5, 6);
+        Assert.True(cubic.Y0 < -2 && cubic.Y1 > 2 && cubic.Y1 < 6, $"y {cubic.Y0}..{cubic.Y1}");
+
+        // y = x⁴ − 2x²: cực tiểu (±1; −1), cực đại (0; 0).
+        var quartic = GraphPlot.Build(Data("""{"op":"add","args":[{"op":"pow","args":[{"v":"x"},{"n":4}]},{"op":"mul","args":[{"n":-2},{"op":"pow","args":[{"v":"x"},{"n":2}]}]}]}"""), 1.5)!.View;
+        Assert.InRange(quartic.X1, 2, 6);
+        Assert.True(quartic.Y0 < -1 && quartic.Y1 < 6, $"y {quartic.Y0}..{quartic.Y1}");
+
+        // y = eˣ: không nghiệm, không cực trị → quanh giao trục tung (0; 1).
+        var exp = GraphPlot.Build(Data("""{"op":"exp","args":[{"v":"x"}]}"""), 1.5)!.View;
+        Assert.True(exp.X0 <= -2 && exp.X1 >= 2 && exp.X1 < 6 && exp.Y1 > 1 && exp.Y1 < 10, $"{exp}");
+
+        // Phân thức vừa khung: giữ cách cũ (không bị co quanh nghiệm x = −1).
+        var frac = GraphPlot.Build(Data(Inverse), 1.5)!.View;
+        Assert.Equal(-10, frac.X0, 6);
+        Assert.Equal(10, frac.X1, 6);
+    }
+
+    [Fact]
     public void View_IsSquareWhenItFits_AndCoversPoints()
     {
         var circle = GraphPlot.Build(Data(Half(1), Half(-1)), 1.5)!.View;
@@ -102,8 +126,6 @@ public class GraphTests
         Assert.True(withLine.Width > 20);
         Assert.Equal(withLine.Width / 1.5, withLine.Height, 6);
 
-        var cube = GraphPlot.Build(Data("""{"op":"pow","args":[{"v":"x"},{"n":3}]}"""), 1.5)!.View;
-        Assert.True(cube.Height > cube.Width / 1.5, "x³ cao hơn khung 1:1: tự co trục y");
 
         var data = Data(X);
         data.Points.Add([30, 30]);
