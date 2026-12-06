@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         host.Children.Add(BuildEmptyHint()); // dưới lớp nét đang vẽ: nét đầu tiên đè lên gợi ý
         host.Children.Add(_overlay);
         host.Children.Add(BuildAiLayer());
-        host.SizeChanged += (_, _) => PositionAiLayer();
+        host.SizeChanged += (_, _) => { PositionAiLayer(); PlaceDock(); };
         host.Children.Add(BuildZoomSlider());
         host.Children.Add(BuildSidebar());
         host.Children.Add(BuildToast());
@@ -215,8 +215,8 @@ public sealed partial class MainWindow
             Width = 52, FontSize = 14, FontFamily = Tok.Mono, Foreground = Tok.Ink,
             TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
-        var zoomOut = Ui.Btn(Ui.Text("−", 18, Tok.Ink), 40, 40, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
-        var zoomIn = Ui.Btn(Ui.Text("+", 18, Tok.Ink), 40, 40, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
+        var zoomOut = Ui.Btn(Ui.Text("−", 18, Tok.Ink), 44, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
+        var zoomIn = Ui.Btn(Ui.Text("+", 18, Tok.Ink), 44, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
         zoomOut.Click += (_, _) => ZoomBy(1 / 1.25);
         zoomIn.Click += (_, _) => ZoomBy(1.25);
         Loc(() => { Tip(zoomOut, L.T("zoomOut")); Tip(zoomIn, L.T("zoomIn")); });
@@ -231,7 +231,7 @@ public sealed partial class MainWindow
         Loc(() => Tip(fit, L.T("fitTip")));
         right.Children.Add(fit);
 
-        var lang = LangGroup(36, 40);
+        var lang = LangGroup(44, 44); // 44 = cỡ chạm tối thiểu, cả với ngón tay trên màn tương tác
         lang.Margin = new Thickness(4, 0, 0, 0);
         Loc(() => AutomationProperties.SetName(lang, L.T("lang")));
         right.Children.Add(lang);
@@ -273,7 +273,7 @@ public sealed partial class MainWindow
             bool on = vi == L.Vi;
             b.Background = on ? Tok.Surface : Tok.Transparent;
             var t = (TextBlock)b.Content;
-            t.FontWeight = on ? FontWeights.Bold : FontWeights.SemiBold;
+            t.FontWeight = FontWeights.SemiBold; // đang chọn: nền trắng + chữ đậm màu, không cần thêm Bold
             t.Foreground = on ? Tok.Ink : Tok.InkSoft;
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
         }
@@ -386,6 +386,7 @@ public sealed partial class MainWindow
         _toolbar = new Border
         {
             Background = Tok.Chrome,
+            BorderBrush = Tok.ChromeLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(26),
             Padding = new Thickness(4),
             Child = bar,
@@ -424,6 +425,7 @@ public sealed partial class MainWindow
         {
             Width = width,
             Background = Tok.Surface,
+            BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1), // máy chiếu làm nhạt bóng đổ: viền giữ mép
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 0, 12),
@@ -574,7 +576,7 @@ public sealed partial class MainWindow
                 : new Ellipse { Width = d, Height = d, Fill = new SolidColorBrush(Ui.ParseHex(_color)) });
             face.Children.Add(new TextBlock
             {
-                Text = $"{pt} pt", FontSize = 11, FontFamily = Tok.Mono, Foreground = Tok.InkSoft,
+                Text = $"{pt} pt", FontSize = 12, FontFamily = Tok.Mono, Foreground = Tok.InkSoft,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
             var chip = new Border
@@ -684,17 +686,22 @@ public sealed partial class MainWindow
         },
     };
 
-    /// <summary>Đóng bảng màu / menu Thêm. true nếu có cái để đóng.</summary>
-    private bool CloseFlyouts()
+    /// <summary>
+    /// Đóng bảng màu / menu Thêm. true nếu có cái để đóng.
+    /// toTrigger (Esc): focus về nút đã mở nó để người dùng bàn phím không mất chỗ; còn lại về canvas.
+    /// </summary>
+    private bool CloseFlyouts(bool toTrigger = false)
     {
         if (!FlyoutOpen) return false;
         // Ẩn panel đang giữ focus → WinUI đẩy focus về nút đầu tiên (nút "−" topbar); trả về canvas.
         bool hadFocus = FocusWithin(_styleFlyout) || FocusWithin(_moreMenu);
+        var trigger = _styleFlyout.Visibility == Visibility.Visible ? _styleBtn : _moreBtn;
         _styleFlyout.Visibility = Visibility.Collapsed;
         _moreMenu.Visibility = Visibility.Collapsed;
         _styleBtn.Background = Tok.Transparent;
         _moreBtn.Background = Tok.Transparent;
-        if (hadFocus) _overlay.Focus(FocusState.Programmatic);
+        if (hadFocus && toTrigger) trigger.Focus(FocusState.Keyboard);
+        else if (hadFocus) _overlay.Focus(FocusState.Programmatic);
         WakeToolbar();
         return true;
     }
@@ -714,6 +721,7 @@ public sealed partial class MainWindow
         _toast = new Border
         {
             Background = Tok.ToastBg,
+            BorderBrush = Tok.ChromeLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,

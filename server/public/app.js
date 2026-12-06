@@ -503,7 +503,7 @@ $("moreMenu").addEventListener("keydown", (ev) => {
   items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
 });
 
-const AI = { "ai-r": "aiRecognize", "ai-s": "aiSolve", "ai-g": "ai3d" };
+const AI = { "ai-r": "aiRecognize", "ai-s": "aiSolve", "ai-k": "ai3d" };
 function runAction(act) {
   closePopups();
   if (AI[act]) return toast(t("toastAi", t(AI[act])), "", 3000);
@@ -761,7 +761,7 @@ function buildHelp() {
     ["gView", [K("hPan", `Space+${t("kDrag")}`, t("kRmb")), K("hZoom", `Ctrl+${t("kScroll")}`), K("fit", "Shift+1"), K("reset", "Shift+0"), K("present", "F")]],
     ["gBoard", [K("newBoard", "Ctrl+N"), K("hSaveNow", "Ctrl+S"), K("exportPng", "Ctrl+E"), K("boardList", "Ctrl+B"), K("hRenameIn", "F2"), K("hDeleteIn", "Del")]],
     ["gHistory", [K("undo", "Ctrl+Z"), K("redo", "Ctrl+Y", "Ctrl+Shift+Z")]],
-    ["aiSoon", [K("aiRecognize", "R"), K("aiSolve", "S"), K("ai3d", "G")], true],
+    ["aiSoon", [K("aiRecognize", "R"), K("aiSolve", "S"), K("ai3d", "K")], true],
     ["gSystem", [K("shortcuts", "F1", "?"), K("hCloseDlg", "Esc")]],
   ];
   const grid = $("helpGrid");
@@ -864,7 +864,7 @@ window.addEventListener("keydown", (ev) => {
     case "F1": case "?": ev.preventDefault(); openHelp(); break;
     case "r": case "R": runAction("ai-r"); break;
     case "s": case "S": runAction("ai-s"); break;
-    case "g": case "G": runAction("ai-g"); break;
+    case "k": case "K": runAction("ai-k"); break; // cùng phím với bản Windows
     case "!": viewFit(); break; // Shift+1 trên bàn phím US
     case ")": viewReset(); break; // Shift+0
     case "1": if (ev.shiftKey) viewFit(); break;

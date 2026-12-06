@@ -228,7 +228,7 @@ kbd { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
 }
 .size[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .size i { border-radius: 999px; }
-.size small { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+.size small { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
 
 .menu { right: 32px; width: 288px; padding: 8px; display: flex; flex-direction: column; }
 .menu button {

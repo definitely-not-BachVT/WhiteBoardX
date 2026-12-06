@@ -128,7 +128,19 @@ public sealed partial class MainWindow
         _search.Text = "";
         RenderBoardList();
         _sidebar.Visibility = Visibility.Visible;
+        PlaceDock();
         _focusRow?.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>
+    /// Danh sách bảng mở: dời thanh công cụ vào giữa phần bảng còn lại để không đè hàng cuối danh sách.
+    /// Cửa sổ hẹp không đủ chỗ thì giữ ở giữa: dời nửa chừng vẫn đè danh sách mà còn che thêm thanh zoom.
+    /// </summary>
+    private void PlaceDock()
+    {
+        bool room = _canvasHost.ActualWidth - _sidebar.Width >= _toolbar.ActualWidth + 16;
+        double inset = _sidebar.Visibility == Visibility.Visible && room ? _sidebar.Width : 0;
+        _dock.Margin = new Thickness(inset, 0, 0, 24);
     }
 
     private bool CloseSidebar()
@@ -136,6 +148,7 @@ public sealed partial class MainWindow
         if (_sidebar.Visibility != Visibility.Visible) return false;
         _confirmId = _renameId = null;
         _sidebar.Visibility = Visibility.Collapsed;
+        PlaceDock();
         _overlay.Focus(FocusState.Programmatic);
         return true;
     }
@@ -289,7 +302,7 @@ public sealed partial class MainWindow
     {
         var text = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = Tok.Ink };
         text.Inlines.Add(new Run { Text = L.T("confirmDel1") });
-        text.Inlines.Add(new Run { Text = $"“{b.Name}”", FontWeight = FontWeights.Bold });
+        text.Inlines.Add(new Run { Text = $"“{b.Name}”", FontWeight = FontWeights.SemiBold });
         text.Inlines.Add(new Run { Text = L.T("confirmDel2") });
 
         var cancel = Ui.Btn(Ui.Text(L.T("cancel"), 14, Tok.Ink, FontWeights.SemiBold), 0, 44, 8, Tok.Surface, Tok.Subtle, Tok.Ink);
@@ -445,14 +458,14 @@ public sealed partial class MainWindow
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = Ui.Text(L.T("shortcuts"), 24, Tok.Ink, FontWeights.Bold);
+        var title = Ui.Text(L.T("shortcuts"), 24, Tok.Ink, FontWeights.SemiBold);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var sub = Ui.Text(L.T("scSub"), 14, Tok.InkSoft);
         sub.TextWrapping = TextWrapping.Wrap;
         header.Children.Add(new StackPanel { Children = { title, sub } });
 
         _langButtons.RemoveAll(x => x.Btn.Tag as string == "modal");
-        var lang = LangGroup(38, 44);
+        var lang = LangGroup(44, 44);
         foreach (var (b, _) in _langButtons.TakeLast(2)) b.Tag = "modal";
         Grid.SetColumn(lang, 1);
         header.Children.Add(lang);
@@ -498,7 +511,7 @@ public sealed partial class MainWindow
             var section = new StackPanel { Spacing = 2 };
             var h = new TextBlock
             {
-                Text = gTitle.ToUpper(CultureInfo.CurrentCulture), FontSize = 12, FontWeight = FontWeights.Bold,
+                Text = gTitle.ToUpper(CultureInfo.CurrentCulture), FontSize = 12, FontWeight = FontWeights.SemiBold,
                 CharacterSpacing = 50, Foreground = muted ? Tok.InkSoft : Tok.Accent, Margin = new Thickness(0, 0, 0, 6),
             };
             AutomationProperties.SetHeadingLevel(h, AutomationHeadingLevel.Level3);
