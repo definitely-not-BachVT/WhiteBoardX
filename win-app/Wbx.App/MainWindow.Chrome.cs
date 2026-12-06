@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         host.Children.Add(BuildEmptyHint()); // dưới lớp nét đang vẽ: nét đầu tiên đè lên gợi ý
         host.Children.Add(_overlay);
         host.Children.Add(BuildAiLayer());
-        host.SizeChanged += (_, _) => PositionAiLayer();
+        host.SizeChanged += (_, _) => { PositionAiLayer(); PlaceDock(); };
         host.Children.Add(BuildZoomSlider());
         host.Children.Add(BuildSidebar());
         host.Children.Add(BuildToast());
@@ -686,17 +686,22 @@ public sealed partial class MainWindow
         },
     };
 
-    /// <summary>Đóng bảng màu / menu Thêm. true nếu có cái để đóng.</summary>
-    private bool CloseFlyouts()
+    /// <summary>
+    /// Đóng bảng màu / menu Thêm. true nếu có cái để đóng.
+    /// toTrigger (Esc): focus về nút đã mở nó để người dùng bàn phím không mất chỗ; còn lại về canvas.
+    /// </summary>
+    private bool CloseFlyouts(bool toTrigger = false)
     {
         if (!FlyoutOpen) return false;
         // Ẩn panel đang giữ focus → WinUI đẩy focus về nút đầu tiên (nút "−" topbar); trả về canvas.
         bool hadFocus = FocusWithin(_styleFlyout) || FocusWithin(_moreMenu);
+        var trigger = _styleFlyout.Visibility == Visibility.Visible ? _styleBtn : _moreBtn;
         _styleFlyout.Visibility = Visibility.Collapsed;
         _moreMenu.Visibility = Visibility.Collapsed;
         _styleBtn.Background = Tok.Transparent;
         _moreBtn.Background = Tok.Transparent;
-        if (hadFocus) _overlay.Focus(FocusState.Programmatic);
+        if (hadFocus && toTrigger) trigger.Focus(FocusState.Keyboard);
+        else if (hadFocus) _overlay.Focus(FocusState.Programmatic);
         WakeToolbar();
         return true;
     }

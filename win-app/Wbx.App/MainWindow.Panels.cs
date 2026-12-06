@@ -128,7 +128,19 @@ public sealed partial class MainWindow
         _search.Text = "";
         RenderBoardList();
         _sidebar.Visibility = Visibility.Visible;
+        PlaceDock();
         _focusRow?.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>
+    /// Danh sách bảng mở: dời thanh công cụ vào giữa phần bảng còn lại để không đè hàng cuối danh sách.
+    /// Cửa sổ hẹp không đủ chỗ thì giữ ở giữa: dời nửa chừng vẫn đè danh sách mà còn che thêm thanh zoom.
+    /// </summary>
+    private void PlaceDock()
+    {
+        bool room = _canvasHost.ActualWidth - _sidebar.Width >= _toolbar.ActualWidth + 16;
+        double inset = _sidebar.Visibility == Visibility.Visible && room ? _sidebar.Width : 0;
+        _dock.Margin = new Thickness(inset, 0, 0, 24);
     }
 
     private bool CloseSidebar()
@@ -136,6 +148,7 @@ public sealed partial class MainWindow
         if (_sidebar.Visibility != Visibility.Visible) return false;
         _confirmId = _renameId = null;
         _sidebar.Visibility = Visibility.Collapsed;
+        PlaceDock();
         _overlay.Focus(FocusState.Programmatic);
         return true;
     }

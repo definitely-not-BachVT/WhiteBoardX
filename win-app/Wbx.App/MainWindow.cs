@@ -647,7 +647,7 @@ public sealed partial class MainWindow : Window
     private void HandleEscape()
     {
         if (CloseShortcuts()) return;
-        if (CloseFlyouts()) return;
+        if (CloseFlyouts(toTrigger: true)) return;
         if (CloseAi()) return;
         if (CancelListEdit()) return;
         if (CloseSidebar()) return;
