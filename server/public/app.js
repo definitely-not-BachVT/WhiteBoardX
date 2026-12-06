@@ -147,7 +147,7 @@ function updateCursorSize() {
   penCursor.toggleAttribute("data-eraser", tool === "eraser");
 }
 overlay.addEventListener("pointermove", (ev) => {
-  penCursor.style.display = "block";
+  penCursor.style.display = tool === "hand" ? "none" : "block";
   const r = wrap.getBoundingClientRect();
   penCursor.style.transform = `translate(${ev.clientX - r.left}px, ${ev.clientY - r.top}px)`;
 });
@@ -159,7 +159,7 @@ let panStart = null;
 let spaceDown = false;
 
 wrap.addEventListener("pointerdown", (ev) => {
-  if (spaceDown || ev.button === 2) {
+  if (spaceDown || ev.button === 2 || (tool === "hand" && ev.target === overlay)) {
     panning = true;
     panStart = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y };
     wrap.setPointerCapture(ev.pointerId);
@@ -180,7 +180,7 @@ wrap.addEventListener("pointermove", (ev) => {
 wrap.addEventListener("pointerup", () => {
   if (panning) {
     panning = false;
-    overlay.style.cursor = spaceDown ? "grab" : "";
+    overlay.style.cursor = restCursor();
     return;
   }
   endStroke();
@@ -413,9 +413,15 @@ function exportPng() {
 // ---------------- Công cụ / màu / cỡ ----------------
 function setTool(next) {
   tool = next;
+  if (tool === "hand") penCursor.style.display = "none";
+  if (!panning) overlay.style.cursor = restCursor();
   for (const b of document.querySelectorAll(".tb[data-tool]"))
     b.setAttribute("aria-pressed", String(b.dataset.tool === next));
   updateCursorSize();
+}
+/** Con trỏ khi không kéo: bàn tay với công cụ Hand hoặc khi giữ Space. */
+function restCursor() {
+  return spaceDown || tool === "hand" ? "grab" : "";
 }
 function setColor(c) {
   color = c;
@@ -454,7 +460,7 @@ function buildStyleFlyout() {
     b.dataset.color = hex;
     b.setAttribute("aria-label", t(key));
     b.innerHTML = `<span style="background:${hex}"><svg class="ic sm"><use href="#i-check"/></svg></span>`;
-    b.addEventListener("click", () => { setColor(hex); if (tool === "eraser") setTool("pen"); closePopups(); });
+    b.addEventListener("click", () => { setColor(hex); if (tool === "eraser" || tool === "hand") setTool("pen"); closePopups(); });
     sw.appendChild(b);
   }
   const sz = $("sizes");
@@ -467,7 +473,7 @@ function buildStyleFlyout() {
     b.setAttribute("aria-label", t("sizeN", pt));
     const d = 2 + pt * 2;
     b.innerHTML = `<i style="width:${d}px;height:${d}px"></i><small>${pt} pt</small>`;
-    b.addEventListener("click", () => { setWidth(pt); closePopups(); });
+    b.addEventListener("click", () => { setWidth(pt); if (tool === "hand") setTool("pen"); closePopups(); });
     sz.appendChild(b);
   }
   setColor(color);
@@ -757,7 +763,7 @@ $("sidebar").addEventListener("keydown", (ev) => {
 function buildHelp() {
   const K = (label, ...alts) => [label, alts];
   const groups = [
-    ["gTools", [K("toolPen", "P"), K("toolHl", "H"), K("toolEraser", "E"), K("hColorSize", "M"), K("hSize", "[", "]")]],
+    ["gTools", [K("toolHand", "Q"), K("toolPen", "P"), K("toolHl", "H"), K("toolEraser", "E"), K("hColorSize", "M"), K("hSize", "[", "]")]],
     ["gView", [K("hPan", `Space+${t("kDrag")}`, t("kRmb")), K("hZoom", `Ctrl+${t("kScroll")}`), K("fit", "Shift+1"), K("reset", "Shift+0"), K("present", "F")]],
     ["gBoard", [K("newBoard", "Ctrl+N"), K("hSaveNow", "Ctrl+S"), K("exportPng", "Ctrl+E"), K("boardList", "Ctrl+B"), K("hRenameIn", "F2"), K("hDeleteIn", "Del")]],
     ["gHistory", [K("undo", "Ctrl+Z"), K("redo", "Ctrl+Y", "Ctrl+Shift+Z")]],
@@ -854,6 +860,7 @@ window.addEventListener("keydown", (ev) => {
   if (!$("sidebar").hidden && $("sidebar").contains(ev.target)) return; // sidebar tự xử lý phím
   if (ev.altKey) return;
   switch (k) {
+    case "q": case "Q": setTool("hand"); break; // cùng phím với bản Windows
     case "p": case "P": setTool("pen"); break;
     case "h": case "H": setTool("highlighter"); break;
     case "e": case "E": setTool("eraser"); break;
@@ -880,7 +887,7 @@ window.addEventListener("keyup", (ev) => {
   if (ev.key === " " && spaceDown) {
     ev.preventDefault(); // không để Space "bấm" nút toolbar đang focus
     spaceDown = false;
-    if (!panning) overlay.style.cursor = "";
+    if (!panning) overlay.style.cursor = restCursor();
   }
 });
 

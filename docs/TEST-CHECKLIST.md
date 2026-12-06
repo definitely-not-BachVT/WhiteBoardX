@@ -45,4 +45,4 @@
 | 15 | Vẽ, lưu, đổi tên/xoá bảng; hai tab cùng bảng (gộp khi 409); nét có dày lên quá mức khi zoom không | |
 
 ## Đã biết, không cần báo lại
-Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa thức bậc 3/4; `dy/dx` giải sai ý; web chưa có AI, Select, Hand.
+Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa thức bậc 3/4; `dy/dx` giải sai ý; web chưa có AI, Select.

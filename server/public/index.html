@@ -10,6 +10,7 @@
   <!-- Icon 24×24, stroke currentColor (artboard 04) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 11V4.5a1.5 1.5 0 0 1 3 0V11 M14 11V6.5a1.5 1.5 0 0 1 3 0V13 M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2c-2 0-3.5-.8-4.7-2.3L4.2 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5V13"/></symbol>
       <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z M13.5 7.5l3 3"/></symbol>
       <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5L11 18H6v-5z M6 18l-2 2 M11.5 7.5l5 5 M13 21h7"/></symbol>
       <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8 20h12 M5.4 13.6l8.2-8.2a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L10 19H8.4l-3-3a1.7 1.7 0 0 1 0-2.4z M9.5 9.5l5 5"/></symbol>
@@ -84,6 +85,8 @@
         </div>
 
         <div class="toolbar" id="toolbar" role="toolbar" data-i18n-aria="tools">
+          <button type="button" class="tb" data-tool="hand" data-i18n-aria="toolHand"><svg class="ic"><use href="#i-hand"/></svg></button>
+          <span class="tb-sep"></span>
           <button type="button" class="tb" data-tool="pen" data-i18n-aria="toolPen"><svg class="ic"><use href="#i-pen"/></svg></button>
           <button type="button" class="tb" data-tool="highlighter" data-i18n-aria="toolHl"><svg class="ic"><use href="#i-highlighter"/></svg></button>
           <button type="button" class="tb" data-tool="eraser" data-i18n-aria="toolEraser"><svg class="ic"><use href="#i-eraser"/></svg></button>
