@@ -274,6 +274,10 @@ public sealed partial class MainWindow
         if (twice) EditSelected();
     }
 
+    /// <summary>Khung object đang chọn (công thức, khối 3D, đồ thị), hoặc null.</summary>
+    private Rect2? SelectedBounds() =>
+        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? BoardObjects.Bounds(obj) : null;
+
     private LatexProps? SelectedProps() =>
         _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? LatexObject.Read(obj) : null;
 
@@ -290,7 +294,6 @@ public sealed partial class MainWindow
             props.LatexCompute = "";
             props.Edited = true;
             (props.Result, props.ResultWidth, props.ResultHeight) = (null, 0, 0); // kết quả cũ không còn đúng
-            (props.Graph, props.GraphWidth, props.GraphHeight) = (null, 0, 0);
             (props.Table, props.TableWidth, props.TableHeight) = (null, 0, 0);
             if (_engine.UpdateObject(LatexObject.Create(id, props))) ScheduleSave();
             MarkFrame();
@@ -379,11 +382,12 @@ public sealed partial class MainWindow
     {
         var props = SelectedProps();
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
+        if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
         if (props is null) _selectedId = null;
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
         bool busy = _solving?.Id == _selectedId;
-        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result, props.Graph is { } g ? string.Join(',', g.Params) + g.Curves.Count : "", props.Table?.Derivative);
+        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result, props.Table?.Derivative);
         bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
         if (changed)
         {
@@ -397,24 +401,15 @@ public sealed partial class MainWindow
             }
             else
             {
-                var buttons = Row(
+                _objectBar.Child = Row(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
                     CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
                     CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
-                if (props.Graph is { Params.Count: > 0 } graph)
-                {
-                    var stack = new StackPanel();
-                    stack.Children.Add(buttons);
-                    stack.Children.Add(ParamSliders(_selectedId!, graph));
-                    _objectBar.Child = stack;
-                }
-                else _objectBar.Child = buttons;
             }
             // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái, kết quả và đồ thị qua thanh này.
             var name = busy ? L.T("solving") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
-            if (!busy && props.Graph is { } drawn) name += ". " + DescribeGraph(drawn);
             if (!busy && props.Table is { } table) name += ". " + DescribeTable(table);
             AutomationProperties.SetName(_objectBar, name);
         }
@@ -497,8 +492,7 @@ public sealed partial class MainWindow
         if (_editor.Visibility == Visibility.Visible) PlaceBeside(_editor, _editorAnchor);
         if (_aiCard.Visibility == Visibility.Visible && _rec is not null) PlaceBeside(_aiCard, _rec.Selection.Bounds);
         if (_objectBar.Visibility != Visibility.Visible) return;
-        if (SelectedProps() is { } p) PlaceAbove(_objectBar, LatexObject.Bounds(p));
-        else if (SelectedSolid() is { } solid) PlaceAbove(_objectBar, SolidObject.Bounds(solid));
+        if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
         else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
     }
 
@@ -544,11 +538,11 @@ public sealed partial class MainWindow
         foreach (var obj in objects)
         {
             if (SolidObject.Read(obj) is { } solid) SolidRenderer.Draw(s, obj.Id, solid);
+            if (GraphObject.Read(obj) is { } graph) GraphRenderer.Draw(s, obj.Id, graph);
             if (LatexObject.Read(obj) is not { Width: > 0, Height: > 0 } p) continue;
             MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
             if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
                 MathRenderer.Draw(s, p.Result!, new Rect(r.X0, r.Y0, r.Width, r.Height), Tok.C(0xFF1D5BD6));
-            GraphRenderer.Draw(s, obj.Id, p);
             DrawTable(s, p);
         }
     }
@@ -569,8 +563,7 @@ public sealed partial class MainWindow
         if (_selStart is not null) Region(_selRect, dash: true);
         if (_rec is not null) Region(_rec.Selection.Bounds.Inflate(10 / _scale), dash: true);
         if (_pickFrom is not null) Region(_pickArea, dash: true);
-        if (SelectedProps() is { } p) Region(Dragged(LatexObject.Bounds(p)).Inflate(6 / _scale), dash: false);
-        else if (SelectedSolid() is { } solid) Region(Dragged(SolidObject.Bounds(solid)).Inflate(6 / _scale), dash: false);
+        if (SelectedBounds() is { } b) Region(Dragged(b).Inflate(6 / _scale), dash: false);
         else if (_pick is { } pick) Region(Dragged(pick.Bounds).Inflate(6 / _scale), dash: false);
     }
 }

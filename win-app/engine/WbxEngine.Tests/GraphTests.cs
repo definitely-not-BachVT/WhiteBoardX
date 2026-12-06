@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WbxEngine.Board;
 using WbxEngine.Graph;
+using WbxEngine.Ink;
 using Xunit;
 
 namespace WbxEngine.Tests;
@@ -147,24 +148,75 @@ public class GraphTests
     [InlineData(0, 1)]
     public void NiceStep_Is125(double raw, double want) => Assert.Equal(want, GraphPlot.NiceStep(raw), 9);
 
-    [Fact]
-    public void Graph_RoundTripsThroughBoardProps_AndExtendsBounds()
+    private static GraphData Sample() => new()
     {
-        var props = new LatexProps
-        {
-            Latex = "y=ax", X = 10, Y = 20, Width = 100, Height = 40,
-            Graph = new GraphData { Curves = [new GraphCurve { Y = J(Inverse) }, new GraphCurve { Row = 1, X = 2 }],
-                                    Params = ["a"], Points = [[1, 2]], Values = { ["a"] = 3 } },
-            GraphWidth = 300, GraphHeight = 200,
-        };
-        var read = LatexObject.Read(LatexObject.Create("o1", props))!;
-        Assert.NotNull(GraphExpr.TryParse(read.Graph!.Curves[0].Y));
+        Curves = [new GraphCurve { Y = J(Inverse) }, new GraphCurve { Row = 1, X = 2 }],
+        Params = ["a"], Points = [[1, 2]], Values = { ["a"] = 3 },
+    };
+
+    [Fact]
+    public void GraphObject_RoundTripsThroughBoardJson()
+    {
+        var props = new GraphProps { Graph = Sample(), X = 10, Y = 20, Width = 300, Height = 200, SourceId = "f1" };
+        var doc = new BoardDocument { Objects = [GraphObject.Create("g1", props)] };
+        var read = GraphObject.Read(BoardJson.Deserialize(BoardJson.Serialize(doc))!.Objects[0])!;
+        Assert.NotNull(GraphExpr.TryParse(read.Graph.Curves[0].Y));
         Assert.Equal(2, read.Graph.Curves[1].X);
         Assert.Equal(3, read.Graph.ValueOf("a"));
         Assert.Equal([1.0, 2.0], read.Graph.Points[0]);
-        var bounds = LatexObject.Bounds(read);
-        Assert.Equal(10 + 100 + LatexObject.GraphGap + 300, bounds.X1, 9);
-        Assert.Equal(220, bounds.Y1, 9);
-        Assert.Null(LatexObject.GraphArea(new LatexProps { Latex = "x" }));
+        Assert.Equal("f1", read.SourceId);
+        Assert.Equal(new Rect2(10, 20, 310, 220), GraphObject.Bounds(read));
+    }
+
+    [Theory]
+    [InlineData("width", "0")]
+    [InlineData("height", "1e9")]
+    [InlineData("x", "\"NaN\"")]
+    [InlineData("graph", "null")]
+    [InlineData("graph", "{\"curves\":null}")]
+    [InlineData("graph", "{\"curves\":[null]}")]
+    public void GraphObject_RejectsBrokenProps(string key, string json)
+    {
+        var obj = GraphObject.Create("g1", new GraphProps { Graph = Sample(), Width = 300, Height = 200 });
+        obj.Props[key] = JsonDocument.Parse(json).RootElement.Clone();
+        Assert.Null(GraphObject.Read(obj));
+        Assert.Null(BoardObjects.Bounds(obj));
+    }
+
+    [Fact]
+    public void Split_MovesOldEmbeddedGraphIntoOwnObjectAtSamePlace()
+    {
+        var old = new LatexProps
+        {
+            Latex = "y=ax", X = 10, Y = 20, Width = 100, Height = 40, Graph = Sample(), GraphWidth = 300, GraphHeight = 200,
+        };
+        var other = GraphObject.Create("g0", new GraphProps { Graph = Sample(), Width = 1, Height = 1 });
+        var split = GraphObject.Split([LatexObject.Create("f1", old), other]);
+        Assert.Equal(["f1", "f1-graph", "g0"], split.Select(o => o.Id));
+        var formula = LatexObject.Read(split[0])!;
+        Assert.Null(formula.Graph);
+        Assert.Equal(new Rect2(10, 20, 110, 60), LatexObject.Bounds(formula)); // công thức không còn ôm đồ thị
+        var graph = GraphObject.Read(split[1])!;
+        Assert.Equal(new Rect2(10 + 100 + LatexObject.GraphGap, 20, 10 + 100 + LatexObject.GraphGap + 300, 220), GraphObject.Bounds(graph));
+        Assert.Equal("f1", graph.SourceId);
+        Assert.Equal(3, graph.Graph.ValueOf("a"));
+        Assert.Equal(split.Select(o => o.Id), GraphObject.Split(split).Select(o => o.Id)); // tách lần nữa không đổi gì
+    }
+
+    [Fact]
+    public void GraphObject_MovesWithoutItsFormula_OneUndoStep()
+    {
+        var engine = new InkEngine();
+        var formula = LatexObject.Create("f1", new LatexProps { Latex = "y=x", X = 0, Y = 0, Width = 100, Height = 40 });
+        engine.Load([], [formula]);
+        Assert.True(engine.AddObject(GraphObject.Create("g1", new GraphProps { Graph = Sample(), X = 200, Y = 0, Width = 300, Height = 200, SourceId = "f1" })));
+        var sel = BoardSelection.At(engine.Strokes, engine.Objects, 350, 100, 4)!;
+        Assert.Equal(["g1"], sel.ObjectIds);
+        engine.Move(sel, 40, 60);
+        Assert.Equal((240.0, 60.0), (GraphObject.Read(engine.Objects[1])!.X, GraphObject.Read(engine.Objects[1])!.Y));
+        Assert.Equal(0, LatexObject.Read(engine.Objects[0])!.X);
+        Assert.True(engine.Undo());
+        Assert.True(engine.Undo());
+        Assert.Single(engine.Objects);
     }
 }
