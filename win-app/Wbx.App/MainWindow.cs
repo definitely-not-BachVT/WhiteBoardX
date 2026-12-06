@@ -76,6 +76,7 @@ public sealed partial class MainWindow : Window
         _store = store;
         Title = "WhiteBoardX";
         AppWindow.Resize(new SizeInt32(1280, 800));
+        LimitWindowSize();
 
         _committed = new CanvasControl { IsHitTestVisible = false };
         _overlay = new CanvasControl { IsTabStop = true }; // WinUI3 không có Focusable (UWP)

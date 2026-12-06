@@ -98,6 +98,7 @@ public sealed partial class MainWindow
     // ---------------- Thanh trượt zoom (góc dưới-phải) ----------------
 
     private Slider _zoomSlider = null!;
+    private Border _zoomBox = null!;
     private TextBlock _zoomSliderLabel = null!;
     private bool _syncingSlider;
 
@@ -119,7 +120,7 @@ public sealed partial class MainWindow
             TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
         };
         Loc(() => AutomationProperties.SetName(_zoomSlider, L.T("zoom")));
-        var box = new Border
+        var box = _zoomBox = new Border
         {
             Background = Tok.Surface, BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 0, 12, 0), Height = 40,
@@ -603,8 +604,12 @@ public sealed partial class MainWindow
         p.Children.Add(MenuHeader(L.T("system")));
         p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));
         p.Children.Add(MenuItem(Ico.Fullscreen, L.T("fullscreen"), "F", Tok.Ink, TogglePresentation));
-        _moreMenu.Child = p;
+        _moreMenu.Child = MenuScroll(p);
     }
+
+    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu.</summary>
+    private ScrollViewer MenuScroll(UIElement content) =>
+        new() { Content = content, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
 
     private Button MenuItem(string icon, string label, string key, Brush fg, Action act)
     {
