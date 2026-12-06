@@ -378,19 +378,29 @@ public sealed partial class MainWindow
     {
         _modalCard = new Border
         {
-            Width = 880,
+            MaxWidth = 880, // cửa sổ hẹp: co lại, bớt cột (ShortcutColumns) thay vì bị cắt hai bên
             Margin = new Thickness(16),
             Background = Tok.Surface,
             CornerRadius = new CornerRadius(14),
-            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             TabFocusNavigation = KeyboardNavigationMode.Cycle, // Tab không lọt ra sau lớp mờ
         };
         Ui.Elevate(_modalCard, 64);
         _modalLayer = new Grid { Background = Tok.Scrim, Visibility = Visibility.Collapsed, Children = { _modalCard } };
         _modalLayer.Tapped += (_, e) => { if (ReferenceEquals(e.OriginalSource, _modalLayer)) CloseShortcuts(); };
+        _modalLayer.SizeChanged += (_, _) =>
+        {
+            if (_modalLayer.Visibility != Visibility.Visible || _shortcutCols == ShortcutColumns()) return;
+            RenderShortcuts();
+            _modalClose?.Focus(FocusState.Programmatic);
+        };
         return _modalLayer;
     }
+
+    private int _shortcutCols;
+
+    /// <summary>3 cột khi đủ 880 DIP, 2 cột từ 560, hẹp hơn thì 1 cột.</summary>
+    private int ShortcutColumns() => _modalLayer.ActualWidth switch { >= 912 => 3, >= 592 => 2, _ => 1 };
 
     private void ToggleShortcuts()
     {
@@ -422,7 +432,9 @@ public sealed partial class MainWindow
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Ui.Text(L.T("shortcuts"), 24, Tok.Ink, FontWeights.Bold);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        header.Children.Add(new StackPanel { Children = { title, Ui.Text(L.T("scSub"), 14, Tok.InkSoft) } });
+        var sub = Ui.Text(L.T("scSub"), 14, Tok.InkSoft);
+        sub.TextWrapping = TextWrapping.Wrap;
+        header.Children.Add(new StackPanel { Children = { title, sub } });
 
         _langButtons.RemoveAll(x => x.Btn.Tag as string == "modal");
         var lang = LangGroup(38, 44);
@@ -461,10 +473,10 @@ public sealed partial class MainWindow
             (L.T("gSystem"), false, new[] {
                 (L.T("rHelp"), new[] { "F1", "?" }), (L.T("rCloseDlg"), new[] { "Esc" }), (L.T("rQuit"), new[] { "Alt+F4" }) }),
         };
+        int cols = _shortcutCols = ShortcutColumns();
         var body = new Grid { Padding = new Thickness(28, 20, 28, 24), ColumnSpacing = 28, RowSpacing = 24 };
-        for (int c = 0; c < 3; c++) body.ColumnDefinitions.Add(new ColumnDefinition());
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int c = 0; c < cols; c++) body.ColumnDefinitions.Add(new ColumnDefinition());
+        for (int r = 0; r < (groups.Length + cols - 1) / cols; r++) body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (int i = 0; i < groups.Length; i++)
         {
             var (gTitle, muted, rows) = groups[i];
@@ -478,8 +490,8 @@ public sealed partial class MainWindow
             section.Children.Add(h);
             foreach (var (label, combos) in rows)
                 section.Children.Add(ShortcutRow(label, combos));
-            Grid.SetColumn(section, i % 3);
-            Grid.SetRow(section, i / 3);
+            Grid.SetColumn(section, i % cols);
+            Grid.SetRow(section, i / cols);
             body.Children.Add(section);
         }
 
@@ -503,7 +515,14 @@ public sealed partial class MainWindow
             },
         });
         var tv = Ui.Text(L.T("scTv"), 13, Tok.InkSoft);
-        tv.HorizontalAlignment = HorizontalAlignment.Right;
+        tv.HorizontalAlignment = cols == 3 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        if (cols < 3) // hẹp: xuống dòng thay vì đè lên chữ bên trái
+        {
+            footer.RowSpacing = 6;
+            footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(tv, 1);
+        }
         footer.Children.Add(tv);
 
         // Cửa sổ thấp: phần phím tắt cuộn được, tiêu đề và chân hộp thoại luôn thấy.
@@ -550,6 +569,14 @@ public sealed partial class MainWindow
         return row;
     }
 
+    /// <summary>Cửa sổ nhỏ hơn thế thì thanh công cụ (~570 DIP) và các thẻ nổi không còn chỗ.</summary>
+    private void LimitWindowSize()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter p) return;
+        p.PreferredMinimumWidth = 800;
+        p.PreferredMinimumHeight = 600;
+    }
+
     // ---------------- Chế độ trình chiếu (F) ----------------
 
     private bool _presenting;
@@ -582,6 +609,7 @@ public sealed partial class MainWindow
         CloseSidebar();
         _topbar.Visibility = _presenting ? Visibility.Collapsed : Visibility.Visible;
         AppWindow.SetPresenter(_presenting ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
+        if (!_presenting) LimitWindowSize();
 
         // Thanh công cụ rút gọn: công cụ, màu, hoàn tác, thoát (design P0 #7).
         var full = _presenting ? Visibility.Collapsed : Visibility.Visible;
