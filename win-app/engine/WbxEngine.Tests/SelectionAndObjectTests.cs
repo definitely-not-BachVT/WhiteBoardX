@@ -145,6 +145,29 @@ public class SelectionAndObjectTests
     }
 
     [Fact]
+    public void UpdateObjects_OneUndoStep_KeepsLiveStroke()
+    {
+        var engine = Loaded();
+        engine.Load(engine.Strokes.ToList(), [Latex("o1", "x"), Latex("o2", "y"), Latex("o3", "w")]);
+        var live = engine.BeginStroke("live");
+        Assert.False(engine.UpdateObjects([Latex("o1", "z"), Latex("nope")])); // thiếu một: không đổi gì
+        Assert.False(engine.CanUndo);
+
+        Assert.True(engine.UpdateObjects([Latex("o3", "v"), Latex("o1", "z")]));
+        Assert.Equal("z,y,v", string.Join(",", engine.Objects.Select(o => LatexObject.Read(o)!.Latex)));
+        Assert.Same(live, engine.Strokes[^1]);
+        Assert.Single(engine.Strokes, s => s.Id == "live");
+        engine.CancelStroke();
+
+        engine.Undo();
+        Assert.Equal("x,y,w", string.Join(",", engine.Objects.Select(o => LatexObject.Read(o)!.Latex)));
+        Assert.DoesNotContain(engine.Strokes, s => s.Id == "live");
+        Assert.False(engine.CanUndo);
+        engine.Redo();
+        Assert.Equal("z,y,v", string.Join(",", engine.Objects.Select(o => LatexObject.Read(o)!.Latex)));
+    }
+
+    [Fact]
     public void ClearAll_ClearsLoadedContentAndUndoes()
     {
         var engine = Loaded();

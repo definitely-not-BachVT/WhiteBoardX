@@ -240,6 +240,22 @@ public sealed class InkEngine
         }
     }
 
+    /// <summary>Thay nhiều object cùng Id trong một bước hoàn tác. false nếu thiếu object nào (không đổi gì).</summary>
+    public bool UpdateObjects(IReadOnlyList<ObjectJson> updated)
+    {
+        lock (_gate)
+        {
+            var byId = updated.ToDictionary(o => o.Id);
+            if (updated.Count == 0 || byId.Keys.Any(id => !Objects.Any(o => o.Id == id))) return false;
+            var strokes = Strokes.Where(s => s != _live).ToArray(); // kết quả AI có thể về lúc đang vẽ: nét dở không vào lịch sử
+            var objects = Objects.Select(o => byId.GetValueOrDefault(o.Id, o)).ToArray();
+            _undo.Push(new EditCmd(strokes, strokes, Objects.ToArray(), objects));
+            _redo.Clear();
+            Restore(strokes, objects);
+            return true;
+        }
+    }
+
     public bool RemoveObject(string id)
     {
         lock (_gate)

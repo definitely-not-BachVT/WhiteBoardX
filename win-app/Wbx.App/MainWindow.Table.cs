@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         // Cùng tỉ lệ board/cỡ chuẩn với công thức, để chữ trong bảng to tương ứng với chữ đã viết.
         double k = p.Height / MathRenderer.Box(p.Latex).Height * TableScale, pad = 2 * TablePad * 100 * k;
         (p.Table, p.TableWidth, p.TableHeight) = (data, box.Width * k + pad, box.Height * k + pad);
-        if (_engine.UpdateObject(LatexObject.Create(id, p))) ScheduleSave();
+        if (UpdateFormula(id, p)) ScheduleSave();
     }
 
     private static void DrawTable(CanvasDrawingSession s, LatexProps p)

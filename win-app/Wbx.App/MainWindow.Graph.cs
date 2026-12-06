@@ -32,15 +32,16 @@ public sealed partial class MainWindow
     private void ApplyGraph(string id, LatexProps p, AiReply reply)
     {
         var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [] };
+        var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
+        var old = existing is null ? null : GraphObject.Read(existing);
+        foreach (var name in data.Params) // giữ giá trị đã kéo khi vẽ lại cùng tham số; khung tính theo các giá trị này
+            if (old is not null && old.Graph.Values.TryGetValue(name, out double value)) data.Values[name] = value;
         if (data.Curves.Count == 0 || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, AiOp.Graph); return; }
         var v = plot.View;
         data.View = [v.X0, v.Y0, v.X1, v.Y1];
-        var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
         GraphProps graph;
-        if (existing is not null && GraphObject.Read(existing) is { } old)
+        if (existing is not null && old is not null)
         {
-            foreach (var name in data.Params) // giữ giá trị đã kéo khi vẽ lại cùng tham số
-                if (old.Graph.Values.TryGetValue(name, out double value)) data.Values[name] = value;
             (graph = old).Graph = data;
             if (!_engine.UpdateObject(GraphObject.Create(existing.Id, graph))) return;
         }
@@ -60,6 +61,23 @@ public sealed partial class MainWindow
         if (_mode == Mode.Select) _pick = HitAt(new Point(graph.X + graph.Width / 2, graph.Y + graph.Height / 2));
         ScheduleSave();
         MarkFrame();
+    }
+
+    /// <summary>
+    /// Ghi công thức <paramref name="id"/> (kết quả, bảng biến thiên, sửa tay có thể làm khung lớn ra): đồ thị của chính
+    /// công thức này mà bị đè thì đẩy sang phải, cùng một bước hoàn tác. false nếu công thức không còn.
+    /// </summary>
+    private bool UpdateFormula(string id, LatexProps p)
+    {
+        var bounds = LatexObject.Bounds(p);
+        var changed = new List<ObjectJson> { LatexObject.Create(id, p) };
+        foreach (var obj in _engine.Objects)
+            if (GraphObject.Read(obj) is { } g && g.SourceId == id && GraphObject.Bounds(g).Intersects(bounds))
+            {
+                g.X = bounds.X1 + LatexObject.GraphGap;
+                changed.Add(GraphObject.Create(obj.Id, g));
+            }
+        return _engine.UpdateObjects(changed);
     }
 
     /// <summary>Thanh nổi của khối đồ thị: thanh kéo tham số (nếu có) và nút Xoá; trình đọc màn hình đọc các giao điểm.</summary>
