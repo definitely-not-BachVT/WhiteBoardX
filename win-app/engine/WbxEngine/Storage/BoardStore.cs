@@ -56,7 +56,7 @@ public sealed class BoardStore
             if (!IsValidId(id)) continue;
             var doc = Get(id);
             if (doc is null) continue;
-            outSummaries.Add(new BoardSummary(doc.Id, doc.Name, doc.UpdatedAt, doc.Revision, doc.Strokes.Count));
+            outSummaries.Add(new BoardSummary(doc.Id, doc.Name, doc.UpdatedAt, doc.Revision, doc.Strokes.Count, doc.Objects.Count));
         }
         outSummaries.Sort((a, b) => string.CompareOrdinal(b.UpdatedAt, a.UpdatedAt));
         return outSummaries;
@@ -101,7 +101,8 @@ public sealed class BoardStore
     }
 }
 
-public sealed record BoardSummary(string Id, string Name, string UpdatedAt, int Revision, int StrokeCount)
+/// <summary>ObjectCount: công thức, đồ thị, khối 3D — bảng chỉ có những thứ đó không phải bảng trống.</summary>
+public sealed record BoardSummary(string Id, string Name, string UpdatedAt, int Revision, int StrokeCount, int ObjectCount = 0)
 {
     public string UpdatedDisplay =>
         DateTime.TryParse(UpdatedAt, out var dt) ? dt.ToLocalTime().ToString("dd/MM HH:mm") : "—";
