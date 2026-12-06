@@ -698,6 +698,7 @@ public sealed partial class MainWindow
         _toast.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) } : null;
         _toast.Visibility = Visibility.Visible;
         _toast.Opacity = 1;
+        PlaceToast();
         AutomationProperties.SetName(_toast, text);
         if (FrameworkElementAutomationPeer.FromElement(_toast) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
