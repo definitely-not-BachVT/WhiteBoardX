@@ -273,7 +273,7 @@ public sealed partial class MainWindow
             bool on = vi == L.Vi;
             b.Background = on ? Tok.Surface : Tok.Transparent;
             var t = (TextBlock)b.Content;
-            t.FontWeight = on ? FontWeights.Bold : FontWeights.SemiBold;
+            t.FontWeight = FontWeights.SemiBold; // đang chọn: nền trắng + chữ đậm màu, không cần thêm Bold
             t.Foreground = on ? Tok.Ink : Tok.InkSoft;
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
         }
@@ -386,6 +386,7 @@ public sealed partial class MainWindow
         _toolbar = new Border
         {
             Background = Tok.Chrome,
+            BorderBrush = Tok.ChromeLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(26),
             Padding = new Thickness(4),
             Child = bar,
@@ -424,6 +425,7 @@ public sealed partial class MainWindow
         {
             Width = width,
             Background = Tok.Surface,
+            BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1), // máy chiếu làm nhạt bóng đổ: viền giữ mép
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 0, 12),
@@ -574,7 +576,7 @@ public sealed partial class MainWindow
                 : new Ellipse { Width = d, Height = d, Fill = new SolidColorBrush(Ui.ParseHex(_color)) });
             face.Children.Add(new TextBlock
             {
-                Text = $"{pt} pt", FontSize = 11, FontFamily = Tok.Mono, Foreground = Tok.InkSoft,
+                Text = $"{pt} pt", FontSize = 12, FontFamily = Tok.Mono, Foreground = Tok.InkSoft,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
             var chip = new Border
@@ -714,6 +716,7 @@ public sealed partial class MainWindow
         _toast = new Border
         {
             Background = Tok.ToastBg,
+            BorderBrush = Tok.ChromeLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,

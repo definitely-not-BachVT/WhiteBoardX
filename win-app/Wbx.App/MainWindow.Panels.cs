@@ -289,7 +289,7 @@ public sealed partial class MainWindow
     {
         var text = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = Tok.Ink };
         text.Inlines.Add(new Run { Text = L.T("confirmDel1") });
-        text.Inlines.Add(new Run { Text = $"“{b.Name}”", FontWeight = FontWeights.Bold });
+        text.Inlines.Add(new Run { Text = $"“{b.Name}”", FontWeight = FontWeights.SemiBold });
         text.Inlines.Add(new Run { Text = L.T("confirmDel2") });
 
         var cancel = Ui.Btn(Ui.Text(L.T("cancel"), 14, Tok.Ink, FontWeights.SemiBold), 0, 44, 8, Tok.Surface, Tok.Subtle, Tok.Ink);
@@ -445,7 +445,7 @@ public sealed partial class MainWindow
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = Ui.Text(L.T("shortcuts"), 24, Tok.Ink, FontWeights.Bold);
+        var title = Ui.Text(L.T("shortcuts"), 24, Tok.Ink, FontWeights.SemiBold);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var sub = Ui.Text(L.T("scSub"), 14, Tok.InkSoft);
         sub.TextWrapping = TextWrapping.Wrap;
@@ -498,7 +498,7 @@ public sealed partial class MainWindow
             var section = new StackPanel { Spacing = 2 };
             var h = new TextBlock
             {
-                Text = gTitle.ToUpper(CultureInfo.CurrentCulture), FontSize = 12, FontWeight = FontWeights.Bold,
+                Text = gTitle.ToUpper(CultureInfo.CurrentCulture), FontSize = 12, FontWeight = FontWeights.SemiBold,
                 CharacterSpacing = 50, Foreground = muted ? Tok.InkSoft : Tok.Accent, Margin = new Thickness(0, 0, 0, 6),
             };
             AutomationProperties.SetHeadingLevel(h, AutomationHeadingLevel.Level3);
