@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         var host = _canvasHost = new CanvasHost { Background = Tok.PaperB };
         Grid.SetRow(host, 1);
         host.Children.Add(_committed);
+        host.Children.Add(BuildEmptyHint()); // dưới lớp nét đang vẽ: nét đầu tiên đè lên gợi ý
         host.Children.Add(_overlay);
         host.Children.Add(BuildAiLayer());
         host.SizeChanged += (_, _) => PositionAiLayer();
@@ -94,6 +95,43 @@ public sealed partial class MainWindow
         _root.Children.Add(modal);
         return _root;
     }
+
+    // ---------------- Gợi ý bảng trống ----------------
+
+    private StackPanel _emptyHint = null!;
+
+    /// <summary>
+    /// Bảng trống: một câu bắt đầu và ba phím dẫn tới tính năng khó tự khám phá (nhận diện, khối 3D, phím tắt).
+    /// Không nhận chạm (bút vẽ xuyên qua), ẩn ngay khi bảng có nội dung.
+    /// </summary>
+    private StackPanel BuildEmptyHint()
+    {
+        var title = Ui.Text("", 20, Tok.InkSoft);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, HorizontalAlignment = HorizontalAlignment.Center };
+        _emptyHint = new StackPanel
+        {
+            Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false, Children = { title, keys },
+        };
+        Loc(() =>
+        {
+            title.Text = L.T("emptyTitle");
+            keys.Children.Clear();
+            foreach (var (k, t) in new[] { ("R", "emptyRecognize"), ("K", "emptySolid"), ("F1", "emptyHelp") })
+                keys.Children.Add(new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 8,
+                    Children = { Ui.Kbd(k), Ui.Text(L.T(t), 15, Tok.InkSoft) },
+                });
+            AutomationProperties.SetName(_emptyHint, $"{L.T("emptyTitle")}. R: {L.T("emptyRecognize")}, K: {L.T("emptySolid")}, F1: {L.T("emptyHelp")}");
+        });
+        return _emptyHint;
+    }
+
+    private void UpdateEmptyHint() =>
+        _emptyHint.Visibility = !_presenting && _engine.Strokes.Count == 0 && _engine.Objects.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
 
     // ---------------- Thanh trượt zoom (góc dưới-phải) ----------------
 

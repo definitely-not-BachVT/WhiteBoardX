@@ -641,6 +641,7 @@ public sealed partial class MainWindow
             _presentPill.Visibility = Visibility.Collapsed;
         }
         WakeToolbar();
+        UpdateEmptyHint();
         _overlay.Focus(FocusState.Programmatic);
     }
 }

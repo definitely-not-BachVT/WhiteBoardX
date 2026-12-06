@@ -553,6 +553,7 @@ public sealed partial class MainWindow : Window
         _committed.Invalidate();
         _overlay.Invalidate();
         UpdateChromeState();
+        UpdateEmptyHint();
         RenderObjectBar();
         PositionAiLayer();
     }

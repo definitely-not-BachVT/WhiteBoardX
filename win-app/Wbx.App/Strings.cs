@@ -132,6 +132,11 @@ public static class L
         ["dismiss"] = ("Bỏ qua · Esc", "Dismiss · Esc"),
         ["save"] = ("Lưu", "Save"),
         ["editLatex"] = ("Sửa LaTeX", "Edit LaTeX"),
+        // Bảng trống
+        ["emptyTitle"] = ("Viết bằng bút hoặc chuột để bắt đầu", "Write with a pen or mouse to start"),
+        ["emptyRecognize"] = ("nhận diện công thức", "recognize a formula"),
+        ["emptySolid"] = ("chèn khối 3D", "insert a 3D solid"),
+        ["emptyHelp"] = ("xem phím tắt", "see shortcuts"),
         ["deleteObj"] = ("Xoá", "Delete"),
         ["aiEmpty"] = ("Không đọc được công thức trong khung này", "Couldn't read a formula in that box"),
         ["aiStale"] = ("Nét đã thay đổi — hãy nhận diện lại", "The ink changed — recognize it again"),
