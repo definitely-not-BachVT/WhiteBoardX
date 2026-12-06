@@ -534,7 +534,7 @@ public sealed partial class MainWindow
         var size = SizeOf(card);
         double x = r.Right + 16, y = r.Y + (r.Height - size.Height) / 2;
         if (x + size.Width > _overlay.ActualWidth - 8) (x, y) = (r.X, r.Bottom + 16);
-        Place(card, x, y, size);
+        Place(card, x, y, size, r);
     }
 
     private void PlaceAbove(FrameworkElement card, Rect2 board)
@@ -543,13 +543,34 @@ public sealed partial class MainWindow
         var size = SizeOf(card);
         double y = r.Y - size.Height - 8;
         if (y < 8) y = r.Bottom + 8;
-        Place(card, r.X, y, size);
+        Place(card, r.X, y, size, r);
     }
 
-    private void Place(FrameworkElement card, double x, double y, Size size)
+    /// <summary>
+    /// Trong canvas và không đè thanh công cụ, thanh zoom (che mất nút của thẻ): đè thì lên trên vùng neo,
+    /// không đủ chỗ thì sát phía trên vật cản.
+    /// </summary>
+    private void Place(FrameworkElement card, double x, double y, Size size, Rect anchor)
     {
-        Canvas.SetLeft(card, Math.Clamp(x, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8)));
-        Canvas.SetTop(card, Math.Clamp(y, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8)));
+        double ClampY(double v) => Math.Clamp(v, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
+        x = Math.Clamp(x, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
+        var blockers = new FrameworkElement[] { _toolbar, _zoomBox }
+            .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
+            .Select(e => e.TransformToVisual(_aiLayer).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight))).ToList();
+        List<Rect> Hit(double top) => blockers.Where(b =>
+        {
+            var r = new Rect(x, top, size.Width, size.Height);
+            r.Intersect(b);
+            return !r.IsEmpty;
+        }).ToList();
+        y = ClampY(y);
+        if (Hit(y) is [_, ..] hit)
+        {
+            double above = anchor.Y - size.Height - 8;
+            y = above >= 8 && Hit(above).Count == 0 ? above : ClampY(hit.Min(b => b.Y) - size.Height - 8);
+        }
+        Canvas.SetLeft(card, x);
+        Canvas.SetTop(card, y);
     }
 
     // ---------------- Vẽ Win2D ----------------

@@ -98,6 +98,7 @@ public sealed partial class MainWindow
     // ---------------- Thanh trượt zoom (góc dưới-phải) ----------------
 
     private Slider _zoomSlider = null!;
+    private Border _zoomBox = null!;
     private TextBlock _zoomSliderLabel = null!;
     private bool _syncingSlider;
 
@@ -119,7 +120,7 @@ public sealed partial class MainWindow
             TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
         };
         Loc(() => AutomationProperties.SetName(_zoomSlider, L.T("zoom")));
-        var box = new Border
+        var box = _zoomBox = new Border
         {
             Background = Tok.Surface, BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 0, 12, 0), Height = 40,
