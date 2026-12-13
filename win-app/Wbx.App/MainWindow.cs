@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         _overlay.Focus(FocusState.Pointer);
-        if (CloseFlyouts()) return; // chạm ra ngoài bảng màu/menu: chỉ đóng, không vẽ
+        if (CloseFlyouts(animate: true)) return; // chạm ra ngoài bảng màu/menu: chỉ đóng, không vẽ
         if (EditorOpen) return;     // đang sửa công thức: không vẽ, không mất chữ đang gõ
 
         var pt = e.GetCurrentPoint(_overlay);
@@ -754,12 +754,12 @@ public sealed partial class MainWindow : Window
 
     private void OpenBoard(string id)
     {
-        if (_board?.Id == id) { CloseSidebar(); return; }
+        if (_board?.Id == id) { CloseSidebar(animate: true); return; }
         FlushSave();
         var doc = _store.Get(id);
         if (doc is null) { RenderBoardList(); return; }
         LoadBoard(doc, fit: true);
-        CloseSidebar();
+        CloseSidebar(animate: true);
     }
 
     private void NewBoard()

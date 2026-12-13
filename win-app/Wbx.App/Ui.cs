@@ -123,19 +123,20 @@ internal static class Ui
     /// <summary>Icon nét (stroke) — không dùng PathIcon vì PathIcon tô fill.</summary>
     public static FrameworkElement Icon(string d, double size, Brush stroke, double thickness = 1.75)
     {
-        var path = new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), d),
-            Stroke = stroke,
-            StrokeThickness = thickness,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round,
-        };
         var canvas = new Canvas { Width = 24, Height = 24 };
-        canvas.Children.Add(path);
+        canvas.Children.Add(StrokePath(d, stroke, thickness));
         return new Viewbox { Width = size, Height = size, Child = canvas, IsHitTestVisible = false };
     }
+
+    public static Microsoft.UI.Xaml.Shapes.Path StrokePath(string d, Brush stroke, double thickness) => new()
+    {
+        Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), d),
+        Stroke = stroke,
+        StrokeThickness = thickness,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round,
+    };
 
     /// <summary>Đổi màu nét của icon tạo bởi <see cref="Icon"/>.</summary>
     public static void SetIconStroke(FrameworkElement icon, Brush stroke) =>

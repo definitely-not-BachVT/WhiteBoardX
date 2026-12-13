@@ -64,6 +64,7 @@ public sealed partial class MainWindow
     {
         _aiLayer = new Canvas();
         _aiCard = FloatingCard();
+        Anim.OnShow(_aiCard, 150);
         _objectBar = FloatingCard();
         _editor = FloatingCard();
         AutomationProperties.SetLiveSetting(_aiCard, AutomationLiveSetting.Polite);
@@ -565,7 +566,7 @@ public sealed partial class MainWindow
             return !r.IsEmpty;
         });
         _toast.VerticalAlignment = covers ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        _toast.Margin = covers ? new Thickness(16, 0, 16, 24 + _dock.ActualHeight + 12) : new Thickness(16, 16, 16, 0);
+        _toast.Margin = covers ? new Thickness(16, 0, 16, 24 + _toolbar.ActualHeight + 12) : new Thickness(16, 16, 16, 0);
     }
 
     private Rect ToScreen(Rect2 r) => new(

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Microsoft.UI.Dispatching;
 using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 using Microsoft.UI.Text;
@@ -50,7 +51,6 @@ public sealed partial class MainWindow
     private DispatcherQueueTimer _toastTimer = null!;
 
     private readonly List<Action> _relabel = new();
-    private static readonly bool Motion = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
     /// <summary>Gán chuỗi ngay + đăng ký để gán lại khi đổi ngôn ngữ.</summary>
     private void Loc(Action relabel)
@@ -327,10 +327,11 @@ public sealed partial class MainWindow
         _dock = new Grid
         {
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 24),
         };
-        _dock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Anim.AllowSlide(_dock);
+        // Cao hết cỡ (không nền nên không chặn bút): nếu co theo bảng nổi thì bảng đang mờ đi bị kéo xuống đáy.
+        _dock.RowDefinitions.Add(new RowDefinition());
         _dock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -340,11 +341,11 @@ public sealed partial class MainWindow
             (Mode.Draw, InkTool.Eraser, Ico.Eraser, "eraser") })
         {
             if (mode == Mode.Draw && tool == InkTool.Pen) bar.Children.Add(Ui.Separator()); // chọn/di chuyển | vẽ
-            var chip = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22) };
+            var chip = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), CenterPoint = new Vector3(22, 22, 0) };
             var ic = Ui.Icon(icon, 24, Tok.ChromeText);
             chip.Child = ic;
             var b = ChromeButton(chip);
-            b.Click += (_, _) => { if (mode == Mode.Draw) SetTool(tool); else SetMode(mode); };
+            b.Click += (_, _) => { if (mode == Mode.Draw) SetTool(tool, animate: true); else SetMode(mode, animate: true); };
             Loc(() => Tip(b, L.T(key)));
             _tools[(mode, tool)] = (b, chip, ic);
             bar.Children.Add(b);
@@ -357,7 +358,7 @@ public sealed partial class MainWindow
             Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Tok.Surface,
             Child = _styleDot,
         });
-        _styleBtn.Click += (_, _) => ToggleStyleFlyout();
+        _styleBtn.Click += (_, _) => ToggleStyleFlyout(animate: true);
         bar.Children.Add(_styleBtn);
         bar.Children.Add(Ui.Separator());
 
@@ -399,9 +400,9 @@ public sealed partial class MainWindow
         _styleFlyout = Flyout(248);
         _styleFlyout.HorizontalAlignment = HorizontalAlignment.Left;
         _dock.Children.Add(_styleFlyout);
-        _moreMenu = Flyout(288);
+        _moreMenu = Flyout(296);
         _moreMenu.HorizontalAlignment = HorizontalAlignment.Right;
-        _moreMenu.Padding = new Thickness(8);
+        _moreMenu.Padding = new Thickness(12, 8, 0, 8); // lề phải nằm trong MenuScroll
         _dock.Children.Add(_moreMenu);
 
         // Tự mờ khi rảnh: 5 s rồi mờ 300 ms về 40% (15% gần như mất trên máy chiếu); hiện lại khi trỏ vào / dùng phím.
@@ -416,6 +417,7 @@ public sealed partial class MainWindow
     {
         var b = Ui.Btn(content, 44, 44, 22, Tok.Transparent, Tok.ChromeHi, Tok.ChromeText);
         b.FocusVisualPrimaryBrush = Tok.FocusOnChrome;
+        Anim.PressScale(b, 44);
         return b;
     }
 
@@ -428,6 +430,7 @@ public sealed partial class MainWindow
             BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1), // máy chiếu làm nhạt bóng đổ: viền giữ mép
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(16),
+            VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 12),
             Visibility = Visibility.Collapsed,
             TabFocusNavigation = KeyboardNavigationMode.Cycle,
@@ -438,7 +441,7 @@ public sealed partial class MainWindow
 
     private void WakeToolbar()
     {
-        _toolbar.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) } : null;
+        _toolbar.OpacityTransition = Anim.On ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) } : null;
         _toolbar.Opacity = 1;
         _idleTimer.Stop();
         if (!_toolbarHot && !FlyoutOpen) _idleTimer.Start();
@@ -447,21 +450,21 @@ public sealed partial class MainWindow
     private void SleepToolbar()
     {
         if (_toolbarHot || FlyoutOpen) return;
-        _toolbar.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(300) } : null;
+        _toolbar.OpacityTransition = Anim.On ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(300) } : null;
         _toolbar.Opacity = 0.4;
     }
 
     private bool FlyoutOpen =>
         _styleFlyout.Visibility == Visibility.Visible || _moreMenu.Visibility == Visibility.Visible;
 
-    private void SetTool(InkTool tool)
+    private void SetTool(InkTool tool, bool animate = false)
     {
         _tool = tool;
-        SetMode(Mode.Draw);
+        SetMode(Mode.Draw, animate);
     }
 
     /// <summary>Đổi chế độ con trỏ; chế độ vẽ dùng công cụ <see cref="_tool"/> đang nhớ.</summary>
-    private void SetMode(Mode mode)
+    private void SetMode(Mode mode, bool animate = false)
     {
         _mode = mode;
         if (mode != Mode.Select && ClearPick()) MarkFrame();
@@ -469,6 +472,8 @@ public sealed partial class MainWindow
         foreach (var (k, (b, chip, icon)) in _tools)
         {
             bool on = k == current;
+            chip.BackgroundTransition = animate && Anim.On ? new BrushTransition { Duration = TimeSpan.FromMilliseconds(140) } : null;
+            if (animate && on && chip.Background != Tok.Accent) Anim.Grow(chip, 0.85f, 140);
             chip.Background = on ? Tok.Accent : Tok.Transparent;
             Ui.SetIconStroke(icon, on ? Tok.OnAccent : Tok.ChromeText);
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
@@ -516,16 +521,30 @@ public sealed partial class MainWindow
 
     // ---------------- Bảng màu & cỡ nét (M) ----------------
 
-    private void ToggleStyleFlyout()
+    private void ToggleStyleFlyout(bool animate = false)
     {
-        if (_styleFlyout.Visibility == Visibility.Visible) { CloseFlyouts(); return; }
+        if (_styleFlyout.Visibility == Visibility.Visible) { CloseFlyouts(animate: animate); return; }
         CloseFlyouts();
         RenderStyleFlyout();
         // Canh giữa bảng trên nút màu.
         var x = _styleBtn.TransformToVisual(_dock).TransformPoint(new Point(22, 0)).X;
         _styleFlyout.Margin = new Thickness(Math.Max(0, x - 124), 0, 0, 12);
-        _styleFlyout.Visibility = Visibility.Visible;
-        _styleBtn.Background = Tok.ChromeHi;
+        ShowFlyout(_styleFlyout, _styleBtn, animate);
+    }
+
+    /// <summary>Hiện bảng phía trên thanh công cụ; animate (bấm/chạm, không phải phím tắt): hiện dần và nở từ nút đã mở nó.</summary>
+    private void ShowFlyout(Border flyout, Button trigger, bool animate)
+    {
+        Anim.OnShow(flyout, animate ? 180 : 0);
+        flyout.Visibility = Visibility.Visible;
+        if (animate)
+        {
+            flyout.UpdateLayout(); // cần cỡ thật để đặt gốc nở
+            var x = trigger.TransformToVisual(flyout).TransformPoint(new Point(trigger.ActualWidth / 2, 0)).X;
+            flyout.CenterPoint = new Vector3((float)x, (float)flyout.ActualHeight, 0);
+            Anim.Grow(flyout, 0.96f, 180);
+        }
+        trigger.Background = Tok.ChromeHi;
         WakeToolbar();
     }
 
@@ -551,7 +570,7 @@ public sealed partial class MainWindow
             var b = Ui.Btn(face, 48, 48, 24, Tok.Transparent, Tok.Transparent, Tok.Ink);
             Tip(b, L.T(key));
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
-            b.Click += (_, _) => { _color = hex; UpdateChromeState(); CloseFlyouts(); };
+            b.Click += (_, _) => { _color = hex; UpdateChromeState(); CloseFlyouts(animate: true); };
             Grid.SetColumn(b, i % 3);
             Grid.SetRow(b, i / 3);
             swatches.Children.Add(b);
@@ -591,7 +610,7 @@ public sealed partial class MainWindow
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Tip(b, L.T("sizePt", pt));
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
-            b.Click += (_, _) => { ToolWidth = pt; UpdateChromeState(); CloseFlyouts(); };
+            b.Click += (_, _) => { ToolWidth = pt; UpdateChromeState(); CloseFlyouts(animate: true); };
             Grid.SetColumn(b, i);
             sizes.Children.Add(b);
         }
@@ -619,19 +638,17 @@ public sealed partial class MainWindow
 
     private void ToggleMoreMenu()
     {
-        if (_moreMenu.Visibility == Visibility.Visible) { CloseFlyouts(); return; }
+        if (_moreMenu.Visibility == Visibility.Visible) { CloseFlyouts(animate: true); return; }
         CloseFlyouts();
         RenderMoreMenu();
-        _moreMenu.Visibility = Visibility.Visible;
-        _moreBtn.Background = Tok.ChromeHi;
-        WakeToolbar();
+        ShowFlyout(_moreMenu, _moreBtn, animate: true); // chỉ mở bằng nút ☰
     }
 
     private void RenderMoreMenu()
     {
         var p = new StackPanel();
-        _moreMenu.Width = 288;
-        p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, ToggleSidebar));
+        _moreMenu.Width = 296;
+        p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, () => ToggleSidebar(animate: true)));
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
@@ -640,24 +657,27 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.Ink, SolveSelected));
         p.Children.Add(MenuItem(Ico.Graph, L.T("graph"), "G", Tok.Ink, GraphSelected));
         p.Children.Add(MenuItem(Ico.Table, L.T("table"), "B", Tok.Ink, TableSelected));
-        p.Children.Add(MenuItem(Ico.Solid3D, L.T("solid"), "K", Tok.Ink, OpenSolidMenu));
+        p.Children.Add(MenuItem(Ico.Solid3D, L.T("solid"), "K", Tok.Ink, () => OpenSolidMenu(animate: true)));
         p.Children.Add(MenuHeader(L.T("system")));
-        p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, ToggleShortcuts));
+        p.Children.Add(MenuItem(Ico.Shortcuts, L.T("shortcuts"), "F1", Tok.Ink, () => ToggleShortcuts(animate: true)));
         p.Children.Add(MenuItem(Ico.Fullscreen, L.T("fullscreen"), "F", Tok.Ink, TogglePresentation));
         _moreMenu.Child = MenuScroll(p);
     }
 
-    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu.</summary>
+    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu. Lề phải 12 là rãnh cho thanh trượt.</summary>
     private ScrollViewer MenuScroll(UIElement content) =>
-        new() { Content = content, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
+        new() { Content = content, Padding = new Thickness(0, 0, 12, 0), MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
 
-    private Button MenuItem(string icon, string label, string key, Brush fg, Action act)
+    private Button MenuItem(string icon, string label, string key, Brush fg, Action act) =>
+        MenuItem(Ui.Icon(icon, 20, fg), label, key, fg, act);
+
+    private Button MenuItem(FrameworkElement icon, string label, string key, Brush fg, Action act)
     {
         var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 0, 12, 0) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(icon.Width) });
         g.ColumnDefinitions.Add(new ColumnDefinition());
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(Ui.Icon(icon, 20, fg));
+        g.Children.Add(icon);
         var t = Ui.Text(label, 15, fg);
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
@@ -669,7 +689,7 @@ public sealed partial class MainWindow
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
         b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetName(b, key.Length > 0 ? $"{label} · {key}" : label);
-        b.Click += (_, _) => { CloseFlyouts(); act(); };
+        b.Click += (_, _) => { CloseFlyouts(animate: true); act(); };
         return b;
     }
 
@@ -690,12 +710,13 @@ public sealed partial class MainWindow
     /// Đóng bảng màu / menu Thêm. true nếu có cái để đóng.
     /// toTrigger (Esc): focus về nút đã mở nó để người dùng bàn phím không mất chỗ; còn lại về canvas.
     /// </summary>
-    private bool CloseFlyouts(bool toTrigger = false)
+    private bool CloseFlyouts(bool toTrigger = false, bool animate = false)
     {
         if (!FlyoutOpen) return false;
         // Ẩn panel đang giữ focus → WinUI đẩy focus về nút đầu tiên (nút "−" topbar); trả về canvas.
         bool hadFocus = FocusWithin(_styleFlyout) || FocusWithin(_moreMenu);
         var trigger = _styleFlyout.Visibility == Visibility.Visible ? _styleBtn : _moreBtn;
+        foreach (var f in new[] { _styleFlyout, _moreMenu }) Anim.OnHide(f, animate ? 110 : 0);
         _styleFlyout.Visibility = Visibility.Collapsed;
         _moreMenu.Visibility = Visibility.Collapsed;
         _styleBtn.Background = Tok.Transparent;
@@ -731,6 +752,7 @@ public sealed partial class MainWindow
         };
         AutomationProperties.SetLiveSetting(_toast, AutomationLiveSetting.Assertive);
         Ui.Elevate(_toast, 16);
+        Anim.AllowSlide(_toast);
         _toastTimer = Timer(TimeSpan.FromSeconds(4), HideToast);
         return _toast;
     }
@@ -746,10 +768,16 @@ public sealed partial class MainWindow
         if (action is not null) ((TextBlock)_toastAction.Content).Text = action;
         _toast.Padding = action is null ? new Thickness(14, 10, 16, 10) : new Thickness(14, 6, 6, 6);
 
-        _toast.OpacityTransition = Motion ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) } : null;
+        bool wasHidden = _toast.Visibility != Visibility.Visible;
         _toast.Visibility = Visibility.Visible;
-        _toast.Opacity = 1;
         PlaceToast();
+        if (wasHidden)
+        {
+            // Toast thường ở trên, dời xuống dưới khi vướng thẻ nổi: luôn trượt vào từ mép gần nhất và ra theo đường cũ.
+            var edge = new Vector2(0, _toast.VerticalAlignment == VerticalAlignment.Top ? -12 : 12);
+            Anim.OnShow(_toast, 200, edge);
+            Anim.OnHide(_toast, 140, edge);
+        }
         AutomationProperties.SetName(_toast, text);
         if (FrameworkElementAutomationPeer.FromElement(_toast) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
