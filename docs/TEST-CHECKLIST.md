@@ -19,16 +19,16 @@
 |:-|:-|:-|
 | 5 | Nhận diện (R): kéo khung bằng chuột và bút thật; Enter nhận, Esc bỏ | |
 | 6 | Select (V): kéo khung, di chuyển, Delete, chạm đúp sửa công thức. Hand (Q), Space + kéo, kéo chuột phải | |
-| 7 | Bút, dạ quang, tẩy; cỡ `[` `]`; màu (M); Ctrl+Z / Ctrl+Y | |
-| 8 | Zoom Ctrl + cuộn, Shift+1 (vừa), Shift+0 (về gốc) | |
+| 7 | Bút, dạ quang, tẩy; cỡ `[` `]`; màu (M); Ctrl+Z / Ctrl+Y || Đạt phần logic (tự động 14/12): chọn công cụ, cỡ `[` `]`, cỡ tẩy riêng, hoàn tác/làm lại, xoá nội dung rồi hoàn tác. **Chưa thử:** vẽ bằng chuột/bút thật, phím tắt thật, đổi màu (M) |
+| 8 | Zoom Ctrl + cuộn, Shift+1 (vừa), Shift+0 (về gốc) || Đạt phần logic (tự động 14/12): giới hạn 10–800%, vừa khung, về 100%. **Chưa thử:** Ctrl + cuộn, Shift+1, Shift+0 thật |
 
 ## C. Bảng, tệp, hệ thống
 
 | # | Thử | Kết quả |
 |:-|:-|:-|
-| 9 | Ctrl+N, Ctrl+S, đóng mở lại app; Ctrl+B: tạo, mở, đổi tên (F2), xoá (Del) | |
-| 10 | Xuất PNG (Ctrl+E) khi bảng có công thức, đồ thị, bảng biến thiên, khối 3D: không bị cắt | |
-| 11 | Trình chiếu (F), F1, đổi Việt/Anh | |
+| 9 | Ctrl+N, Ctrl+S, đóng mở lại app; Ctrl+B: tạo, mở, đổi tên (F2), xoá (Del) || Đạt (tự động 14/12): tạo, lưu, đổi tên, mở, xoá, đóng mở lại app. **Chưa thử:** Ctrl+N/S/B, F2, Del bằng bàn phím |
+| 10 | Xuất PNG (Ctrl+E) khi bảng có công thức, đồ thị, bảng biến thiên, khối 3D: không bị cắt || Đạt (tự động 14/12): PNG có nét, công thức, đồ thị, bảng biến thiên, khối 3D, không bị cắt. Ghi chú: khối 3D thứ hai đè một góc bảng vì hết chỗ trống (đúng thiết kế "đè ít nhất") |
+| 11 | Trình chiếu (F), F1, đổi Việt/Anh || Đạt một phần (tự động 14/12): mở/đóng hộp phím tắt, đổi Việt/Anh. **Chưa thử:** trình chiếu (F), phím F1 |
 
 ## D. AI trên chữ viết tay
 
@@ -42,7 +42,24 @@
 
 | # | Thử | Kết quả |
 |:-|:-|:-|
-| 15 | Vẽ, lưu, đổi tên/xoá bảng; hai tab cùng bảng (gộp khi 409); nét có dày lên quá mức khi zoom không | |
+| 15 | Vẽ, lưu, đổi tên/xoá bảng; hai tab cùng bảng (gộp khi 409); nét có dày lên quá mức khi zoom không || Đạt (tự động 14/12, Edge ẩn): vẽ và tự lưu, hai tab gộp khi 409, đổi tên, tạo, xoá bảng, nét dày đúng theo zoom, không lỗi JavaScript |
+
+## F. Chuyển động và menu (PR #13)
+
+| # | Thử | Kết quả |
+|:-|:-|:-|
+| 16 | Nhấn nút công cụ bằng chuột/bút/cảm ứng (nút co nhẹ); đổi công cụ rồi vẽ ngay, nét không trễ | |
+| 17 | Menu Thêm, danh sách bảng, hộp phím tắt, toast: mượt; phím tắt (Ctrl+B, F1) hiện tức thì | |
+| 18 | Cửa sổ thấp: rê chuột vào thanh trượt của menu, khi nở to không đè chữ | |
+| 19 | Tắt "Animation effects" của Windows, mở lại app: mọi thứ hiện ngay (thử xong bật lại) | |
+
+## G. Gói chạy trên máy khác
+
+Tạo gói: `powershell -ExecutionPolicy Bypass -File tools\package.ps1` → `dist\WhiteBoardX-win-x64.zip`.
+
+| # | Thử | Kết quả |
+|:-|:-|:-|
+| 20 | Trên máy chưa cài Python và .NET: giải nén, mở `WhiteBoardX.exe`, nhận diện (R), giải (S), đồ thị (G), bảng biến thiên (B) | Đạt trên máy đóng gói khi vô hiệu `PYTHONHOME`/`PATH` (tự động 14/12). **Chưa thử máy khác** |
 
 ## Đã biết, không cần báo lại
 Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa thức bậc 3/4; `dy/dx` giải sai ý; web chưa có AI, Select.
