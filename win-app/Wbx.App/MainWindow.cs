@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         _overlay.Focus(FocusState.Pointer);
-        if (CloseFlyouts()) return; // chạm ra ngoài bảng màu/menu: chỉ đóng, không vẽ
+        if (CloseFlyouts(animate: true)) return; // chạm ra ngoài bảng màu/menu: chỉ đóng, không vẽ
         if (EditorOpen) return;     // đang sửa công thức: không vẽ, không mất chữ đang gõ
 
         var pt = e.GetCurrentPoint(_overlay);

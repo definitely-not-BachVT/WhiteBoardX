@@ -53,7 +53,7 @@ public sealed partial class MainWindow
     private SolidProps? SelectedSolid() =>
         _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? SolidObject.Read(obj) : null;
 
-    private void OpenSolidMenu()
+    private void OpenSolidMenu(bool animate = false)
     {
         CloseFlyouts();
         var p = new StackPanel();
@@ -62,9 +62,7 @@ public sealed partial class MainWindow
             p.Children.Add(MenuItem(SolidIcon(preset), L.T(preset.Key), "", Tok.Ink, () => InsertSolid(preset)));
         _moreMenu.Width = 396; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 288
         _moreMenu.Child = MenuScroll(p);
-        _moreMenu.Visibility = Visibility.Visible;
-        _moreBtn.Background = Tok.ChromeHi;
-        WakeToolbar();
+        ShowFlyout(_moreMenu, _moreBtn, animate);
         p.Loaded += (_, _) => (p.Children[1] as Control)?.Focus(FocusState.Keyboard);
     }
 
