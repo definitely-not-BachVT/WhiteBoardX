@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuHeader(L.T("solid")));
         foreach (var preset in SolidPresetList)
             p.Children.Add(MenuItem(SolidIcon(preset), L.T(preset.Key), "", Tok.Ink, () => InsertSolid(preset)));
-        _moreMenu.Width = 396; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 288
+        _moreMenu.Width = 404; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 296
         _moreMenu.Child = MenuScroll(p);
         ShowFlyout(_moreMenu, _moreBtn, animate);
         p.Loaded += (_, _) => (p.Children[1] as Control)?.Focus(FocusState.Keyboard);

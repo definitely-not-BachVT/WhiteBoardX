@@ -400,9 +400,9 @@ public sealed partial class MainWindow
         _styleFlyout = Flyout(248);
         _styleFlyout.HorizontalAlignment = HorizontalAlignment.Left;
         _dock.Children.Add(_styleFlyout);
-        _moreMenu = Flyout(288);
+        _moreMenu = Flyout(296);
         _moreMenu.HorizontalAlignment = HorizontalAlignment.Right;
-        _moreMenu.Padding = new Thickness(8);
+        _moreMenu.Padding = new Thickness(12, 8, 0, 8); // lề phải nằm trong MenuScroll
         _dock.Children.Add(_moreMenu);
 
         // Tự mờ khi rảnh: 5 s rồi mờ 300 ms về 40% (15% gần như mất trên máy chiếu); hiện lại khi trỏ vào / dùng phím.
@@ -647,7 +647,7 @@ public sealed partial class MainWindow
     private void RenderMoreMenu()
     {
         var p = new StackPanel();
-        _moreMenu.Width = 288;
+        _moreMenu.Width = 296;
         p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, () => ToggleSidebar(animate: true)));
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
@@ -664,9 +664,9 @@ public sealed partial class MainWindow
         _moreMenu.Child = MenuScroll(p);
     }
 
-    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu.</summary>
+    /// <summary>Menu cao hơn chỗ trống phía trên thanh công cụ (cửa sổ thấp, scale 125%) thì cuộn, không bị cắt đầu. Lề phải 12 là rãnh cho thanh trượt.</summary>
     private ScrollViewer MenuScroll(UIElement content) =>
-        new() { Content = content, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
+        new() { Content = content, Padding = new Thickness(0, 0, 12, 0), MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
 
     private Button MenuItem(string icon, string label, string key, Brush fg, Action act) =>
         MenuItem(Ui.Icon(icon, 20, fg), label, key, fg, act);
