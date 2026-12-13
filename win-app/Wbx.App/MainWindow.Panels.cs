@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Microsoft.UI.Dispatching;
 using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 using Microsoft.UI.Text;
@@ -39,7 +40,7 @@ public sealed partial class MainWindow
         header.Children.Add(title);
         var close = Ui.Btn(Ui.Icon(Ico.Close, 20, Tok.InkSoft), 44, 44, 10, Tok.Transparent, Tok.Subtle, Tok.InkSoft);
         close.HorizontalAlignment = HorizontalAlignment.Right;
-        close.Click += (_, _) => CloseSidebar();
+        close.Click += (_, _) => CloseSidebar(animate: true);
         header.Children.Add(close);
         g.Children.Add(header);
 
@@ -118,17 +119,19 @@ public sealed partial class MainWindow
         };
         Loc(() => AutomationProperties.SetName(_sidebar, L.T("boards")));
         Ui.Elevate(_sidebar, 16);
+        Anim.AllowSlide(_sidebar);
         return _sidebar;
     }
 
-    private void ToggleSidebar()
+    private void ToggleSidebar(bool animate = false)
     {
-        if (CloseSidebar()) return;
+        if (CloseSidebar(animate)) return;
         _confirmId = _renameId = null;
         _search.Text = "";
         RenderBoardList();
+        Anim.OnShow(_sidebar, animate ? 240 : 0, new Vector2(-(float)_sidebar.Width, 0), fade: false);
         _sidebar.Visibility = Visibility.Visible;
-        PlaceDock();
+        GlideDock(animate ? 240 : 0);
         _focusRow?.Focus(FocusState.Keyboard);
     }
 
@@ -143,12 +146,22 @@ public sealed partial class MainWindow
         _dock.Margin = new Thickness(inset, 0, 0, 24);
     }
 
-    private bool CloseSidebar()
+    /// <summary>Thanh công cụ trượt theo danh sách bảng thay vì nhảy sang chỗ mới.</summary>
+    private void GlideDock(int ms)
+    {
+        double before = _dock.Margin.Left;
+        PlaceDock();
+        double shift = (before - _dock.Margin.Left) / 2; // thanh canh giữa: lề đổi bao nhiêu thì dời một nửa
+        if (ms > 0 && shift != 0) Anim.SlideX(_dock, shift, ms);
+    }
+
+    private bool CloseSidebar(bool animate = false)
     {
         if (_sidebar.Visibility != Visibility.Visible) return false;
         _confirmId = _renameId = null;
+        Anim.OnHide(_sidebar, animate ? 160 : 0, new Vector2(-(float)_sidebar.Width, 0), fade: false);
         _sidebar.Visibility = Visibility.Collapsed;
-        PlaceDock();
+        GlideDock(animate ? 160 : 0);
         _overlay.Focus(FocusState.Programmatic);
         return true;
     }
@@ -415,7 +428,7 @@ public sealed partial class MainWindow
         };
         Ui.Elevate(_modalCard, 64);
         _modalLayer = new Grid { Background = Tok.Scrim, Visibility = Visibility.Collapsed, Children = { _modalCard } };
-        _modalLayer.Tapped += (_, e) => { if (ReferenceEquals(e.OriginalSource, _modalLayer)) CloseShortcuts(); };
+        _modalLayer.Tapped += (_, e) => { if (ReferenceEquals(e.OriginalSource, _modalLayer)) CloseShortcuts(animate: true); };
         _modalLayer.SizeChanged += (_, _) =>
         {
             if (_modalLayer.Visibility != Visibility.Visible || _shortcutCols == ShortcutColumns()) return;
@@ -430,18 +443,26 @@ public sealed partial class MainWindow
     /// <summary>3 cột khi đủ 880 DIP, 2 cột từ 560, hẹp hơn thì 1 cột.</summary>
     private int ShortcutColumns() => _modalLayer.ActualWidth switch { >= 912 => 3, >= 592 => 2, _ => 1 };
 
-    private void ToggleShortcuts()
+    private void ToggleShortcuts(bool animate = false)
     {
         if (CloseShortcuts()) return;
         CloseFlyouts();
         RenderShortcuts();
+        Anim.OnShow(_modalLayer, animate ? 200 : 0);
         _modalLayer.Visibility = Visibility.Visible;
+        if (animate)
+        {
+            _modalLayer.UpdateLayout(); // cần cỡ thật để nở từ giữa
+            _modalCard.CenterPoint = new Vector3((float)_modalCard.ActualWidth / 2, (float)_modalCard.ActualHeight / 2, 0);
+            Anim.Grow(_modalCard, 0.97f, 200);
+        }
         _modalClose?.Focus(FocusState.Programmatic);
     }
 
-    private bool CloseShortcuts()
+    private bool CloseShortcuts(bool animate = false)
     {
         if (_modalLayer.Visibility != Visibility.Visible) return false;
+        Anim.OnHide(_modalLayer, animate ? 140 : 0);
         _modalLayer.Visibility = Visibility.Collapsed;
         _overlay.Focus(FocusState.Programmatic);
         return true;
@@ -472,7 +493,7 @@ public sealed partial class MainWindow
 
         _modalClose = Ui.Btn(Ui.Icon(Ico.Close, 22, Tok.InkSoft), 48, 48, 10, Tok.Transparent, Tok.Subtle, Tok.InkSoft);
         Tip(_modalClose, L.T("close"));
-        _modalClose.Click += (_, _) => CloseShortcuts();
+        _modalClose.Click += (_, _) => CloseShortcuts(animate: true);
         Grid.SetColumn(_modalClose, 2);
         header.Children.Add(_modalClose);
 

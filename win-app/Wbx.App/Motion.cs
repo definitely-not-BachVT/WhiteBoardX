@@ -31,21 +31,53 @@ internal static class Anim
     }
 
     /// <summary>
-    /// Mờ dần khi Visibility đổi: composition tự chạy, nên Visibility vẫn đổi ngay và logic đóng/mở không phải chờ.
-    /// Gọi trước mỗi lần đổi Visibility; ms = 0 là tức thì.
+    /// Gọi một lần lúc dựng phần tử sẽ trượt (sau Ui.Elevate nếu có); thiếu nó thì app thoát khi trượt (0xC000027B).
+    /// Phần tử đó không được dùng OpacityTransition, CenterPoint, Scale: WinUI báo E_ACCESSDENIED.
     /// </summary>
-    public static void FadeIn(UIElement e, int ms) => ElementCompositionPreview.SetImplicitShowAnimation(e, Fade(0, 1, ms));
+    public static void AllowSlide(UIElement e) => ElementCompositionPreview.SetIsTranslationEnabled(e, true);
 
-    public static void FadeOut(UIElement e, int ms) => ElementCompositionPreview.SetImplicitHideAnimation(e, Fade(1, 0, ms));
+    /// <summary>Trượt ngang từ chỗ lệch <paramref name="fromX"/> về vị trí hiện tại (phần tử vừa được dàn lại chỗ mới).</summary>
+    public static void SlideX(UIElement e, double fromX, int ms)
+    {
+        if (On) e.StartAnimation(Offset(e, new Vector2((float)fromX, 0), Vector2.Zero, ms));
+    }
 
-    private static ScalarKeyFrameAnimation? Fade(float from, float to, int ms)
+    /// <summary>
+    /// Đặt cách hiện ra / biến mất khi Visibility đổi: composition tự chạy, nên Visibility vẫn đổi ngay và logic
+    /// đóng/mở không phải chờ. Gọi trước khi đổi Visibility; ms = 0 là tức thì. slide: trượt từ/về chỗ lệch này.
+    /// </summary>
+    public static void OnShow(UIElement e, int ms, Vector2 slide = default, bool fade = true) =>
+        ElementCompositionPreview.SetImplicitShowAnimation(e, Group(e, ms, fade ? (0, 1) : null, slide, Vector2.Zero));
+
+    public static void OnHide(UIElement e, int ms, Vector2 slide = default, bool fade = true) =>
+        ElementCompositionPreview.SetImplicitHideAnimation(e, Group(e, ms, fade ? (1, 0) : null, Vector2.Zero, slide));
+
+    private static CompositionAnimationGroup? Group(UIElement e, int ms, (float From, float To)? fade, Vector2 from, Vector2 to)
     {
         if (!On || ms == 0) return null;
-        var a = Comp.CreateScalarKeyFrameAnimation();
-        a.Target = "Opacity";
+        var g = Comp.CreateAnimationGroup();
+        if (fade is { } f)
+        {
+            var a = Comp.CreateScalarKeyFrameAnimation();
+            a.Target = "Opacity";
+            a.Duration = TimeSpan.FromMilliseconds(ms);
+            a.InsertKeyFrame(0, f.From);
+            // Bóng đổ không mờ theo Opacity: khi ẩn thì mờ đều để nội dung không hết trước, trơ lại khung bóng.
+            a.InsertKeyFrame(1, f.To, f.To > 0 ? EaseOut() : Comp.CreateLinearEasingFunction());
+            g.Add(a);
+        }
+        if (from != to) g.Add(Offset(e, from, to, ms));
+        return g;
+    }
+
+    private static Vector3KeyFrameAnimation Offset(UIElement e, Vector2 from, Vector2 to, int ms)
+    {
+        float z = e.Translation.Z; // độ nổi (Ui.Elevate) nằm ở Z
+        var a = Comp.CreateVector3KeyFrameAnimation();
+        a.Target = "Translation";
         a.Duration = TimeSpan.FromMilliseconds(ms);
-        a.InsertKeyFrame(0, from);
-        a.InsertKeyFrame(1, to, EaseOut());
+        a.InsertKeyFrame(0, new Vector3(from, z));
+        a.InsertKeyFrame(1, new Vector3(to, z), EaseOut());
         return a;
     }
 

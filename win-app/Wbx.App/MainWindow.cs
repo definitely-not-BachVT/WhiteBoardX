@@ -754,12 +754,12 @@ public sealed partial class MainWindow : Window
 
     private void OpenBoard(string id)
     {
-        if (_board?.Id == id) { CloseSidebar(); return; }
+        if (_board?.Id == id) { CloseSidebar(animate: true); return; }
         FlushSave();
         var doc = _store.Get(id);
         if (doc is null) { RenderBoardList(); return; }
         LoadBoard(doc, fit: true);
-        CloseSidebar();
+        CloseSidebar(animate: true);
     }
 
     private void NewBoard()
