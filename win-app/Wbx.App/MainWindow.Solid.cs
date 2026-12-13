@@ -59,8 +59,8 @@ public sealed partial class MainWindow
         var p = new StackPanel();
         p.Children.Add(MenuHeader(L.T("solid")));
         foreach (var preset in SolidPresetList)
-            p.Children.Add(MenuItem(Ico.Solid3D, L.T(preset.Key), "", Tok.Ink, () => InsertSolid(preset)));
-        _moreMenu.Width = 380; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 288
+            p.Children.Add(MenuItem(SolidIcon(preset), L.T(preset.Key), "", Tok.Ink, () => InsertSolid(preset)));
+        _moreMenu.Width = 396; // tên khối dài hơn menu Thêm; RenderMoreMenu trả về 288
         _moreMenu.Child = MenuScroll(p);
         _moreMenu.Visibility = Visibility.Visible;
         _moreBtn.Background = Tok.ChromeHi;
@@ -68,15 +68,43 @@ public sealed partial class MainWindow
         p.Loaded += (_, _) => (p.Children[1] as Control)?.Focus(FocusState.Keyboard);
     }
 
+    /// <summary>Icon thu nhỏ từ chính khối sẽ chèn (góc nhìn mặc định): cạnh thấy nét liền, cạnh khuất nét đứt nhạt.</summary>
+    private static FrameworkElement SolidIcon(SolidPreset preset)
+    {
+        const double size = 36, stroke = 1.5;
+        var props = PropsOf(preset);
+        var view = SolidObject.View(props);
+        var b = view.Bounds();
+        double k = (size - 2 * stroke) / Math.Max(b.Width, b.Height);
+        string At(double x, double y) => FormattableString.Invariant(
+            $"{size / 2 + k * (x - (b.X0 + b.X1) / 2):0.##},{size / 2 + k * (y - (b.Y0 + b.Y1) / 2):0.##}");
+
+        var canvas = new Canvas { Width = size, Height = size, IsHitTestVisible = false };
+        foreach (var group in SolidObject.Chains(SolidObject.Outline(props, view)).GroupBy(c => c.Hidden).OrderByDescending(g => g.Key))
+        {
+            string data = string.Join(" ", group.Select(c => "M" + string.Join(" L", c.Path.Select(i => At(view.Points[i].X, view.Points[i].Y)))));
+            var path = Ui.StrokePath(data, group.Key ? Tok.InkSoft : Tok.Ink, group.Key ? 1 : stroke);
+            if (group.Key) path.StrokeDashArray = [2, 2.5];
+            canvas.Children.Add(path);
+        }
+        if (preset.Kind == SolidPresets.Sphere) // Outline chỉ có xích đạo; viền cầu là đường tròn
+            canvas.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = size - stroke, Height = size - stroke, Stroke = Tok.Ink, StrokeThickness = stroke, Margin = new Thickness(stroke / 2) });
+        return canvas;
+    }
+
+    private static SolidProps PropsOf(SolidPreset preset) => new()
+    {
+        Kind = preset.Kind, Base = preset.Base, Foot = preset.Foot, Height = preset.Height,
+        Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
+        Size = SolidObject.RefSize,
+    };
+
     private void InsertSolid(SolidPreset preset)
     {
         var center = ToBoard(new Point(_overlay.ActualWidth / 2, _overlay.ActualHeight / 2), _scale, _offsetX, _offsetY);
-        var props = new SolidProps
-        {
-            Kind = preset.Kind, Base = preset.Base, Foot = preset.Foot, Height = preset.Height,
-            Labels = preset.Labels?.ToList() ?? SolidPresets.DefaultLabels(preset.Kind, preset.Base),
-            X = center.X, Y = center.Y, Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000), // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
-        };
+        var props = PropsOf(preset);
+        (props.X, props.Y) = (center.X, center.Y);
+        props.Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000); // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
         // Giữa màn đã có object thì dời từng nửa khối ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình.
         // Kín hết (cửa sổ nhỏ) thì chọn chỗ đè ít nhất; khối lớn hơn cả màn hình mới đặt giữa.
         var box = SolidObject.Bounds(props);

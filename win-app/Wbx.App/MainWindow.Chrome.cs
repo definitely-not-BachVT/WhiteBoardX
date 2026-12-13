@@ -651,13 +651,16 @@ public sealed partial class MainWindow
     private ScrollViewer MenuScroll(UIElement content) =>
         new() { Content = content, MaxHeight = Math.Max(200, _overlay.ActualHeight - 120) };
 
-    private Button MenuItem(string icon, string label, string key, Brush fg, Action act)
+    private Button MenuItem(string icon, string label, string key, Brush fg, Action act) =>
+        MenuItem(Ui.Icon(icon, 20, fg), label, key, fg, act);
+
+    private Button MenuItem(FrameworkElement icon, string label, string key, Brush fg, Action act)
     {
         var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 0, 12, 0) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(icon.Width) });
         g.ColumnDefinitions.Add(new ColumnDefinition());
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(Ui.Icon(icon, 20, fg));
+        g.Children.Add(icon);
         var t = Ui.Text(label, 15, fg);
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
