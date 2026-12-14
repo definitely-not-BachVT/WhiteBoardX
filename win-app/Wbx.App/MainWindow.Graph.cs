@@ -3,10 +3,12 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using WbxEngine.Ai;
 using WbxEngine.Board;
 using WbxEngine.Graph;
+using WbxEngine.Ink;
 using Windows.Foundation;
 
 namespace Wbx.App;
@@ -20,7 +22,118 @@ public sealed partial class MainWindow
 {
     private const double GraphMinHeight = 240, GraphAspect = 1.5, ParamRange = 10;
     private DispatcherQueueTimer? _paramTimer;
-    private string? _paramId; // khối đồ thị có giá trị tham số đang chờ ghi
+    private string? _paramId; // khối đồ thị có giá trị tham số hoặc khung nhìn đang chờ ghi
+    private string? _explore;  // khối đồ thị đang ở chế độ di chuyển trong khung
+    private (Point From, Rect2 View)? _graphDrag;
+
+    private bool Exploring => _explore is not null && _explore == _selectedId && _dragInk is null;
+
+    /// <summary>Khung đồ thị trên màn hình khi đang di chuyển trong khung.</summary>
+    private Rect? ExploreRect() => Exploring && SelectedGraph() is { } p ? ToScreen(GraphObject.Bounds(p)) : null;
+
+    private void EnterExplore()
+    {
+        _explore = _selectedId;
+        _lastTapId = null;
+        _overlay.Focus(FocusState.Programmatic); // phím mũi tên, Esc
+        ShowToast(L.T("exploreHint"), ToastKind.Info);
+        MarkFrame();
+    }
+
+    private void ExitExplore()
+    {
+        EndGraphDrag(commit: true);
+        CommitGraph();
+        _explore = null;
+        _overlay.Focus(FocusState.Programmatic); // nút "Xong" bị dựng lại, không để mất focus
+        MarkFrame();
+    }
+
+    /// <summary>Khung nhìn đang hiện của khối đang chọn (kể cả phần chưa ghi).</summary>
+    private Rect2? CurrentView() =>
+        _selectedId is { } id && SelectedGraph() is { } p ? GraphRenderer.PlotFor(id, p)?.View : null;
+
+    private void PreviewView(Rect2 v)
+    {
+        if (_selectedId is not { } id) return;
+        Pend(id);
+        GraphRenderer.PreviewView[id] = [v.X0, v.Y0, v.X1, v.Y1];
+        _committed.Invalidate();
+    }
+
+    /// <summary>Lăn, bấm nút, phím mũi tên liên tiếp gộp thành một lần ghi (một bước hoàn tác).</summary>
+    private void CommitGraphSoon()
+    {
+        _paramTimer ??= Timer(TimeSpan.FromMilliseconds(400), CommitGraph);
+        Restart(_paramTimer);
+    }
+
+    private void Pend(string id)
+    {
+        if (_paramId is { } other && other != id) CommitGraph(); // khối khác còn giá trị chưa ghi
+        _paramId = id;
+    }
+
+    private void ZoomGraph(double factor, double fx = 0.5, double fy = 0.5)
+    {
+        if (CurrentView() is not { } v) return;
+        PreviewView(GraphPlot.Zoomed(v, factor, fx, fy));
+        CommitGraphSoon();
+    }
+
+    private void PanGraph(double fx, double fy)
+    {
+        if (CurrentView() is not { } v) return;
+        PreviewView(GraphPlot.Panned(v, fx, fy));
+        CommitGraphSoon();
+    }
+
+    /// <summary>Khung tự chọn theo giá trị tham số hiện tại, như lúc mới vẽ.</summary>
+    private void ResetGraphView()
+    {
+        CommitGraph();
+        if (SelectedGraph() is not { } p) return;
+        p.Graph.View = null;
+        if (GraphPlot.Build(p.Graph, p.Width / p.Height) is not { } plot) return;
+        PreviewView(plot.View);
+        CommitGraph();
+    }
+
+    private bool StartGraphDrag(Point screen, Pointer pointer)
+    {
+        if (ExploreRect() is not { } r || !r.Contains(screen)) return false;
+        CommitGraph(); // ghi phần còn chờ: mỗi lần kéo là một bước hoàn tác riêng, huỷ kéo không mất phần trước
+        if (CurrentView() is not { } v) return false;
+        _graphDrag = (screen, v);
+        _overlay.CapturePointer(pointer);
+        return true;
+    }
+
+    private void MoveGraphDrag(Point screen)
+    {
+        if (_graphDrag is not { } drag || ExploreRect() is not { } r) return;
+        PreviewView(GraphPlot.Panned(drag.View, (screen.X - drag.From.X) / r.Width, (screen.Y - drag.From.Y) / r.Height));
+    }
+
+    /// <summary>Thả tay: ghi khung nhìn một lần; bị huỷ thì trả về chỗ cũ.</summary>
+    private void EndGraphDrag(bool commit)
+    {
+        if (_graphDrag is null) return;
+        _graphDrag = null;
+        if (!commit && _paramId is { } id) GraphRenderer.PreviewView.Remove(id);
+        CommitGraph();
+        MarkFrame();
+    }
+
+    /// <summary>Lăn trong khung đang khám phá: phóng quanh con trỏ; lăn ngang: dời. false = để bảng cuộn như thường.</summary>
+    private bool WheelGraph(Point screen, int delta, bool horizontal)
+    {
+        if (ExploreRect() is not { } r || !r.Contains(screen)) return false;
+        if (_graphDrag is not null) return true;
+        if (horizontal) PanGraph(-delta / r.Width, 0);
+        else ZoomGraph(Math.Exp(delta * 0.0015), (screen.X - r.X) / r.Width, (screen.Y - r.Y) / r.Height);
+        return true;
+    }
 
     private GraphProps? SelectedGraph() =>
         _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? GraphObject.Read(obj) : null;
@@ -83,14 +196,22 @@ public sealed partial class MainWindow
     /// <summary>Thanh nổi của khối đồ thị: thanh kéo tham số (nếu có) và nút Xoá; trình đọc màn hình đọc các giao điểm.</summary>
     private void RenderGraphBar(GraphProps p)
     {
-        var tag = string.Join('|', "graph", _selectedId, L.Vi, string.Join(',', p.Graph.Params), p.Graph.Curves.Count,
+        bool exploring = Exploring;
+        var tag = string.Join('|', "graph", _selectedId, exploring, L.Vi, string.Join(',', p.Graph.Params), p.Graph.Curves.Count,
             string.Join(';', p.Graph.Points.Select(q => string.Join(',', q))));
         bool changed = _objectBar.Tag as string != tag;
         if (changed)
         {
             _objectBar.Tag = tag;
             var stack = new StackPanel();
-            stack.Children.Add(Row(CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
+            stack.Children.Add(Row(
+                exploring
+                    ? CardButton(L.T("exploreDone"), ExitExplore, primary: true, tip: L.T("exploreDone") + " · Esc")
+                    : CardButton(L.T("explore"), EnterExplore, tip: L.T("exploreTip")),
+                CardButton("+", () => ZoomGraph(1.25), tip: L.T("zoomIn")),
+                CardButton("−", () => ZoomGraph(0.8), tip: L.T("zoomOut")),
+                CardButton(L.T("resetView"), ResetGraphView),
+                CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
             if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph));
             _objectBar.Child = stack;
             AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph));
@@ -125,10 +246,8 @@ public sealed partial class MainWindow
                     GraphRenderer.Preview[id] = values = graph.Params.ToDictionary(n => n, graph.ValueOf);
                 values[name] = Math.Round(e.NewValue, 1);
                 value.Text = GraphRenderer.Number(values[name]);
-                if (_paramId is { } other && other != id) CommitParams(); // khối khác còn giá trị chưa ghi
-                _paramId = id;
-                _paramTimer ??= Timer(TimeSpan.FromMilliseconds(400), CommitParams);
-                Restart(_paramTimer);
+                Pend(id);
+                CommitGraphSoon();
                 MarkFrame();
             };
             panel.Children.Add(Row(label, slider, value));
@@ -136,14 +255,17 @@ public sealed partial class MainWindow
         return panel;
     }
 
-    private void CommitParams()
+    private void CommitGraph()
     {
         _paramTimer?.Stop();
-        if (_paramId is not { } id || !GraphRenderer.Preview.Remove(id, out var values)) { _paramId = null; return; }
+        if (_paramId is not { } id) return;
         _paramId = null;
-        if (_engine.Objects.FirstOrDefault(o => o.Id == id) is not { } obj || GraphObject.Read(obj) is not { } p)
-            return;
-        p.Graph.Values = values;
+        bool slid = GraphRenderer.Preview.Remove(id, out var values);
+        bool moved = GraphRenderer.PreviewView.Remove(id, out var view);
+        if (!(slid || moved) || _engine.Objects.FirstOrDefault(o => o.Id == id) is not { } obj
+            || GraphObject.Read(obj) is not { } p) return;
+        if (slid) p.Graph.Values = values!;
+        if (moved) p.Graph.View = view;
         if (_engine.UpdateObject(GraphObject.Create(id, p))) ScheduleSave();
         MarkFrame();
     }

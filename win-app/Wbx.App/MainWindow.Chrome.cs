@@ -467,7 +467,9 @@ public sealed partial class MainWindow
     private void SetMode(Mode mode, bool animate = false)
     {
         _mode = mode;
-        if (mode != Mode.Select && ClearPick()) MarkFrame();
+        bool left = _explore is not null;
+        _explore = null;
+        if (mode != Mode.Select && ClearPick() || left) MarkFrame();
         var current = (mode, mode == Mode.Draw ? _tool : default);
         foreach (var (k, (b, chip, icon)) in _tools)
         {

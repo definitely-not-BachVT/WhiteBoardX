@@ -272,7 +272,9 @@ public sealed partial class MainWindow
         _lastTapId = id;
         _lastTapTs = Stopwatch.GetTimestamp();
         _selectedId = id;
-        if (twice) EditSelected();
+        if (!twice) return;
+        if (SelectedGraph() is not null) EnterExplore();
+        else EditSelected();
     }
 
     /// <summary>Khung object đang chọn (công thức, khối 3D, đồ thị), hoặc null.</summary>
@@ -401,6 +403,7 @@ public sealed partial class MainWindow
 
     private void RenderObjectBar()
     {
+        if (_explore != _selectedId) _explore = null; // chọn thứ khác hoặc bỏ chọn là thoát
         var props = SelectedProps();
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
@@ -652,7 +655,7 @@ public sealed partial class MainWindow
             float radius = (float)(10 / _scale);
             s.FillRoundedRectangle(rect, radius, radius, Tok.C(0x0F1D5BD6));
             if (dash) s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0x731D5BD6), line, dashed);
-            else s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0xFF1D5BD6), line);
+            else s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0xFF1D5BD6), Exploring ? 3 * line : line);
         }
         if (_selStart is not null) Region(_selRect, dash: true);
         if (_rec is not null) Region(_rec.Selection.Bounds.Inflate(10 / _scale), dash: true);

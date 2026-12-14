@@ -36,6 +36,7 @@ public sealed record Plot(Rect2 View, double StepX, double StepY, IReadOnlyList<
 public static class GraphPlot
 {
     public const double DefaultRange = 10; // x ∈ [−10, 10]
+    public const double MinSpan = 1e-3, MaxSpan = 1e6, MaxCenter = 1e7; // giới hạn khi người dùng tự dời, phóng
     private const int Samples = 400, Bisections = 40;
 
     /// <summary>null nếu dữ liệu hỏng (file sửa tay). <paramref name="aspect"/> = rộng / cao của khung vẽ.</summary>
@@ -73,6 +74,28 @@ public static class GraphPlot
         var (left, right, bottom, top) = (view.X0, view.X1, view.Y0, view.Y1);
         var lines = branches.Select(b => new PlotLine(b.Row, Pieces(b.F, view))).ToList();
         return new Plot(view, NiceStep((right - left) / 8), NiceStep((top - bottom) / 6), lines, verticals, points);
+    }
+
+    /// <summary>Kéo nội dung sang phải <paramref name="fx"/> và xuống <paramref name="fy"/> (phần của khung) thì khung nhìn đi ngược lại.</summary>
+    public static Rect2 Panned(Rect2 v, double fx, double fy)
+    {
+        double dx = -fx * v.Width, dy = fy * v.Height;
+        var moved = new Rect2(v.X0 + dx, v.Y0 + dy, v.X1 + dx, v.Y1 + dy);
+        return Math.Abs(moved.X0 + moved.X1) / 2 <= MaxCenter && Math.Abs(moved.Y0 + moved.Y1) / 2 <= MaxCenter ? moved : v;
+    }
+
+    /// <summary>
+    /// <paramref name="factor"/> &gt; 1 là phóng to; điểm ở (<paramref name="fx"/>, <paramref name="fy"/>) tính từ góc trên trái
+    /// đứng yên. Hai trục cùng hệ số nên tỉ lệ khung không đổi.
+    /// </summary>
+    public static Rect2 Zoomed(Rect2 v, double factor, double fx, double fy)
+    {
+        factor = factor > 1
+            ? Math.Min(factor, Math.Max(1, Math.Min(v.Width, v.Height) / MinSpan))
+            : Math.Max(factor, Math.Min(1, Math.Max(v.Width, v.Height) / MaxSpan));
+        double x = v.X0 + v.Width * fx, y = v.Y1 - v.Height * fy; // y toán hướng lên, fy hướng xuống
+        double x0 = x - (x - v.X0) / factor, y1 = y + (v.Y1 - y) / factor;
+        return new Rect2(x0, y1 - v.Height / factor, x0 + v.Width / factor, y1);
     }
 
     /// <summary>[−10, 10], nới ra cho giao điểm và đường thẳng đứng nằm ngoài.</summary>

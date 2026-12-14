@@ -189,6 +189,11 @@ public static class L
 
         // Topbar
         ["zoom"] = ("Thu phóng", "Zoom"),
+        ["explore"] = ("Di chuyển trong khung", "Move inside"),
+        ["exploreDone"] = ("Xong", "Done"),
+        ["exploreTip"] = ("Kéo, lăn trong khung đồ thị (chạm đúp)", "Drag and scroll inside the graph (double-tap)"),
+        ["exploreHint"] = ("Kéo để dời trục, lăn để phóng to, Esc để thoát", "Drag to pan, scroll to zoom, Esc to leave"),
+        ["resetView"] = ("Khung gốc", "Reset view"),
         ["zoomIn"] = ("Phóng to", "Zoom in"),
         ["zoomOut"] = ("Thu nhỏ", "Zoom out"),
         ["fitTip"] = ("Vừa khung · Shift+1", "Fit to screen · Shift+1"),
