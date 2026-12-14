@@ -640,7 +640,7 @@ def _worker_main(conn):
 
 class Worker:
     """Một tiến trình con giữ sẵn SymPy. Tổng thời gian chờ phải nhỏ hơn hạn 20 s của app."""
-    START_TIMEOUT = 4.0
+    START_TIMEOUT = 12.0  # lần chạy đầu trên máy mới (trình diệt virus quét) mất vài giây
 
     def __init__(self):
         self.process = self.conn = None

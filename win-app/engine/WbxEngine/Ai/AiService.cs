@@ -72,26 +72,26 @@ public sealed class AiService : IDisposable
         _startTimeout = startTimeout ?? TimeSpan.FromSeconds(60);
     }
 
-    /// <summary>
-    /// Đường dẫn lấy từ WBX_AI_PYTHON / WBX_AI_SERVICE, mặc định là venv trong repo tìm ngược từ thư mục chạy.
-    /// shortcut: chỉ dùng cho bản dev; đổi sang CPython đóng gói khi làm bộ cài.
-    /// </summary>
+    /// <summary>Đường dẫn lấy từ WBX_AI_PYTHON / WBX_AI_SERVICE, không có thì <see cref="Locate"/> từ thư mục chạy.</summary>
     public static AiService FromEnvironment()
     {
-        string? python = Environment.GetEnvironmentVariable("WBX_AI_PYTHON");
-        string? script = Environment.GetEnvironmentVariable("WBX_AI_SERVICE");
-        if (python is null || script is null)
+        var (python, script) = Locate(AppContext.BaseDirectory);
+        return new AiService(Environment.GetEnvironmentVariable("WBX_AI_PYTHON") ?? python,
+            Environment.GetEnvironmentVariable("WBX_AI_SERVICE") ?? script);
+    }
+
+    /// <summary>Bản đóng gói (tools/package.ps1) để Python cạnh app trong ai\; bản dev dùng venv trong repo, tìm ngược lên.</summary>
+    public static (string Python, string Script) Locate(string baseDir)
+    {
+        string bundled = Path.Combine(baseDir, "ai", "service.py");
+        if (File.Exists(bundled)) return (Path.Combine(baseDir, "ai", "python", "python.exe"), bundled);
+        for (var dir = new DirectoryInfo(baseDir); dir is not null; dir = dir.Parent)
         {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            {
-                string bench = Path.Combine(dir.FullName, "tools", "hwr_bench");
-                if (!File.Exists(Path.Combine(bench, "service.py"))) continue;
-                python ??= Path.Combine(bench, ".venv", "Scripts", "python.exe");
-                script ??= Path.Combine(bench, "service.py");
-                break;
-            }
+            string bench = Path.Combine(dir.FullName, "tools", "hwr_bench");
+            if (File.Exists(Path.Combine(bench, "service.py")))
+                return (Path.Combine(bench, ".venv", "Scripts", "python.exe"), Path.Combine(bench, "service.py"));
         }
-        return new AiService(python ?? "python.exe", script ?? "service.py");
+        return ("python.exe", "service.py");
     }
 
     public Task<AiReply> RecognizeAsync(string pngPath, CancellationToken ct = default) =>

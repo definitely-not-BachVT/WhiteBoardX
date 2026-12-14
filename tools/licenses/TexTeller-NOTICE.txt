@@ -1,0 +1,5 @@
+Handwriting recognition model: TexTeller3, int8 ONNX conversion
+  https://huggingface.co/onnx-community/TexTeller3-ONNX
+  (converted from Ji-Ha/TexTeller3; model by OleehyO, https://github.com/OleehyO/TexTeller)
+Copyright OleehyO. Licensed under the Apache License, Version 2.0 (see Apache-2.0.txt).
+The files are redistributed unmodified.
