@@ -518,7 +518,7 @@ public sealed partial class MainWindow
                 (L.T("recognize"), new[] { "R" }), (L.T("rAccept"), new[] { "Enter" }),
                 (L.T("rSolve"), new[] { "S" }), (L.T("rGraph"), new[] { "G" }),
                 (L.T("rTable"), new[] { "B" }), (L.T("rSolid"), new[] { "K" }),
-                (L.T("rSolidTurn"), new[] { "← → ↑ ↓" }) }),
+                (L.T("rSolidTurn"), new[] { "← → ↑ ↓" }), (L.T("rResize"), new[] { "Shift+← →" }) }),
             (L.T("gSystem"), false, new[] {
                 (L.T("rHelp"), new[] { "F1", "?" }), (L.T("rCloseDlg"), new[] { "Esc" }), (L.T("rQuit"), new[] { "Alt+F4" }) }),
         };

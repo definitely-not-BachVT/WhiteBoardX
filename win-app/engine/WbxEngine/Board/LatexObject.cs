@@ -34,6 +34,8 @@ public sealed class LatexProps
     public TableData? Table { get; set; }
     public double TableWidth { get; set; }
     public double TableHeight { get; set; }
+    /// <summary>Người dùng kéo to, nhỏ bảng; giữ cả khi bảng bị xoá rồi vẽ lại. null = cỡ tự nhiên.</summary>
+    public double? TableZoom { get; set; }
 }
 
 public static class LatexObject

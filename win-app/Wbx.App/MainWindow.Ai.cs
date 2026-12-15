@@ -278,11 +278,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Khung object đang chọn (công thức, khối 3D, đồ thị), hoặc null.</summary>
-    private Rect2? SelectedBounds() =>
-        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? BoardObjects.Bounds(obj) : null;
+    private Rect2? SelectedBounds() => SelectedObject() is { } obj ? BoardObjects.Bounds(obj) : null;
 
-    private LatexProps? SelectedProps() =>
-        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? LatexObject.Read(obj) : null;
+    private LatexProps? SelectedProps() => SelectedObject() is { } obj ? LatexObject.Read(obj) : null;
 
     private void EditSelected()
     {
@@ -405,6 +403,7 @@ public sealed partial class MainWindow
     {
         if (_explore != _selectedId) _explore = null; // chọn thứ khác hoặc bỏ chọn là thoát
         var props = SelectedProps();
+        if (_resize is not null) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
         if (props is null) _selectedId = null;
@@ -425,12 +424,14 @@ public sealed partial class MainWindow
             }
             else
             {
-                _objectBar.Child = Row(
+                var row = Row(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
                     CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
                     CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+                if (props.Table is not null) AddResizeButtons(row, "tableSize");
+                _objectBar.Child = row;
             }
             // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái, kết quả và đồ thị qua thanh này.
             var name = busy ? L.T("solving") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
@@ -550,6 +551,7 @@ public sealed partial class MainWindow
         {
             if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
             else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
+            ClearOfResizeHandle(_objectBar);
         }
         PlaceToast();
     }

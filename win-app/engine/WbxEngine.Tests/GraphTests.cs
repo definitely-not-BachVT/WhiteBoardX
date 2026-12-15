@@ -250,6 +250,34 @@ public class GraphTests
     }
 
     [Fact]
+    public void Resize_GraphFrame_KeepsRatioAndStaysReadable()
+    {
+        var obj = GraphObject.Create("g", new GraphProps { Graph = Sample(), X = 10, Y = 20, Width = 360, Height = 240 });
+        var frame = BoardObjects.ResizeFrame(obj)!.Value;
+        Assert.Equal(1.5, BoardObjects.CornerFactor(frame, 180, 120), 9);
+        var big = GraphObject.Read(BoardObjects.Resized(obj, 1.5))!;
+        Assert.Equal((10.0, 20.0, 540.0, 360.0), (big.X, big.Y, big.Width, big.Height));
+        Assert.Equal(BoardObjects.MinGraphSide, GraphObject.Read(BoardObjects.Resized(obj, -3))!.Height, 9);
+        Assert.Equal(GraphObject.MaxSide, GraphObject.Read(BoardObjects.Resized(obj, 1e9))!.Width, 6);
+    }
+
+    [Fact]
+    public void Resize_Table_RemembersZoom_AndLeavesFormulaAlone()
+    {
+        var obj = LatexObject.Create("f", new LatexProps
+        {
+            Latex = "y=x", Width = 100, Height = 40, Table = new(), TableWidth = 300, TableHeight = 120,
+        });
+        var twice = LatexObject.Read(BoardObjects.Resized(obj, 2))!;
+        Assert.Equal((600.0, 240.0, 2.0, 100.0), (twice.TableWidth, twice.TableHeight, twice.TableZoom!.Value, twice.Width));
+        var huge = LatexObject.Read(BoardObjects.Resized(BoardObjects.Resized(obj, 2), 100))!;
+        Assert.Equal((BoardObjects.MaxTableZoom, 1200.0), (huge.TableZoom!.Value, huge.TableWidth));
+        var plain = LatexObject.Create("p", new LatexProps { Latex = "y=x", Width = 100, Height = 40 });
+        Assert.Null(BoardObjects.ResizeFrame(plain));
+        Assert.Same(plain, BoardObjects.Resized(plain, 2));
+    }
+
+    [Fact]
     public void GraphObject_MovesWithoutItsFormula_OneUndoStep()
     {
         var engine = new InkEngine();

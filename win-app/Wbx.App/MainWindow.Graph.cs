@@ -135,8 +135,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private GraphProps? SelectedGraph() =>
-        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? GraphObject.Read(obj) : null;
+    private GraphProps? SelectedGraph() => SelectedObject() is { } obj ? GraphObject.Read(obj) : null;
 
     /// <summary>
     /// Đồ thị của công thức <paramref name="id"/>: cập nhật khối đã vẽ từ công thức này (giữ chỗ, cỡ và giá trị tham
@@ -212,6 +211,7 @@ public sealed partial class MainWindow
                 CardButton("−", () => ZoomGraph(0.8), tip: L.T("zoomOut")),
                 CardButton(L.T("resetView"), ResetGraphView),
                 CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
+            AddResizeButtons((StackPanel)stack.Children[0], "graphSize");
             if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph));
             _objectBar.Child = stack;
             AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph));

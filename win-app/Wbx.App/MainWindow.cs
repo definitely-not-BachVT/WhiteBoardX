@@ -142,6 +142,8 @@ public sealed partial class MainWindow : Window
         // WinUI3: IsLeftButtonPressed true cho chuột (nút trái), bút và touch khi chạm.
         if (!pt.Properties.IsLeftButtonPressed || !pt.Properties.IsPrimary)
             return;
+        EndResize(commit: true); // lần kéo trước mất sự kiện thả
+        if (StartResize(pt.Position, e.Pointer)) return; // trước chế độ khám phá: nửa tay nắm nằm ngoài khung
         if (Exploring && !_selecting)
         {
             EndGraphDrag(commit: true); // lần kéo trước mất sự kiện thả
@@ -190,7 +192,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Con trỏ hệ thống theo chế độ; khung khoanh nhận diện luôn là chữ thập.</summary>
     private void UpdateCursor() => _canvasHost.SetCursor(
-        OverExplored() ? InputSystemCursorShape.SizeAll
+        _resize is not null || (_hover is { } over && OverResizeHandle(over)) ? InputSystemCursorShape.SizeNorthwestSoutheast
+        : OverExplored() ? InputSystemCursorShape.SizeAll
         : _selecting || _mode == Mode.Draw ? InputSystemCursorShape.Cross
         : _mode == Mode.Hand ? InputSystemCursorShape.Hand
         : _dragInk is not null || HoverOnPick() ? InputSystemCursorShape.SizeAll
@@ -217,6 +220,11 @@ public sealed partial class MainWindow : Window
             _offsetX = _panStartOffset.X + (pt.Position.X - _panStart.X);
             _offsetY = _panStartOffset.Y + (pt.Position.Y - _panStart.Y);
             MarkFrame();
+            return;
+        }
+        if (_resize is not null)
+        {
+            MoveResize(pt.Position);
             return;
         }
         if (_graphDrag is not null)
@@ -262,6 +270,12 @@ public sealed partial class MainWindow : Window
             _overlay.ReleasePointerCapture(e.Pointer);
             return;
         }
+        if (_resize is not null)
+        {
+            _overlay.ReleasePointerCapture(e.Pointer);
+            EndResize(commit: true);
+            return;
+        }
         if (_graphDrag is not null)
         {
             _overlay.ReleasePointerCapture(e.Pointer);
@@ -293,6 +307,7 @@ public sealed partial class MainWindow : Window
         _selStart = null;
         EndSolidTurn(commit: false);
         EndGraphDrag(commit: false);
+        EndResize(commit: false);
         if (_pickFrom is not null || _dragFrom is not null)
         {
             CancelPickDrag();
@@ -431,7 +446,7 @@ public sealed partial class MainWindow : Window
             ApplyDrag(s);
             DrawObjects(s, _engine.Objects.Where(o => pick.ObjectIds.Contains(o.Id)).ToList());
         }
-        else DrawObjects(s, _engine.Objects);
+        else DrawObjects(s, _resize is null ? _engine.Objects : _engine.Objects.Select(Shown).ToList());
     }
 
     /// <summary>Dời phần vẽ tiếp theo theo độ kéo vùng chọn (tọa độ board).</summary>
@@ -463,7 +478,8 @@ public sealed partial class MainWindow : Window
             DrawStroke(s, _live);
         DrawAiMarks(s);
         DrawSolidHandle(s);
-        if (_hover is Point h && !_panning && !_selecting && _mode == Mode.Draw && !OverExplored())
+        DrawResizeHandle(s);
+        if (_hover is Point h && !_panning && !_selecting && _mode == Mode.Draw && !OverExplored() && !OverResizeHandle(h))
             DrawCursorRing(s, h);
         if (_inputTs != 0)
         {
@@ -587,8 +603,8 @@ public sealed partial class MainWindow : Window
     // ---------------- Lệnh ----------------
 
     // Nội dung bảng đổi thì nhận diện đang dở không còn đúng với nét → bỏ.
-    private void Undo() { CommitGraph(); DismissAi(); ClearPick(); if (_engine.Undo()) ScheduleSave(); MarkFrame(); }
-    private void Redo() { CommitGraph(); DismissAi(); ClearPick(); if (_engine.Redo()) ScheduleSave(); MarkFrame(); }
+    private void Undo() { EndResize(commit: false); CommitGraph(); DismissAi(); ClearPick(); if (_engine.Undo()) ScheduleSave(); MarkFrame(); }
+    private void Redo() { EndResize(commit: false); CommitGraph(); DismissAi(); ClearPick(); if (_engine.Redo()) ScheduleSave(); MarkFrame(); }
 
     private void ClearBoard()
     {
@@ -658,6 +674,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.G when !ctrl: GraphSelected(); break;
             case VirtualKey.B when !ctrl: TableSelected(); break;
             case VirtualKey.K when !ctrl: OpenSolidMenu(); break;
+            case VirtualKey.Left or VirtualKey.Up when shift && ResizeCorner() is not null: ResizeSelected(1 / ResizeStep); break;
+            case VirtualKey.Right or VirtualKey.Down when shift && ResizeCorner() is not null: ResizeSelected(ResizeStep); break;
             case VirtualKey.Left when Exploring: PanGraph(0.1, 0); break;
             case VirtualKey.Right when Exploring: PanGraph(-0.1, 0); break;
             case VirtualKey.Up when Exploring: PanGraph(0, 0.1); break;
@@ -678,6 +696,7 @@ public sealed partial class MainWindow : Window
     {
         if (CloseShortcuts()) return;
         if (CloseFlyouts(toTrigger: true)) return;
+        if (_resize is not null) { EndResize(commit: false); return; }
         if (Exploring) { ExitExplore(); return; } // Esc lần nữa mới bỏ chọn
         if (CloseAi()) return;
         if (CancelListEdit()) return;
