@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             await raw.WriteAsync(System.Text.Encoding.UTF8.GetBytes(clip.Serialize()).AsBuffer());
             raw.Seek(0);
             data.SetData(ClipFormat, raw);
-            await WaitForImages();
+            await WaitForImages(clip.Objects);
             var bounds = clip.Strokes.Select(InkArea).Concat(clip.Objects.Select(BoardObjects.Bounds).OfType<Rect2>()).Aggregate((a, b) => a.Union(b));
             using var image = RenderToImage(clip.Strokes, clip.Objects, bounds, 12, 2, Colors.White);
             var png = new InMemoryRandomAccessStream(); // clipboard giữ tới khi có nội dung khác
@@ -151,31 +151,32 @@ public sealed partial class MainWindow
 
     // ---------------- Xuất PDF ----------------
 
-    /// <summary>Cả bảng thành PDF khổ A4, nền trắng để in, cùng thư mục với ảnh PNG.</summary>
+    /// <summary>Mọi trang của bảng thành PDF khổ A4, nền trắng để in, cùng thư mục với ảnh PNG. Mỗi trang bảng bắt đầu ở tờ mới; trang trống bỏ qua.</summary>
     private async void ExportPdf()
     {
-        var items = _engine.Strokes.Where(s => s.Points.Count > 0 && s.Tool != InkTool.Eraser).Select(InkArea)
-            .Concat(_engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>()).ToList();
-        if (PdfPages.Split(items) is not { } layout) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
+        CommitGraph();
+        // Chốt nội dung: người dùng có thể vẽ tiếp trong lúc nén từng tờ.
+        var sheets = _pages.Select(p => (Strokes: p.Engine.Strokes.ToArray(), Objects: p.Engine.Objects.ToArray()))
+            .Select(p => (p.Strokes, p.Objects, Layout: PdfPages.Split(p.Strokes.Where(s => s.Points.Count > 0 && s.Tool != InkTool.Eraser)
+                .Select(InkArea).Concat(p.Objects.Select(BoardObjects.Bounds).OfType<Rect2>()).ToList())))
+            .Where(p => p.Layout is not null).ToList();
+        if (sheets.Count == 0) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
-            await WaitForImages();
-            // Chốt nội dung: người dùng có thể vẽ tiếp trong lúc nén từng trang.
-            var (strokes, objects) = (_engine.Strokes.ToArray(), _engine.Objects.ToArray());
-            double pixels = 200 / 72.0 * layout.PointsPerUnit; // 200 dpi
+            await WaitForImages(sheets.SelectMany(p => p.Objects));
             var pages = new List<PdfImage>();
-            foreach (var area in layout.Areas)
+            foreach (var (strokes, objects, layout, area) in sheets.SelectMany(p => p.Layout!.Areas.Select(a => (p.Strokes, p.Objects, p.Layout, a))))
             {
-                using var image = RenderToImage(strokes, objects, area, 0, pixels, Colors.White);
+                using var image = RenderToImage(strokes, objects, area, 0, 200 / 72.0 * layout.PointsPerUnit, Colors.White); // 200 dpi
                 using var jpeg = new InMemoryRandomAccessStream();
                 await image.SaveAsync(jpeg, CanvasBitmapFileFormat.Jpeg, 0.92f);
                 var bytes = new byte[jpeg.Size];
                 await jpeg.AsStreamForRead().ReadExactlyAsync(bytes);
                 pages.Add(new(bytes, (int)image.SizeInPixels.Width, (int)image.SizeInPixels.Height,
-                    area.Width * layout.PointsPerUnit, area.Height * layout.PointsPerUnit));
+                    area.Width * layout.PointsPerUnit, area.Height * layout.PointsPerUnit, layout.PaperWidth, layout.PaperHeight));
             }
             var file = ExportPath("pdf");
-            using (var output = File.Create(file)) PdfWriter.Write(output, layout, pages);
+            using (var output = File.Create(file)) PdfWriter.Write(output, pages);
             ShowToast(L.T("exportedPdf", pages.Count), ToastKind.Ok, L.T("openFolder"), () => ShowInFolder(file), TimeSpan.FromSeconds(4));
         }
         catch (Exception ex)

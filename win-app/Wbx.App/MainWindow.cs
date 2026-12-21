@@ -35,7 +35,6 @@ namespace Wbx.App;
 public sealed partial class MainWindow : Window
 {
     private readonly BoardStore _store;
-    private readonly InkEngine _engine = new();
     private readonly CanvasControl _committed;
     private readonly CanvasControl _overlay;
 
@@ -86,7 +85,6 @@ public sealed partial class MainWindow : Window
         _saveTimer = Timer(TimeSpan.FromSeconds(1.5), SaveNow);
         Content = BuildUi();
         SetTool(_tool); // tô nút công cụ mặc định
-        _engine.SnapEnabled = Prefs.Current.Snap;
 
         _overlay.PointerPressed += OnPointerPressed;
         _overlay.PointerMoved += OnPointerMoved;
@@ -339,7 +337,10 @@ public sealed partial class MainWindow : Window
         FinishStroke();
     }
 
-    private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
+    private void OnPointerCanceled(object sender, PointerRoutedEventArgs e) => StopPointer();
+
+    /// <summary>Bỏ mọi thao tác kéo đang dở, giữ lại nét đang vẽ.</summary>
+    private void StopPointer()
     {
         _panning = _laserDown = false;
         _selStart = null;
@@ -419,10 +420,12 @@ public sealed partial class MainWindow : Window
         ZoomAt(new Point(_overlay.ActualWidth / 2, _overlay.ActualHeight / 2), factor);
 
     /// <summary>Khung bao nét và công thức; null nếu bảng trống.</summary>
-    private Rect2? ContentBounds()
+    private Rect2? ContentBounds() => ContentBounds(_engine);
+
+    private static Rect2? ContentBounds(InkEngine page)
     {
-        var rects = _engine.Strokes.Where(s => s.Points.Count > 0).Select(Rect2.Of)
-            .Concat(_engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>())
+        var rects = page.Strokes.Where(s => s.Points.Count > 0).Select(Rect2.Of)
+            .Concat(page.Objects.Select(BoardObjects.Bounds).OfType<Rect2>())
             .ToList();
         return rects.Count == 0 ? null : rects.Aggregate((a, b) => a.Union(b));
     }
@@ -707,6 +710,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.C when ctrl: CopySelection(); break;
             case VirtualKey.D when ctrl: DuplicateSelection(); break;
             case VirtualKey.N when ctrl: NewBoard(); break;
+            case VirtualKey.PageUp: GoToPage(PageIndex - 1); break;
+            case VirtualKey.PageDown: GoToPage(PageIndex + 1); break;
             case VirtualKey.B when ctrl: ToggleSidebar(); break;
 
             case VirtualKey.V when !ctrl: SetMode(Mode.Select); break;
@@ -790,8 +795,7 @@ public sealed partial class MainWindow : Window
         bool retryConflict = false;
         try
         {
-            _board.Strokes = _engine.Strokes.Select(StrokeJson.FromEngine).ToList();
-            _board.Objects = _engine.Objects.ToList();
+            _board.WritePages(PagesToSave());
             _board = _store.Save(_board, _revision);
             _revision = _board.Revision;
             _dirty = false;
@@ -803,8 +807,8 @@ public sealed partial class MainWindow : Window
         {
             // 2 nguồn cùng sửa: lấy bản nhiều nội dung hơn (DESIGN §3).
             var cur = _store.Get(_board.Id);
-            if (cur is not null && LatexObject.ContentWeight(cur.Strokes.Count, cur.Objects)
-                > LatexObject.ContentWeight(_engine.Strokes.Count, _engine.Objects))
+            if (cur is not null && cur.ReadPages().Sum(p => LatexObject.ContentWeight(p.Strokes.Count, p.Objects))
+                > _pages.Sum(p => LatexObject.ContentWeight(p.Engine.Strokes.Count, p.Engine.Objects)))
             {
                 LoadBoard(cur, fit: false);
                 SetSaveState(SaveState.Reloaded);
@@ -860,7 +864,8 @@ public sealed partial class MainWindow : Window
         _revealed.Clear();
         _selectedId = null;
         _title.Text = doc.Name;
-        _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), GraphObject.Split(doc.Objects)); // file cũ: đồ thị nằm trong công thức
+        if (_toastKind is ToastKind.Info or ToastKind.Ok) HideToast(); // nút Hoàn tác ở đó thuộc về bảng cũ
+        LoadPages(doc, fit ? 0 : PageIndex);
         SetSaveState(SaveState.Saved);
         if (fit) ViewFit();
         MarkFrame();
@@ -918,7 +923,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Xuất PNG khung bao toàn bộ nét và công thức, nền giấy, 2× cho sắc nét khi chiếu.
+    /// Xuất PNG khung bao toàn bộ nét và công thức của trang đang mở, nền giấy, 2× cho sắc nét khi chiếu.
     /// shortcut: lưu thẳng vào Pictures\WhiteBoardX (không hộp thoại Save As) — thêm FileSavePicker khi user cần chọn chỗ.
     /// </summary>
     private async void ExportPng()
@@ -926,11 +931,12 @@ public sealed partial class MainWindow : Window
         if (ContentBounds() is not { } bounds) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
-            await WaitForImages();
+            var (strokes, objects) = (_engine.Strokes.ToArray(), _engine.Objects.ToArray()); // có thể sang trang khác trong lúc chờ ảnh
+            await WaitForImages(objects);
             // > nửa nét dày nhất (cỡ tới 48 → dạ quang 192)
             double pad = Math.Max(40,
-                _engine.Strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);
-            using var rt = RenderToImage(_engine.Strokes, _engine.Objects, bounds, pad, 2.0, Tok.Paper);
+                strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);
+            using var rt = RenderToImage(strokes, objects, bounds, pad, 2.0, Tok.Paper);
             var file = ExportPath("png");
             await rt.SaveAsync(file, CanvasBitmapFileFormat.Png);
             ShowToast(L.T("exported"), ToastKind.Ok, L.T("openFolder"), () => ShowInFolder(file), TimeSpan.FromSeconds(4));
