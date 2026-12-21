@@ -1,15 +1,15 @@
-# WhiteBoardX — System Design (nền whiteboard, chưa có AI)
+# WhiteBoardX — System Design
 
-> **Phạm vi:** app WhiteBoard "thường" chạy trên **PC (Windows)** — vẽ véc-tơ, undo/redo, pan/zoom, màu/tẩy, lưu file board, gọi backend. Phần AI (Mathpix/SymPy/3D) là **extension point** (mục 8), chưa nằm trong thiết kế này.
-> **Trạng thái:** v0.1 — khớp với code thực tế tại `server/` + `server/public/`.
+> **Phạm vi:** định dạng tệp bảng dùng chung (mục 2), bản web `server/` (mục 1, 3–6, 9) và phần AI của app Windows (mục 8). App Windows (`win-app/`) không gọi server: lưu bảng qua `BoardStore` trong `WbxEngine`.
+> **Trạng thái:** cập nhật 2026-12-22. Các mục ghi "WinUI" chỉ có trong app Windows; bản web giữ nguyên dữ liệu đó khi lưu nhưng chưa vẽ.
 
 ---
 
-## 1. Kiến trúc 3 lớp
+## 1. Kiến trúc 3 lớp (bản web)
 
 ```
 ┌─────────────────────────────────────────────┐
-│ Frontend (PC app)  server/public/           │
+│ Frontend (web)     server/public/           │
 │  canvas véc-tơ, undo/redo, pan/zoom, công cụ │
 │  render incremental, autosave debounce       │
 └───────────────┬─────────────────────────────┘
@@ -169,11 +169,13 @@ Quy ước:
 
 Mọi hành động dùng được bằng **bàn phím + chuột**; stylus (khi có MPP) mapping 1:1 với chuột + pressure. Nguyên tắc RESEARCH §5.3 giữ nguyên: sau này **mọi thứ dùng được bằng remote TV**.
 
-## 8. Extension points cho AI (không code ở v0.1, chỉ chừa chỗ)
+## 8. AI trong app Windows
 
-- `objects[].type` đã sẵn sàng cho `graph2d`, `geometry3d`, `latex` — mỗi object render bằng plugin, không phá schema.
-- Backend: thêm `/api/v1/solve`, `/api/v1/recognize` (Mathpix proxy + cache + rate limit) — client gọi, không sửa schema board (laTeX lưu trong `objects`).
-- Nút "R" (nhận diện công thức) trong input-map **dự phòng** — UI hiện show toast "AI chưa có (P0 #2)".
+- App gọi **một tiến trình Python cục bộ** (`tools/hwr_bench/service.py`) qua stdin/stdout, mỗi dòng một JSON; không cloud, không mở cổng mạng. Hợp đồng đầy đủ: [KE-HOACH-NHOM.md](KE-HOACH-NHOM.md) mục 3.
+- Lệnh: `recognize` (TexTeller, phím `R`), `solve` (`S`), `graph` (`G`), `table` (`B`). Ba lệnh sau dùng SymPy trong tiến trình con, dừng sau 5 s.
+- Phía C#: `WbxEngine/Ai/AiService.cs` giữ tiến trình chạy sẵn, khởi động lại khi nó chết. AI hỏng thì bảng vẽ vẫn dùng bình thường.
+- Kết quả lưu trong `objects` (`latex`, `graph2d`); khối 3D `geometry3d` không cần AI.
+- Bản web chưa có AI.
 
 ## 9. Cấu trúc thư mục
 

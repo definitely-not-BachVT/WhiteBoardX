@@ -1,5 +1,7 @@
 # WhiteBoardX — Project Research
 
+> **Tài liệu nghiên cứu ban đầu, giữ để tham khảo.** Quyết định hiện hành nằm ở [PROJECT.md](PROJECT.md) và [docs/KE-HOACH-NHOM.md](docs/KE-HOACH-NHOM.md); chỗ nào khác nhau thì theo hai tài liệu đó.
+
 > **Trạng thái:** v1.0 — 10 câu hỏi định hướng đã chốt (mục 10), scope & stack cập nhật theo **team 3 người / 6 tuần**.
 > **Ngày:** 2026-01 (cập nhật v1.0)
 > **Tinh thần:** Whiteboard là chính, AI là trợ lý. Nếu AI hỏng hoặc không có mạng, bảng vẽ vẫn phải dùng được.
