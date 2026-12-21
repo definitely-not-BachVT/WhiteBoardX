@@ -2,13 +2,14 @@ using System.Text.RegularExpressions;
 
 namespace WbxEngine.Board;
 
-public enum PasteKind { Empty, Formula, NotFormula, TooLong }
+public enum PasteKind { Empty, Formula, Text, TooLong }
 
-public readonly record struct PasteResult(PasteKind Kind, string Latex = "");
+public readonly record struct PasteResult(PasteKind Kind, string Latex = "", string Text = "");
 
 /// <summary>
 /// Chữ dán từ clipboard (Word, PDF, web): nhận ra công thức (LaTeX, hoặc biểu thức gõ thường như y=x^2-3x+1) để đặt
-/// thành object latex. Chữ thường (đề bài) chưa có chỗ trong board — chờ object hộp chữ (M1b).
+/// thành object latex; còn lại là chữ thường (đề bài), đặt thành hộp chữ <see cref="TextObject"/> giữ nguyên, kể cả
+/// <c>$…$</c> giữa câu (không tách công thức).
 /// </summary>
 public static partial class PasteText
 {
@@ -20,20 +21,30 @@ public static partial class PasteText
 
     public static PasteResult Classify(string? text)
     {
-        string s = LatexObject.StripDelimiters(text ?? "").Trim();
+        string raw = TextObject.Normalize(text ?? "");
+        string s = LatexObject.StripDelimiters(raw).Trim();
         if (s.Length == 0) return new(PasteKind.Empty);
-        if (s.Length > MaxLength) return new(PasteKind.TooLong);
-        bool lines = s.Contains('\n') || s.Contains('\r');
+        if (!IsFormula(s, out var latex)) // dài quá thì không dán một phần: người dùng sẽ tưởng đã đủ
+            return raw.Length > TextObject.MaxChars ? new(PasteKind.TooLong) : new(PasteKind.Text, Text: raw);
+        return s.Length > MaxLength ? new(PasteKind.TooLong) : new(PasteKind.Formula, latex);
+    }
+
+    /// <summary>Có chữ có dấu tiếng Việt, hoặc ít nhất hai từ thuần chữ cái ≥ 3 ký tự (Find the value): là câu văn, không phải công thức.</summary>
+    private static bool IsProse(string s) =>
+        s.Any(c => char.IsLetter(c) && c > 'ʯ') || s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Length >= 3 && w.All(char.IsLetter)) >= 2;
+
+    private static bool IsFormula(string s, out string latex)
+    {
+        latex = s;
+        bool lines = s.Contains('\n');
         bool marked = s.IndexOfAny(['\\', '^', '_', '{', '}']) >= 0;
         if (marked)
-        {
-            // Nhiều dòng chỉ được khi là môi trường LaTeX (cases): không thì là đoạn văn có ký tự lạ.
-            if (lines && !s.Contains(@"\begin", StringComparison.Ordinal)) return new(PasteKind.NotFormula);
-            return new(PasteKind.Formula, s);
-        }
-        if (lines || !Plain().IsMatch(s) || Word().IsMatch(s) || !Operator().IsMatch(s)) return new(PasteKind.NotFormula);
+            // Câu văn có $…\frac…$ giữa chữ, hoặc nhiều dòng không phải môi trường LaTeX (cases): là chữ.
+            return !IsProse(s) && (!lines || s.Contains(@"\begin", StringComparison.Ordinal));
+        if (lines || !Plain().IsMatch(s) || Word().IsMatch(s) || !Operator().IsMatch(s)) return false;
         // Chữ gõ thường sang LaTeX để dựng đẹp: * là dấu nhân, <= >= là so sánh.
         s = s.Replace("<=", @"\le ").Replace(">=", @"\ge ").Replace("*", @"\cdot ");
-        return new(PasteKind.Formula, Regex.Replace(s, @"\s+", " ").Trim());
+        latex = Regex.Replace(s, @"\s+", " ").Trim();
+        return true;
     }
 }

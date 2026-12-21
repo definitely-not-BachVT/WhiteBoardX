@@ -123,11 +123,14 @@ public static class L
 
         // Gõ và dán công thức
         ["typeFormula"] = ("Gõ công thức", "Type a formula"),
-        ["pasteCmd"] = ("Dán công thức", "Paste a formula"),
+        ["pasteCmd"] = ("Dán chữ hoặc công thức", "Paste text or a formula"),
         ["pasteEmpty"] = ("Clipboard không có chữ để dán", "The clipboard has no text to paste"),
-        ["pasteNotFormula"] = ("Chỉ dán được công thức (LaTeX hoặc kiểu y=x^2+1). Chữ thường, như đề bài, chưa dán được.",
-                               "Only formulas can be pasted (LaTeX or typed like y=x^2+1). Plain text, such as a problem statement, isn't supported yet."),
-        ["pasteTooLong"] = ("Công thức dài quá {0} ký tự, hãy dán từng phần.", "The formula is over {0} characters, paste it in parts."),
+        ["pasteTooLong"] = ("Quá dài, hãy dán từng phần (tối đa {0} ký tự với chữ, {1} với công thức).",
+                            "Too long, paste it in parts (up to {0} characters for text, {1} for a formula)."),
+        ["addText"] = ("Thêm chữ", "Add text"),
+        ["textTitle"] = ("Chữ", "Text"),
+        ["textEmpty"] = ("Nhập chữ trước khi lưu.", "Enter some text before saving."),
+        ["textSize"] = ("Chữ", "Text"),
 
         // Nhận diện công thức
         ["selectHint"] = ("Kéo khung quanh công thức · Esc huỷ", "Drag a box around the formula · Esc to cancel"),

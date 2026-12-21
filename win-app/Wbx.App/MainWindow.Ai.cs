@@ -284,6 +284,7 @@ public sealed partial class MainWindow
 
     private void EditSelected()
     {
+        if (SelectedText() is not null) { EditText(); return; }
         if (_selectedId is not { } id || SelectedProps() is not { } props) return;
         OpenEditor(props.Latex, LatexObject.Bounds(props), text =>
         {
@@ -406,6 +407,7 @@ public sealed partial class MainWindow
         if (_resize is not null) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
+        if (_dragInk is null && props is null && SelectedText() is { } text) { RenderTextBar(text); return; }
         if (props is null) _selectedId = null;
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
@@ -661,6 +663,7 @@ public sealed partial class MainWindow
         {
             if (SolidObject.Read(obj) is { } solid) SolidRenderer.Draw(s, obj.Id, solid);
             if (GraphObject.Read(obj) is { } graph) GraphRenderer.Draw(s, obj.Id, graph);
+            if (TextObject.Read(obj) is { } text) TextRenderer.Draw(s, text);
             if (LatexObject.Read(obj) is not { Width: > 0, Height: > 0 } p) continue;
             MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
             if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề

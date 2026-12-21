@@ -107,6 +107,7 @@ internal static class Ico
     public const string ExitFullscreen = "M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5";
     public const string Fit = "M8 8h8a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M3 7V4h3 M21 7V4h-3 M3 17v3h3 M21 17v3h-3";
     public const string Rename = "M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z M13 20h7";
+    public const string Text = "M5 7V5h14v2 M12 5v14 M9 19h6 M5 12h4 M15 12h4";
     public const string TypeFormula = "M4 5h16 M12 5v14 M8.5 19h7";
     public const string Paste = "M9 4h6v3H9z M7 5.5H6a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5a2 2 0 0 0-2-2h-1 M8.5 12h7 M8.5 16h5";
     public const string Recognize = "M16 5H7l5 7-5 7h9 M19 3v4 M17 5h4";
