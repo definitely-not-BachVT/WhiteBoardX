@@ -23,4 +23,22 @@ public sealed class Stroke
         Points = Points.Select(p => p).ToList(),
         Snapped = Snapped,
     };
+
+    /// <summary>Bản sao đã dời.</summary>
+    public Stroke Moved(double dx, double dy) => Mapped(p => p with { X = p.X + dx, Y = p.Y + dy });
+
+    /// <summary>Bản sao co giãn đều quanh (<paramref name="x"/>, <paramref name="y"/>), độ dày nét theo cùng tỉ lệ.</summary>
+    public Stroke Scaled(double factor, double x, double y)
+    {
+        var s = Mapped(p => p with { X = x + (p.X - x) * factor, Y = y + (p.Y - y) * factor });
+        s.Width *= factor;
+        return s;
+    }
+
+    private Stroke Mapped(Func<InkPoint, InkPoint> map)
+    {
+        var s = Clone();
+        s.Points = s.Points.Select(map).ToList();
+        return s;
+    }
 }
