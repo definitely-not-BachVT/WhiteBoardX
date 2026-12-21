@@ -158,4 +158,14 @@ public class InkEngineTests
         eng.Clear();
         Assert.Empty(eng.Strokes);
     }
+    [Fact]
+    public void SnapOff_KeepsShapeButStillDropsExtraPoints()
+    {
+        var wobble = Enumerable.Range(0, 101).Select(i => new InkPoint(i * 3, 3 * Math.Sin(i / 16.0))).ToList(); // gần thẳng
+        Stroke Draw(bool snap) => new InkEngine { SnapEnabled = snap }.AddStroke(new Stroke { Points = [.. wobble] });
+        Assert.Equal("line", Draw(true).Snapped);
+        var free = Draw(false);
+        Assert.Null(free.Snapped);
+        Assert.InRange(free.Points.Count, 3, 60);
+    }
 }

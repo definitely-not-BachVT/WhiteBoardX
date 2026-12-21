@@ -34,23 +34,24 @@ public sealed class InkEngine
     private readonly Stack<Command> _undo = new();
     private readonly Stack<Command> _redo = new();
 
+    /// <summary>Bỏ điểm thừa; nét giống đường thẳng, tròn, chữ nhật… thì nắn lại (nếu bật). Nét tẩy giữ nguyên.</summary>
+    private void Tidy(Stroke s)
+    {
+        if (s.Tool == InkTool.Eraser) return;
+        s.Points = Rdp.Simplify(s.Points).ToList();
+        if (!SnapEnabled || s.Points.Count < 2) return;
+        var snap = Snap.Detect(s.Points);
+        s.Points = snap.Points.ToList();
+        s.Snapped = snap.Source;
+    }
+
     /// <summary>Thêm nét. RDP + snap (nếu bật). Trả về nét đã lưu (có thể đã straighten).</summary>
     public Stroke AddStroke(Stroke stroke)
     {
         lock (_gate)
         {
             Stroke s = stroke.Clone();
-            if (SnapEnabled && s.Tool != InkTool.Eraser && s.Points.Count > 1)
-            {
-                var simplified = Rdp.Simplify(s.Points);
-                var snap = Snap.Detect(simplified);
-                s.Points = snap.Points.ToList();
-                s.Snapped = snap.Source;
-            }
-            else if (SnapEnabled && s.Tool != InkTool.Eraser)
-            {
-                s.Points = Rdp.Simplify(s.Points).ToList();
-            }
+            Tidy(s);
 
             Strokes.Add(s);
             _undo.Push(new AddCmd(s, Strokes.Count - 1));
@@ -153,17 +154,7 @@ public sealed class InkEngine
                 Strokes.Remove(s);
                 return false;
             }
-            if (SnapEnabled && s.Tool != InkTool.Eraser && s.Points.Count > 1)
-            {
-                var simplified = Rdp.Simplify(s.Points);
-                var snap = Snap.Detect(simplified);
-                s.Points = snap.Points.ToList();
-                s.Snapped = snap.Source;
-            }
-            else if (SnapEnabled && s.Tool != InkTool.Eraser)
-            {
-                s.Points = Rdp.Simplify(s.Points).ToList();
-            }
+            Tidy(s);
             _undo.Push(new AddCmd(s, Strokes.Count - 1));
             _redo.Clear();
             return true;
