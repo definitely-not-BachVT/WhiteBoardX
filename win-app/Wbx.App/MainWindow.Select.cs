@@ -84,7 +84,11 @@ public sealed partial class MainWindow
             {
                 _pick = HitAt(from);
                 SyncPickedFormula();
-                if (_selectedId is { } id) TapObject(id);
+                if (_selectedId is { } id)
+                {
+                    RevealAt(id, from.X, from.Y);
+                    TapObject(id);
+                }
             }
             else if (!IsTap(_dragBy.X, _dragBy.Y)) // kéo rồi trả về chỗ cũ thì không đổi gì
             {

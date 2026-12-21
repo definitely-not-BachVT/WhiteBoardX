@@ -93,6 +93,9 @@ internal static class Ico
 {
     public const string Select = "M5 3.5l6.5 16 2.3-6.7 6.7-2.3z";
     public const string Hand = "M8 13V5.5a1.5 1.5 0 0 1 3 0V11 M11 11V4.5a1.5 1.5 0 0 1 3 0V11 M14 11V6.5a1.5 1.5 0 0 1 3 0V13 M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2c-2 0-3.5-.8-4.7-2.3L4.2 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5V13";
+    public const string Laser = "M4 20l9-9 M16.5 7.5h.01 M16.5 2.5v1.5 M16.5 11v1.5 M11.5 7.5H13 M20 7.5h1.5 M13 4l1 1 M20 4l-1 1 M20 11l-1-1";
+    public const string Cover = "M4 6h16v12H4z M4 6l16 12 M9.5 6L20 14 M4 10.5L14 18";
+    public const string Snap = "M4 17c2-6 4 2 6-3 M13 12h3 M14.5 10.5L16 12l-1.5 1.5 M18 7v10";
     public const string Pen = "M4 20l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z M13.5 7.5l3 3";
     public const string Highlighter = "M14.5 4.5l5 5L11 18H6v-5z M6 18l-2 2 M11.5 7.5l5 5 M13 21h7";
     public const string Eraser = "M8 20h12 M5.4 13.6l8.2-8.2a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L10 19H8.4l-3-3a1.7 1.7 0 0 1 0-2.4z M9.5 9.5l5 5";

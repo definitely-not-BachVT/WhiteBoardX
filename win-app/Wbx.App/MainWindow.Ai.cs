@@ -413,7 +413,8 @@ public sealed partial class MainWindow
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
         bool busy = _solving?.Id == _selectedId;
-        var tag = string.Join('|', _selectedId, L.Vi, busy, props.Result, props.Table?.Derivative);
+        bool covered = Covered(_selectedId!, props);
+        var tag = string.Join('|', _selectedId, L.Vi, busy, covered, Prefs.Current.CoverResults, props.Result, props.Table?.Derivative);
         bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
         if (changed)
         {
@@ -433,11 +434,13 @@ public sealed partial class MainWindow
                     CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+                if (Prefs.Current.CoverResults && props.Result is not null)
+                    row.Children.Insert(1, CardButton(L.T(covered ? "coverOpen" : "coverClose"), () => { if (_selectedId is { } id) Reveal(id, covered); }));
                 if (props.Table is not null) AddResizeButtons(row, "tableSize");
                 _objectBar.Child = row;
             }
             // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái, kết quả và đồ thị qua thanh này.
-            var name = busy ? L.T("solving") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
+            var name = busy ? L.T("solving") : covered ? props.Latex + ". " + L.T("coverTap") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
             if (!busy && props.Table is { } table) name += ". " + DescribeTable(table);
             AutomationProperties.SetName(_objectBar, name);
         }
@@ -658,7 +661,7 @@ public sealed partial class MainWindow
 
     // ---------------- Vẽ Win2D ----------------
 
-    private static void DrawObjects(CanvasDrawingSession s, IReadOnlyList<ObjectJson> objects)
+    private void DrawObjects(CanvasDrawingSession s, IReadOnlyList<ObjectJson> objects)
     {
         foreach (var obj in objects)
         {
@@ -667,7 +670,8 @@ public sealed partial class MainWindow
             if (TextObject.Read(obj) is { } text) TextRenderer.Draw(s, text);
             if (LatexObject.Read(obj) is not { Width: > 0, Height: > 0 } p) continue;
             MathRenderer.Draw(s, p.Latex, new Rect(p.X, p.Y, p.Width, p.Height), Tok.C(0xFF1F2328));
-            if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
+            if (Covered(obj.Id, p) && LatexObject.ResultArea(p) is { } hidden) DrawCover(s, new Rect(hidden.X0, hidden.Y0, hidden.Width, hidden.Height));
+            else if (LatexObject.ResultArea(p) is { } r) // kết quả màu nhấn, phân biệt với đề
                 MathRenderer.Draw(s, p.Result!, new Rect(r.X0, r.Y0, r.Width, r.Height), Tok.C(0xFF1D5BD6));
             DrawTable(s, p);
         }

@@ -337,6 +337,7 @@ public sealed partial class MainWindow
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         foreach (var (mode, tool, icon, key) in new[] {
             (Mode.Select, default(InkTool), Ico.Select, "select"), (Mode.Hand, default(InkTool), Ico.Hand, "hand"),
+            (Mode.Laser, default(InkTool), Ico.Laser, "laser"),
             (Mode.Draw, InkTool.Pen, Ico.Pen, "pen"), (Mode.Draw, InkTool.Highlighter, Ico.Highlighter, "highlighter"),
             (Mode.Draw, InkTool.Eraser, Ico.Eraser, "eraser") })
         {
@@ -657,6 +658,9 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.TypeFormula, L.T("typeFormula"), "T", Tok.Ink, TypeFormula));
         p.Children.Add(MenuItem(Ico.Text, L.T("addText"), "X", Tok.Ink, AddText));
         p.Children.Add(MenuItem(Ico.Paste, L.T("pasteCmd"), "Ctrl+V", Tok.Ink, PasteFromClipboard));
+        p.Children.Add(MenuHeader(L.T("teaching")));
+        p.Children.Add(MenuItem(Ico.Cover, L.T(Prefs.Current.CoverResults ? "coverIsOn" : "coverIsOff"), "D", Tok.Ink, ToggleCover));
+        p.Children.Add(MenuItem(Ico.Snap, L.T(Prefs.Current.Snap ? "snapIsOn" : "snapIsOff"), "N", Tok.Ink, ToggleSnap));
         p.Children.Add(MenuHeader("AI"));
         p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.Ink, ToggleRecognize));
         p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.Ink, SolveSelected));
