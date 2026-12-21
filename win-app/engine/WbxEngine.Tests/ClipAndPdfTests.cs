@@ -113,6 +113,14 @@ public class ClipAndPdfTests
     }
 
     [Fact]
+    public void Pages_ContentScaledToFitPage_NeverSpillsASliver()
+    {
+        // Bảng thu vừa khít bề ngang trang: sai số làm tròn không được sinh thêm trang trắng.
+        for (double w = 760; w < 1300; w += 0.37)
+            Assert.Single(PdfPages.Split([new(3.3, 0, 3.3 + w, w * 1.2)])!.Areas);
+    }
+
+    [Fact]
     public void Writer_OffsetsPointAtObjects()
     {
         var layout = PdfPages.Split([new(0, 0, 100, 200)])!;

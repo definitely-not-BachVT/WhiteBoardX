@@ -35,6 +35,7 @@ public sealed record PdfPages(bool Landscape, double PointsPerUnit, IReadOnlyLis
     /// <summary>Các đoạn dài tối đa <paramref name="size"/> phủ hết nội dung, bắt đầu ở đầu một cụm vật nếu được.</summary>
     private static List<(double Lo, double Hi)> Cut(IEnumerable<(double Lo, double Hi)> spans, double size)
     {
+        size *= 1 + 1e-9; // nội dung đã thu vừa khít trang: sai số làm tròn không được đẻ thêm trang trắng
         var clusters = new List<(double Lo, double Hi)>(); // các vật chồng nhau theo trục này gộp thành một cụm
         foreach (var s in spans.OrderBy(s => s.Lo))
             if (clusters.Count > 0 && s.Lo <= clusters[^1].Hi) clusters[^1] = (clusters[^1].Lo, Math.Max(clusters[^1].Hi, s.Hi));
