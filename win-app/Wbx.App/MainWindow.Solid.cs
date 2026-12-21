@@ -97,20 +97,17 @@ public sealed partial class MainWindow
         Size = SolidObject.RefSize,
     };
 
-    private void InsertSolid(SolidPreset preset)
+    /// <summary>
+    /// Giữa màn đã có object thì dời từng nửa vật ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình.
+    /// Kín hết (cửa sổ nhỏ) thì chọn chỗ đè ít nhất; vật lớn hơn cả màn hình thì đặt giữa. Trả về độ dời (0, 0) = giữa.
+    /// </summary>
+    private (double Dx, double Dy) ClearSpot(Rect2 box)
     {
-        var center = ToBoard(new Point(_overlay.ActualWidth / 2, _overlay.ActualHeight / 2), _scale, _offsetX, _offsetY);
-        var props = PropsOf(preset);
-        (props.X, props.Y) = (center.X, center.Y);
-        props.Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000); // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
-        // Giữa màn đã có object thì dời từng nửa khối ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình.
-        // Kín hết (cửa sổ nhỏ) thì chọn chỗ đè ít nhất; khối lớn hơn cả màn hình mới đặt giữa.
-        var box = SolidObject.Bounds(props);
-        var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().ToList();
         var (tl, br) = (ToBoard(new Point(0, 0), _scale, _offsetX, _offsetY),
             ToBoard(new Point(_overlay.ActualWidth, _overlay.ActualHeight), _scale, _offsetX, _offsetY));
         var view = new Rect2(tl.X, tl.Y, br.X, br.Y);
         double gap = 24 / _scale;
+        var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().Select(r => r.Inflate(gap / 2)).ToList(); // chừa khe giữa các vật
         var free = (from ky in Enumerable.Range(-2, 5) from kx in Enumerable.Range(-4, 9)
                     orderby Math.Abs(kx) + Math.Abs(ky), Math.Abs(ky), -kx
                     select (dx: kx * (box.Width / 2 + gap), dy: ky * (box.Height / 2 + gap)))
@@ -118,7 +115,18 @@ public sealed partial class MainWindow
             .Where(o => o.r.X0 >= view.X0 && o.r.Y0 >= view.Y0 && o.r.X1 <= view.X1 && o.r.Y1 <= view.Y1)
             .Select(o => (o.dx, o.dy, overlap: taken.Sum(t => Overlap(t, o.r))))
             .MinBy(o => o.overlap); // MinBy giữ chỗ đầu tiên khi bằng nhau: thứ tự gần trước vẫn đúng
-        (props.X, props.Y) = (props.X + free.dx, props.Y + free.dy); // không ô nào lọt màn hình → (0, 0) = giữa
+        return (free.dx, free.dy); // không ô nào lọt màn hình → (0, 0) = giữa
+    }
+
+    private void InsertSolid(SolidPreset preset)
+    {
+        var center = ToBoard(new Point(_overlay.ActualWidth / 2, _overlay.ActualHeight / 2), _scale, _offsetX, _offsetY);
+        var props = PropsOf(preset);
+        (props.X, props.Y) = (center.X, center.Y);
+        props.Size = Math.Clamp(SolidObject.RefSize / _scale, 10, 2000); // cạnh AB khoảng 140 DIP trên màn, nét như ở 100%
+        var box = SolidObject.Bounds(props);
+        var (dx, dy) = ClearSpot(box);
+        (props.X, props.Y) = (props.X + dx, props.Y + dy);
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(SolidObject.Create(id, props))) return;
         ClearPick();

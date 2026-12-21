@@ -17,6 +17,7 @@ namespace Wbx.App;
 internal static class MathRenderer
 {
     private const double Ref = 100;
+    public const double RefSize = Ref; // cỡ chữ (DIP) mà Box() dàn trang
     private const int CacheLimit = 2000;
     private static readonly Dictionary<(string Text, double Size), CanvasTextLayout> Glyphs = new();
     private static readonly Dictionary<string, MathBox> Boxes = new();
