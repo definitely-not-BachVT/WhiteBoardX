@@ -31,6 +31,10 @@
 | :-------- | :------------------------ | :------------------------------------- |
 | Undo      | `Ctrl+Z`                  | command stack (stroke + xóa theo nhóm) |
 | Redo      | `Ctrl+Y` / `Ctrl+Shift+Z` |                                        |
+| Sao chép vùng chọn | `Ctrl+C` / thanh nổi / menu Thêm | PC: dán lại vào bảng, hoặc vào Word, Zalo dưới dạng ảnh |
+| Dán       | `Ctrl+V` / menu Thêm      | PC: vùng chọn, công thức, chữ, ảnh     |
+| Nhân bản  | `Ctrl+D` / thanh nổi / menu Thêm | PC: bản sao lệch 24 px, chọn sẵn để kéo |
+| Đổi màu, cỡ nét đã vẽ | `M` khi đang chọn nét; kéo góc hoặc `Shift+mũi tên` để co giãn | PC: co giãn chỉ khi vùng chọn toàn là nét |
 
 ## 3. Pan / Zoom (khổ canvas)
 
@@ -48,6 +52,7 @@
 | Board mới             | `Ctrl+N`                               | tạo + autosave ngay                                 |
 | Lưu (bắt buộc)        | `Ctrl+S`                               | autosave đã debounce; Ctrl+S = flush ngay           |
 | Xuất PNG              | `Ctrl+E` / nút ⤓ trên rail             | PC: lưu vào `Pictures\WhiteBoardX\` (2×, nền giấy)  |
+| Xuất PDF              | `Ctrl+P` / menu Thêm                   | PC: khổ A4, cùng thư mục với PNG; tự chia trang ở khoảng trống |
 | Đổi ngôn ngữ Việt/Anh | nút `EN`/`VI` trên topbar              | PC: nhớ lựa chọn ở `Documents\WhiteBoardX\lang.txt` |
 | Đổi tên board         | `F2` (khi trong danh sách)             |                                                     |
 | Xóa board             | `Del` (khi trong danh sách) + xác nhận |                                                     |

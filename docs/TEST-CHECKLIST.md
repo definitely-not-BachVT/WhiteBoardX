@@ -114,3 +114,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 38 | Bút Wacom, Surface: lật đầu tẩy, giữ nút thân bút khi viết: tẩy tạm, nhấc lên về bút; vòng con trỏ đổi khi lơ lửng | **Chưa thử, cần bút thật** |
 | 39 | Đậy đáp án (D): S ra tấm che; chạm hoặc S để mở; đóng mở lại bảng thì đậy lại; PNG cũng che | Đạt (tự động 22/12) |
 | 40 | Tắt tự nắn hình (N): nét gần thẳng giữ nguyên; mở lại app vẫn nhớ lựa chọn | Đạt phần nắn và ghi file (tự động 22/12); chưa thử mở lại app |
+
+## N. Sao chép, đổi cỡ nét, PDF (M5)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 41 | Khoanh nét, công thức, đồ thị, ảnh rồi Ctrl+C, Ctrl+V (cùng bảng và sang bảng khác), Ctrl+D; Ctrl+Z từng bước | Đạt (tự động 22/12, clipboard giả lập) |
+| 42 | Ctrl+C rồi dán vào Word, Zalo, PowerPoint: ra ảnh nền trắng; đóng app vẫn dán được | Ảnh trong clipboard giả lập đúng; **chưa thử với ứng dụng thật** |
+| 43 | Chọn nét rồi đổi màu, cỡ ở bảng màu; kéo góc và nút Nét −/+ | Đạt phần logic (tự động 22/12); chưa thử kéo bằng chuột, bút thật |
+| 44 | Ctrl+P: PDF khổ A4, không cắt ngang dòng, không có trang trắng, chữ tiếng Việt và ảnh đủ | Đạt (tự động 22/12, mở bằng bộ đọc PDF của Windows); **chưa in thử** |
