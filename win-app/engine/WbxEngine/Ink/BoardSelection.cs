@@ -8,7 +8,7 @@ namespace WbxEngine.Ink;
 /// </summary>
 public sealed record StrokePick(Stroke Source, IReadOnlyList<Stroke> Taken, IReadOnlyList<Stroke> Left);
 
-/// <summary>Vùng chọn của công cụ Select: nét bút, nét dạ quang, công thức và khối 3D (không chọn nét tẩy).</summary>
+/// <summary>Vùng chọn của công cụ Select: nét bút, nét dạ quang và object (không chọn nét tẩy, ảnh đã khoá).</summary>
 public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyList<string> ObjectIds, Rect2 Bounds)
 {
     /// <summary>Đoạn nét và công thức nằm trong vùng ít nhất một nửa. null nếu không có gì.</summary>
@@ -20,12 +20,12 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
             var taken = pieces.Where(p => StrokeSelection.InsideFraction(p, area) >= 0.5).ToList();
             if (taken.Count > 0) picks.Add(new(stroke, taken, pieces.Except(taken).ToList()));
         }
-        var ids = objects.Where(o => BoardObjects.Bounds(o) is { } r && CoveredFraction(r, area) >= 0.5)
+        var ids = objects.Where(o => !BoardObjects.IsBackground(o) && BoardObjects.Bounds(o) is { } r && CoveredFraction(r, area) >= 0.5)
             .Select(o => o.Id).ToList();
         return Create(picks, ids, objects);
     }
 
-    /// <summary>Thứ trên cùng tại điểm: công thức (vẽ trên nét) rồi đến đoạn nét. null nếu chỗ trống.</summary>
+    /// <summary>Thứ trên cùng tại điểm: công thức (vẽ trên nét), đoạn nét, rồi ảnh chưa khoá. null nếu chỗ trống.</summary>
     public static BoardSelection? At(
         IReadOnlyList<Stroke> strokes, IReadOnlyList<ObjectJson> objects, double x, double y, double tolerance)
     {
@@ -40,7 +40,7 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
                         <= Erasure.HalfWidth(piece, path[i], pressure) + tolerance))
                     return Create([new(stroke, [piece], pieces.Where(p => p != piece).ToList())], [], objects);
             }
-        return null;
+        return BoardObjects.HitImage(objects, x, y, locked: false) is { } image ? Create([], [image.Id], objects) : null;
     }
 
     /// <summary>Vùng chọn gồm trọn các nét và công thức đã cho (dùng sau khi di chuyển).</summary>
