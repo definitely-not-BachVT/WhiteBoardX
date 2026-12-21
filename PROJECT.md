@@ -45,7 +45,7 @@ Thị trường bảng trắng giáo dục & toán học hiện tại bị phân
 #### Gap 4: Khoảng trống "Độ chính xác Toán học + Offline + Chi phí bằng 0" (Hybrid AI)
 * **Vấn đề thị trường:** Các bảng trắng AI thuần Cloud LLM vừa đắt đỏ (phí token/API như Mathpix, GPT), vừa có độ trễ mạng, lại dễ tính toán sai ở các phép biến đổi đại số dài.
 * **Cơ hội của chúng ta:** Áp dụng kiến trúc **Hybrid (Local-First + Optional Cloud LLM)**:
-  * **Tầng Local (Offline, ~80% tác vụ):** Dùng mô hình Math-OCR mã nguồn mở (**Pix2Text / TexTeller**) qua **FastAPI** + động cơ toán ký hiệu (**SymPy**) để nhận diện LaTeX, rút gọn, đạo hàm, tích phân, giải hệ, khảo sát hàm số với độ chính xác 100% và chi phí API = 0.
+  * **Tầng Local (Offline, ~80% tác vụ):** Dùng mô hình Math-OCR mã nguồn mở (**Pix2Text / TexTeller**) chạy trong tiến trình Python cục bộ + động cơ toán ký hiệu (**SymPy**) để nhận diện LaTeX, rút gọn, đạo hàm, tích phân, giải hệ, khảo sát hàm số với độ chính xác 100% và chi phí API = 0.
   * **Tầng Cloud LLM (Online, tùy chọn):** Chỉ kích hoạt khi cần đọc hiểu đề bài văn bản dài, suy luận ngữ nghĩa phức tạp hoặc gợi ý phương pháp sư phạm.
 
 #### Gap 5: Định vị "AI Co-pilot cho người dạy" thay vì "Bot thay thế giáo viên"
@@ -70,13 +70,13 @@ Tránh đối đầu trực diện ở mảng đấu thầu B2B trường học 
 
 ## 4. Định hướng Kiến trúc Kỹ thuật (Technical Direction)
 
-* **Frontend / Desktop Client (Windows):** WinUI (Native Windows) tối ưu cho nét bút độ trễ thấp (low-latency inking).
-* **Hiển thị Toán học (LaTeX Rendering):** Đánh giá và lựa chọn giữa **WebView2 + KaTeX** (nhanh triển khai, hỗ trợ đầy đủ cú pháp LaTeX/bảng biến thiên) và **Win2D** (tối ưu hiệu năng native sâu).
+* **Frontend / Desktop Client (Windows):** WinUI 3 (Native Windows) tối ưu cho nét bút độ trễ thấp (low-latency inking).
+* **Hiển thị Toán học (LaTeX Rendering):** tự vẽ bằng **Win2D** trong ứng dụng native, không cần WebView2.
 * **Local AI & Math Backend:**
-  * **Service:** Python + **FastAPI** chạy cục bộ (cân nhắc chiến lược đóng gói CPython / tách module để tối ưu dung lượng bộ cài MVP).
-  * **Math-OCR:** **Pix2Text** hoặc **TexTeller** (mã nguồn mở, tự chủ, không tốn phí API Mathpix).
+  * **Service:** một tiến trình **Python** chạy cục bộ, trao đổi JSON qua stdin/stdout (không mở cổng mạng); đóng gói sẵn CPython nên người dùng không phải cài gì thêm.
+  * **Math-OCR:** **TexTeller** (mã nguồn mở, tự chủ, không tốn phí API).
   * **Symbolic Math Engine:** **SymPy** cho tính toán đại số, giải tích, khảo sát hàm số chính xác tuyệt đối.
-* **Cloud Extension (Tùy chọn):** Tích hợp API LLM cho các tác vụ phân tích ngữ nghĩa đề bài và gợi ý lời giải sư phạm.
+* **Cloud Extension (Tùy chọn, chưa dùng):** API LLM cho phân tích ngữ nghĩa đề bài và gợi ý lời giải sư phạm. Hiện mọi tính năng chạy cục bộ.
 
 ---
 
@@ -85,4 +85,12 @@ Tránh đối đầu trực diện ở mảng đấu thầu B2B trường học 
 * **Phase 1 — Core MVP (Local-First Math Board):**
   * Canvas viết tay mượt trên WinUI (bút, tẩy, pan/zoom, nhận diện nét cơ bản).
   * Khoanh vùng chữ viết tay $\rightarrow$ Nhận diện Math-OCR local $\rightarrow$ Render LaTeX chuẩn.
-  * Tích hợp SymPy cơ bản: rút gọn biểu thức, giải phương trình, tính đạo hàm/t
+  * Tích hợp SymPy cơ bản: rút gọn biểu thức, giải phương trình, tính đạo hàm/tích phân.
+* **Phase 2 — Trợ thủ Toán phổ thông (Gap 1, 2, 5):**
+  * Hàm số viết tay $\rightarrow$ đồ thị có thanh kéo tham số và **Bảng biến thiên** chuẩn định dạng.
+  * Khối 3D tương tác: xoay, dựng điểm, đoạn và thiết diện.
+  * Phác thảo tay $\rightarrow$ khối 3D có ràng buộc (trung điểm, vuông góc, song song).
+  * Nhắc nhẹ khi biến đổi nhầm dấu.
+* **Phase 3 — Môi trường Lớp học (Giai đoạn 2 của mục 3):**
+  * Trung tâm luyện thi, trường học có máy chiếu, Smart TV hoặc màn hình tương tác.
+  * Chạy trên Windows OPS, mở rộng sang Android TV.

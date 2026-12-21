@@ -1,8 +1,8 @@
 # WhiteBoardX — Kế hoạch chia việc cho 3 người
 
-> Lập ngày 2026-11-27. Trạng thái: **bản nháp, chờ chốt mục 8**.
+> Lập ngày 2026-11-27, cập nhật 2026-12-22. Trạng thái: **bản nháp, chờ chốt mục 8**.
 >
-> Tài liệu này **thay thế** phần phân vai và phần nhận diện (Mathpix cloud, engine C++/Rust) trong `README.md`, `RESEARCH.md` và `docs/DESIGN.md §8`. Ba tài liệu đó chưa được cập nhật.
+> `README.md`, `PROJECT.md` và `docs/DESIGN.md` đã khớp với tài liệu này (2026-12-22). `RESEARCH.md` là nghiên cứu ban đầu: phần phân vai và nhận diện ở đó (Mathpix cloud, engine C++/Rust) không còn áp dụng.
 
 ## 1. Quyết định đang áp dụng
 
@@ -99,7 +99,7 @@ Lỗi:
 
 ### 3.2. Backend (B) ↔ Frontend (C): công thức trên board
 
-Lưu trong `objects[]` (đã chừa sẵn ở `docs/DESIGN.md §8`). Giới hạn hiện có: tối đa 500 object, `props` tối đa 32 KB.
+Lưu trong `objects[]` (định dạng ở `docs/DESIGN.md §2`). Giới hạn hiện có: tối đa 500 object, `props` tối đa 32 KB.
 
 ```json
 {"id":"o1","type":"latex",
@@ -117,7 +117,7 @@ Khối 3D là object `geometry3d` (không cần AI): tham số khối, góc nhì
 
 ### 3.3. Bản giả lập (mock)
 
-A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợp đồng. Nhờ đó B và C làm song song, không chờ model.
+Không còn cần: dịch vụ thật đã chạy theo đúng hợp đồng ở 3.1.
 
 ## 4. Việc của A — Hệ thống nhận diện AI (`AI/`)
 
@@ -139,9 +139,9 @@ A giao sớm một tiến trình giả trả LaTeX cố định theo đúng hợ
    - Đổi các dòng `tools/hwr_bench/.venv`, `models/` trong `.gitignore`.
    - Tạo lại venv (venv không di chuyển được).
    - Xong khi: `metric.py`, `normalize.py` tự kiểm đạt và `report --split dev --norm` ra đúng số cũ (69/85).
-2. **Kiểm giấy phép TexTeller** (mã nguồn và trọng số int8) trước khi đưa vào sản phẩm. Hiện **chưa kiểm**; chú thích trong `download.py` chưa được đối chiếu với nguồn gốc.
-3. **Viết mock**, rồi **dịch vụ nhận diện** theo mục 3.1: dựng ảnh từ nét, chạy model, hậu xử lý.
-4. **Đo lại** trên ảnh dựng từ nét của app.
+2. **Giấy phép TexTeller.** Mã nguồn và trọng số int8: Apache-2.0; gói cài đã kèm giấy phép và ghi nguồn (`tools/licenses/`). **Còn mở:** giấy phép của dữ liệu dùng để train model chưa rõ; cần làm rõ trước khi bán bản đóng mã nguồn.
+3. **Dịch vụ nhận diện** theo mục 3.1. **Đã làm** (`service.py`); mock không còn cần.
+4. **Đo lại** trên ảnh dựng từ nét của app. **Đã đo sơ bộ** (20 công thức, một người viết, mục 3.1); cần thêm người viết.
 5. **Thu dữ liệu:**
    - Khoảng 200 mẫu mới (ít nhất 25 mẫu mỗi kiểu), có cột **người viết**, thập phân dùng `,`.
    - Ưu tiên chia `:`, mũ `^`, nhân viết liền, nhân `.`. Nên lưu cả nét vẽ, không chỉ ảnh.
@@ -170,29 +170,30 @@ python -m venv .venv
 ## 5. Việc của B — Backend & tính năng
 
 1. Cùng A chốt hợp đồng 3.1; cùng C chốt 3.2.
-2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng.
+2. **Gọi tiến trình AI từ C#:** khởi động, giữ chạy sẵn, giới hạn thời gian, hủy yêu cầu, tự khởi động lại khi tiến trình chết. App vẫn dùng bình thường khi AI hỏng. **Đã làm** (`WbxEngine/Ai/AiService.cs`).
 3. **Schema `latex`** trong `BoardDocument` và `server/src/validate.js`; có test cho cả hai.
 4. **Giải toán bằng SymPy**: rút gọn, giải phương trình, đạo hàm; giới hạn thời gian chạy; không `eval` chuỗi người dùng. **Đã làm** (hiện ở `tools/hwr_bench/solver.py`, chờ chốt vị trí ở mục 8): số học, rút gọn, phương trình một ẩn, hệ 2–4 phương trình (phím `S`); tiến trình con, dừng sau 5 s, đọc qua cây cú pháp `metric.parse`. Đạo hàm và bảng biến thiên (phím `B`, op `table`, 2026-12-04): đa thức và phân thức theo x, có điểm cực trị, điểm không xác định và giới hạn hai phía, giới hạn ở ±∞.
 5. **Dữ liệu đồ thị 2D** cho C vẽ (có tham số kéo được). **Đã làm** (2026-12-02): op `graph` (`solver.graph`), cây biểu thức và bộ tính C# (`WbxEngine/Graph/`), lấy mẫu có ngắt tiệm cận và tìm mép miền xác định.
-6. **Đóng gói:** CPython, onnxruntime, model (riêng model khoảng 304 MB) vào bộ cài; ghi rõ dung lượng.
+6. **Đóng gói:** **đã làm** (`tools/package.ps1`, `dist\WhiteBoardX-win-x64.zip` 369 MB, giải nén 783 MB, gồm CPython, onnxruntime và model). Chưa thử trên máy khác (`docs/TEST-CHECKLIST.md` mục 20).
 7. Sau MVP: đồng bộ PC ↔ server (PC đang lưu JSON **PascalCase**, web dùng **camelCase**), thu nét vẽ có xin phép.
 8. Khối 3D: phần suy ra hình từ nét phác. Làm sau đồ thị.
 
-Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.Tests` (Node ≥ 20, .NET 10 SDK). Lệnh `dotnet` chưa được chạy lại khi lập tài liệu.
+Kiểm tra: `cd server; node --test` và `dotnet test win-app/engine/WbxEngine.Tests` (Node ≥ 20, .NET 10 SDK).
 
 ## 6. Việc của C — Frontend
 
 1. **Kiểm phần đã có trên máy thật:** vẽ bằng bút, đo độ trễ p95 (mục tiêu ≤ 35 ms); thử trình chiếu, đổi tên và xóa board.
-2. **Luồng nhận diện** (phím `R`, hiện chỉ báo "sắp có"):
+2. **Luồng nhận diện** (phím `R`). **Đã làm trên WinUI**:
    - khoanh vùng nét cần nhận diện;
    - trạng thái đang xử lý (khoảng 1 giây trở lên), hủy được;
    - xem kết quả, **sửa tay hoặc gõ LaTeX** khi sai;
    - thông báo rõ khi AI không chạy được.
-3. **Vẽ LaTeX bằng Win2D.** Việc lớn; chia nhỏ: số và phép toán → phân số, mũ → căn → tích phân, hệ phương trình.
-4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Chưa có: pan/zoom và đổi cỡ đồ thị, đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
-5. **Bảng biến thiên** (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-04): phím `B` / nút "Lập BBT", dòng `y' = …` rồi bảng ba hàng `x`, `y'`, `y` kiểu SGK (mũi tên chéo, giá trị cao/thấp theo chiều biến thiên, vạch `||` tại điểm không xác định), trình đọc màn hình đọc tóm tắt đồng biến/nghịch biến và cực trị. Chưa có: hàm lượng giác/mũ/log/căn, hàm có tham số, tiệm cận xiên, đổi cỡ bảng, bảng trên web.
+3. **Vẽ LaTeX bằng Win2D.** **Đã làm** (`WbxEngine/Formula/`), gồm cả hệ `cases`. Chưa có: `matrix`, `aligned` không ngoặc (hiện chuỗi thô).
+4. **Đồ thị 2D** có thanh kéo tham số (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-02): phím `G` / nút "Đồ thị", lưới và trục có nhãn, mỗi dòng của hệ một màu Okabe–Ito và một kiểu nét, chú thích (1), (2)…, giao điểm có nhãn tọa độ, thanh kéo −10…10 (ghi sau khi thả 0,4 s, một bước hoàn tác). Đã thêm 2026-12: kéo, phóng to và đổi cỡ đồ thị, nhiều hàm, hàm từng khúc, tiếp tuyến, tô miền. Chưa có: đường ẩn F(x, y) = 0 bậc y > 2, hệ 3–4 ẩn, đồ thị trên web.
+5. **Bảng biến thiên** (dữ liệu từ B). **Đã làm trên WinUI** (2026-12-04): phím `B` / nút "Lập BBT", dòng `y' = …` rồi bảng ba hàng `x`, `y'`, `y` kiểu SGK (mũi tên chéo, giá trị cao/thấp theo chiều biến thiên, vạch `||` tại điểm không xác định), trình đọc màn hình đọc tóm tắt đồng biến/nghịch biến và cực trị. Chưa có: hàm lượng giác/mũ/log/căn, hàm có tham số, tiệm cận xiên, bảng trên web.
 6. **Khối 3D.** **Đã làm trên WinUI** (2026-12-04), Win2D, chiếu song song: phím `K` / menu Thêm → 18 khối có sẵn (chóp, tứ diện, lăng trụ, lập phương, hộp, trụ, nón, nón cụt, cầu), vẽ kiểu SGK (cạnh khuất nét đứt, nhãn đỉnh); xoay bằng tay nắm, nút hoặc phím mũi tên, nút "Về góc SGK"; thêm điểm chia đoạn, đoạn nối, thiết diện qua ba điểm (tô cam); trình đọc màn hình đọc tên khối, cạnh khuất và phần dựng thêm. Chưa có: xoá riêng điểm/đoạn (chỉ hoàn tác), đổi tên đỉnh, sửa kích thước bằng kéo, dựng trên khối tròn xoay, khoảng cách/góc/thể tích, khối 3D trên web.
-7. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
+7. **Nội dung và đứng lớp trên WinUI: đã làm** (2026-12): hộp chữ, công thức gõ, ảnh, bút laser, đậy đáp án, sao chép, bảng nhiều trang, xuất PDF.
+8. Web client: sửa lỗi; có thêm tính năng AI hay không thì chờ chốt (mục 8).
 
 Giữ nguyên: design "WhiteBoardX Design System", `docs/input-map.md`, mọi chuỗi mới có cả Việt và Anh (`Strings.cs`, `i18n.js`).
 
@@ -220,7 +221,7 @@ Cột "Hiện trạng" ghi code đang làm thế nào (2026-12-03), không phả
 | 1   | Ai sở hữu `WbxEngine` (gồm cả phần nét vẽ)?                                  | B sở hữu; C đề xuất thay đổi phần nét qua PR                                       | —                                                                                            |
 | 2   | Có tiếp tục phát triển web client không?                                     | Chỉ sửa lỗi, chưa thêm AI                                                          | Web chưa có AI; giữ nguyên object công thức khi lưu                                          |
 | 3   | SymPy thuộc ai, chạy chung tiến trình với model không?                       | B sở hữu `solver/`; **một** tiến trình Python (đỡ RAM, một bộ cài), A giữ điểm vào | Một tiến trình (`service.py`); SymPy chạy trong tiến trình con riêng để dừng được sau 5 s |
-| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI như `PROJECT.md` gợi ý)?         | stdin/stdout cho bản đầu                                                           | stdin/stdout, mỗi dòng một JSON (mục 3.1)                                                    |
+| 4   | Trao đổi qua stdin/stdout hay HTTP (FastAPI)?         | stdin/stdout cho bản đầu                                                           | stdin/stdout, mỗi dòng một JSON (mục 3.1)                                                    |
 | 5   | Tiêu chí đạt: ≥ 90% tổng thể, ≥ 90% từng kiểu, hay ≥ 85% như `RESEARCH §11`? | Chốt trước M3; nó quyết định A có phải train model không                           | Đang đạt 83,3% trên `test` (mục 4)                                                           |
 | 6   | Tên và vị trí thư mục `solver/`                                              | Thư mục gốc của repo                                                               | Chưa tách: `tools/hwr_bench/solver.py`                                                       |
 
@@ -231,4 +232,4 @@ Cột "Hiện trạng" ghi code đang làm thế nào (2026-12-03), không phả
 - Đổi hợp đồng ở mục 3: cập nhật tài liệu này trong cùng PR, cả hai bên đồng ý.
 - Chạy test và build trước khi gộp; lỗi thì ghi rõ, không bỏ qua (`CLAUDE.md §3`).
 - Commit theo Conventional Commits. Không commit `data/user_samples/`, model, venv, khóa bí mật.
-- Việc tiếp theo cho cả nhóm: cập nhật `README.md`, `RESEARCH.md`, `docs/DESIGN.md` theo quyết định mới.
+- Đổi quyết định thì cập nhật `README.md`, `PROJECT.md`, `docs/DESIGN.md` trong cùng PR.
