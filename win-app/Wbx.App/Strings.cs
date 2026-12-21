@@ -123,13 +123,26 @@ public static class L
 
         // Gõ và dán công thức
         ["typeFormula"] = ("Gõ công thức", "Type a formula"),
-        ["pasteCmd"] = ("Dán chữ hoặc công thức", "Paste text or a formula"),
-        ["pasteEmpty"] = ("Clipboard không có chữ để dán", "The clipboard has no text to paste"),
+        ["pasteCmd"] = ("Dán chữ, công thức, ảnh", "Paste text, a formula or an image"),
+        ["pasteEmpty"] = ("Clipboard không có chữ hay ảnh để dán", "The clipboard has no text or image to paste"),
         ["pasteTooLong"] = ("Quá dài, hãy dán từng phần (tối đa {0} ký tự với chữ, {1} với công thức).",
                             "Too long, paste it in parts (up to {0} characters for text, {1} for a formula)."),
         ["addText"] = ("Thêm chữ", "Add text"),
         ["textTitle"] = ("Chữ", "Text"),
         ["textEmpty"] = ("Nhập chữ trước khi lưu.", "Enter some text before saving."),
+        ["imageSize"] = ("Ảnh", "Image"),
+        ["imageName"] = ("Ảnh trên bảng", "Image on the board"),
+        ["imageLockedName"] = ("Ảnh đã khoá làm nền", "Image locked as background"),
+        ["lockImage"] = ("Khoá làm nền", "Lock as background"),
+        ["lockImageTip"] = ("Khoá làm nền: khoanh chọn và kéo sẽ bỏ qua ảnh", "Lock as background: selecting and dragging will skip it"),
+        ["unlockImage"] = ("Mở khoá ảnh", "Unlock image"),
+        ["unlockImageTip"] = ("Mở khoá để di chuyển hoặc đổi cỡ ảnh", "Unlock to move or resize the image"),
+        ["imageMissing"] = ("Không tìm thấy ảnh", "Image not found"),
+        ["imageDrop"] = ("Đặt ảnh vào bảng", "Place on the board"),
+        ["imageDropOther"] = ("Chỉ thả được file ảnh (PNG, JPG, BMP, GIF, WebP, TIFF)", "Only image files can be dropped (PNG, JPG, BMP, GIF, WebP, TIFF)"),
+        ["imageBad"] = ("Không mở được ảnh này. Hãy thử chụp màn hình rồi dán lại.", "This image couldn't be opened. Try a screenshot and paste again."),
+        ["imageTooLarge"] = ("Ảnh quá lớn (tối đa 50 MB, 100 megapixel). Hãy thu nhỏ rồi thử lại.", "The image is too large (up to 50 MB, 100 megapixels). Shrink it and try again."),
+        ["imageBusy"] = ("Nhấc bút lên rồi dán lại ảnh", "Lift the pen, then paste the image again"),
         ["textSize"] = ("Chữ", "Text"),
 
         // Nhận diện công thức

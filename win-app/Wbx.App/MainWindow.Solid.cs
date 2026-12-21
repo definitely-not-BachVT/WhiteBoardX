@@ -101,13 +101,13 @@ public sealed partial class MainWindow
     /// Giữa màn đã có object thì dời từng nửa vật ra xung quanh (gần trước, ngang trước dọc) trong phạm vi màn hình.
     /// Kín hết (cửa sổ nhỏ) thì chọn chỗ đè ít nhất; vật lớn hơn cả màn hình thì đặt giữa. Trả về độ dời (0, 0) = giữa.
     /// </summary>
-    private (double Dx, double Dy) ClearSpot(Rect2 box)
+    private (double Dx, double Dy) ClearSpot(Rect2 box, bool avoidInk = false)
     {
         var (tl, br) = (ToBoard(new Point(0, 0), _scale, _offsetX, _offsetY),
             ToBoard(new Point(_overlay.ActualWidth, _overlay.ActualHeight), _scale, _offsetX, _offsetY));
         var view = new Rect2(tl.X, tl.Y, br.X, br.Y);
         double gap = 24 / _scale;
-        var taken = _engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().Select(r => r.Inflate(gap / 2)).ToList(); // chừa khe giữa các vật
+        var taken = Taken(avoidInk).Select(r => r.Inflate(gap / 2)).ToList(); // chừa khe giữa các vật
         var free = (from ky in Enumerable.Range(-2, 5) from kx in Enumerable.Range(-4, 9)
                     orderby Math.Abs(kx) + Math.Abs(ky), Math.Abs(ky), -kx
                     select (dx: kx * (box.Width / 2 + gap), dy: ky * (box.Height / 2 + gap)))
@@ -118,6 +118,11 @@ public sealed partial class MainWindow
             .MinBy(o => o.overlap); // MinBy giữ chỗ đầu tiên khi bằng nhau: thứ tự gần trước vẫn đúng
         return (free.dx, free.dy); // không ô nào lọt màn hình → (0, 0) = giữa
     }
+
+    /// <summary>Khung các vật đang chiếm chỗ; ảnh khoá làm nền không tính.</summary>
+    private IEnumerable<Rect2> Taken(bool withInk) =>
+        _engine.Objects.Where(o => !BoardObjects.IsBackground(o)).Select(BoardObjects.Bounds).OfType<Rect2>()
+            .Concat(withInk ? _engine.Strokes.Where(s => s.Tool != InkTool.Eraser && s.Points.Count > 0).Select(Rect2.Of) : []);
 
     private void InsertSolid(SolidPreset preset)
     {

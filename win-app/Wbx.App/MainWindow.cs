@@ -92,6 +92,7 @@ public sealed partial class MainWindow : Window
         _overlay.PointerCanceled += OnPointerCanceled;
         _overlay.PointerExited += (_, _) => { _hover = null; _overlay.Invalidate(); };
         _overlay.PointerWheelChanged += OnWheel;
+        EnableImageDrop();
         _committed.Draw += OnCommittedDraw;
         _overlay.Draw += OnOverlayDraw;
 
@@ -437,6 +438,16 @@ public sealed partial class MainWindow : Window
             else DrawStrokes(ds, _engine.Strokes);
             if (_live?.Tool == InkTool.Eraser) DrawStroke(ds, _live);
         }
+        // Ảnh đề bài nằm dưới lớp mực: viết lên được, tẩy mực không khoét ảnh.
+        ApplyView(s);
+        if (_dragInk is not null && _pick is { } moving)
+        {
+            DrawImages(s, _engine.Objects.Where(o => !moving.ObjectIds.Contains(o.Id)));
+            ApplyDrag(s);
+            DrawImages(s, _engine.Objects.Where(o => moving.ObjectIds.Contains(o.Id)));
+        }
+        else DrawImages(s, _engine.Objects.Select(Shown));
+        s.Transform = Matrix3x2.Identity;
         s.DrawImage(_inkLayer);
         // Công thức vẽ sau lớp nét: nét tẩy cũ không khoét vào nó.
         ApplyView(s);
@@ -798,6 +809,7 @@ public sealed partial class MainWindow : Window
         DismissAi();
         CancelSolve();
         ClearPick();
+        ForgetImages();
         _selectedId = null;
         _title.Text = doc.Name;
         _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), GraphObject.Split(doc.Objects)); // file cũ: đồ thị nằm trong công thức
@@ -836,7 +848,23 @@ public sealed partial class MainWindow : Window
         using var ds = image.CreateDrawingSession();
         ds.Clear(background);
         ds.Transform = Matrix3x2.CreateTranslation((float)-area.X0, (float)-area.Y0) * Matrix3x2.CreateScale(scale);
-        DrawStrokes(ds, strokes, eraseWith: background);
+        if (objects.Any(o => o.Type == ImageObject.Type))
+        {
+            // Có ảnh dưới mực: nét tẩy phải khoét mực như trên màn hình, không tô màu nền lên ảnh.
+            DrawImages(ds, objects);
+            using var ink = new CanvasRenderTarget(device, (float)image.Size.Width, (float)image.Size.Height, 96);
+            using (var layer = ink.CreateDrawingSession())
+            {
+                layer.Clear(Color.FromArgb(0, 0, 0, 0));
+                layer.Transform = ds.Transform;
+                DrawStrokes(layer, strokes);
+            }
+            var view = ds.Transform;
+            ds.Transform = Matrix3x2.Identity;
+            ds.DrawImage(ink);
+            ds.Transform = view;
+        }
+        else DrawStrokes(ds, strokes, eraseWith: background);
         DrawObjects(ds, objects);
         return image;
     }
@@ -850,6 +878,7 @@ public sealed partial class MainWindow : Window
         if (ContentBounds() is not { } bounds) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
+            await WaitForImages();
             // > nửa nét dày nhất (cỡ tới 48 → dạ quang 192)
             double pad = Math.Max(40,
                 _engine.Strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);

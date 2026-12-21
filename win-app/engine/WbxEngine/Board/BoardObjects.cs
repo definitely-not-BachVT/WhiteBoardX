@@ -2,7 +2,7 @@ using WbxEngine.Ink;
 
 namespace WbxEngine.Board;
 
-/// <summary>Thao tác chung trên mọi kiểu object của board (công thức, khối 3D, đồ thị).</summary>
+/// <summary>Thao tác chung trên mọi kiểu object của board (công thức, khối 3D, đồ thị, hộp chữ, ảnh).</summary>
 public static class BoardObjects
 {
     /// <summary>Khung object, hoặc null nếu kiểu lạ hay props hỏng.</summary>
@@ -11,7 +11,11 @@ public static class BoardObjects
         : SolidObject.Read(obj) is { } solid ? SolidObject.Bounds(solid)
         : GraphObject.Read(obj) is { } graph ? GraphObject.Bounds(graph)
         : TextObject.Read(obj) is { } text ? TextObject.Bounds(text)
+        : ImageObject.Read(obj) is { } image ? ImageObject.Bounds(image)
         : null;
+
+    /// <summary>Ảnh đã khoá làm nền: khoanh chọn bỏ qua, vật mới được đặt đè lên.</summary>
+    public static bool IsBackground(ObjectJson obj) => ImageObject.Read(obj) is { Locked: true };
 
     /// <summary>Bản sao đã dời; object không đọc được thì giữ nguyên.</summary>
     public static ObjectJson Moved(ObjectJson obj, double dx, double dy) =>
@@ -19,14 +23,16 @@ public static class BoardObjects
         : SolidObject.Read(obj) is not null ? SolidObject.Moved(obj, dx, dy)
         : GraphObject.Read(obj) is not null ? GraphObject.Moved(obj, dx, dy)
         : TextObject.Read(obj) is not null ? TextObject.Moved(obj, dx, dy)
+        : ImageObject.Read(obj) is not null ? ImageObject.Moved(obj, dx, dy)
         : obj;
 
     public const double MinGraphSide = 120, MinTableZoom = 0.5, MaxTableZoom = 4;
 
-    /// <summary>Phần đổi cỡ được: cả khối đồ thị, hoặc riêng bảng biến thiên của công thức; null nếu không có.</summary>
+    /// <summary>Phần đổi cỡ được: cả khối đồ thị, hộp chữ, ảnh chưa khoá, hoặc riêng bảng biến thiên của công thức; null nếu không có.</summary>
     public static Rect2? ResizeFrame(ObjectJson obj) =>
         GraphObject.Read(obj) is { } graph ? GraphObject.Bounds(graph)
         : TextObject.Read(obj) is { } text ? TextObject.Bounds(text)
+        : ImageObject.Read(obj) is { Locked: false } image ? ImageObject.Bounds(image)
         : LatexObject.Read(obj) is { } latex ? LatexObject.TableArea(latex)
         : null;
 
@@ -56,6 +62,13 @@ public static class BoardObjects
             t.Width = Math.Clamp(t.Width * factor, Math.Min(t.Width, TextObject.MinWidth), Math.Max(t.Width, 4000));
             return TextObject.Create(obj.Id, t);
         }
+        if (ImageObject.Read(obj) is { Locked: false } i)
+        {
+            double min = ImageObject.MinSide / Math.Min(i.Width, i.Height), max = ImageObject.MaxSide / Math.Max(i.Width, i.Height);
+            double f = Math.Clamp(factor, Math.Min(1, min), Math.Max(1, max));
+            (i.Width, i.Height) = (Math.Min(i.Width * f, ImageObject.MaxSide), Math.Min(i.Height * f, ImageObject.MaxSide));
+            return ImageObject.Create(obj.Id, i);
+        }
         if (LatexObject.Read(obj) is { } p && LatexObject.TableArea(p) is not null)
         {
             double zoom = p.TableZoom is > 0 and var z ? z : 1;
@@ -66,14 +79,16 @@ public static class BoardObjects
         return obj;
     }
 
-    /// <summary>Object trên cùng chứa điểm (tọa độ board), hoặc null.</summary>
-    public static ObjectJson? HitTest(IReadOnlyList<ObjectJson> objects, double x, double y)
-    {
-        for (int i = objects.Count - 1; i >= 0; i--)
-            if (Bounds(objects[i]) is { } r && r.Contains(x, y))
-                return objects[i];
-        return null;
-    }
+    /// <summary>
+    /// Object trên cùng chứa điểm (tọa độ board), hoặc null. Không tính ảnh: ảnh nằm dưới mực nên chạm bút lên ảnh là
+    /// viết (dấu chấm, dấu phẩy); tìm ảnh bằng <see cref="HitImage"/>.
+    /// </summary>
+    public static ObjectJson? HitTest(IReadOnlyList<ObjectJson> objects, double x, double y) =>
+        objects.LastOrDefault(o => o.Type != ImageObject.Type && Bounds(o)?.Contains(x, y) == true);
+
+    /// <summary>Ảnh trên cùng chứa điểm (đã khoá hay chưa theo <paramref name="locked"/>), hoặc null.</summary>
+    public static ObjectJson? HitImage(IReadOnlyList<ObjectJson> objects, double x, double y, bool locked) =>
+        objects.LastOrDefault(o => ImageObject.Read(o) is { } p && p.Locked == locked && ImageObject.Bounds(p).Contains(x, y));
 
     public const double RoomGap = 24;
 

@@ -87,3 +87,12 @@ Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa th�
 | 26 | Dán đề bài nhiều dòng tiếng Việt (Ctrl+V) từ Word, PDF, web: thành hộp chữ ở giữa màn, giữ xuống dòng, được chọn sẵn; đoạn dài hơn chỗ trống thì đặt dưới mọi thứ đã có và màn cuộn tới | Đạt phần logic (tự động 21/12, clipboard giả lập); chưa thử dán từ ứng dụng thật |
 | 27 | Phím X và menu Thêm › Thêm chữ: thẻ nhiều dòng, Ctrl+Enter lưu, lưu trống báo lỗi tại chỗ; chạm đúp hộp chữ để sửa; Chữ −/+ đổi cỡ, kéo góc đổi bề rộng; vật bên dưới tự dời xuống, không đè | Đạt phần logic (tự động 21/12). **Chưa thử:** chạm đúp, kéo góc bằng chuột/bút thật, Ctrl+Enter bằng bàn phím thật |
 | 28 | Xuất PNG có hộp chữ; Xoá rồi Ctrl+Z; đóng mở lại bảng vẫn còn hộp chữ | Xuất PNG (xem ảnh có hộp chữ), xoá, hoàn tác đạt (tự động 21/12); chưa kiểm mở lại bảng sau khi đóng |
+
+## K. Ảnh đề bài (M2)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 29 | Win+Shift+S rồi Ctrl+V; chép file ảnh trong Explorer rồi Ctrl+V; kéo thả file ảnh vào bảng: ảnh hiện, được chọn sẵn, không đè vật và nét đã có | Dán ảnh thô và file đạt (tự động 22/12, clipboard giả lập); **kéo thả chưa thử** |
+| 30 | Viết và tẩy lên ảnh bằng bút; chấm một dấu chấm trên ảnh; xuất PNG phải giống màn hình | Đạt (tự động 22/12); chưa thử bút thật |
+| 31 | Khoá làm nền: khoanh, kéo không dời ảnh; chạm ảnh (công cụ V) hiện nút Mở khoá; đổi cỡ, xoá, Ctrl+Z; đóng mở lại bảng vẫn còn ảnh | Đạt phần logic (tự động 22/12) |
+| 32 | File hỏng, clipboard trống: có thông báo, bảng không đổi; xoá bảng thì ảnh của bảng đó mất, bảng khác còn | Đạt (tự động 22/12) |

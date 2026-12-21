@@ -88,6 +88,19 @@ File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
 - Chữ ≤ 5 000 ký tự, xuống dòng `\n`, font Segoe UI. `$…$` giữa câu giữ nguyên là chữ, không dựng công thức.
 - File sửa tay sai (chữ trống, số không hữu hạn, màu không phải `#RRGGBB`) bị bỏ qua khi vẽ, không chặn mở bảng. Web client chưa vẽ kiểu này (giữ nguyên trong file).
 
+### 2.3. Ảnh — object `image` (WinUI, 2026-12-22)
+
+```json
+{ "id": "o10", "type": "image",
+  "props": { "file": "<sha256>.png", "x": 120, "y": 80, "width": 480, "height": 240, "locked": false } }
+```
+
+- Điểm ảnh nằm ở `boards/images/<boardId>/<sha256>.png|jpg`, **không nhúng vào JSON** (tự lưu ghi lại cả file JSON sau mỗi thay đổi). Chép riêng file JSON sang máy khác thì mất ảnh; app hiện khung "Không tìm thấy ảnh".
+- `file` chỉ nhận đúng dạng 64 chữ số hex + `.png`/`.jpg`; tên khác bị từ chối (chống path traversal).
+- Khi đưa vào bảng, ảnh được giải mã, thu cạnh dài về ≤ 2560 px, xoay theo EXIF rồi mã hoá lại (bỏ luôn thông tin vị trí chụp). Giới hạn đầu vào: 50 MB, 100 megapixel.
+- Ảnh luôn vẽ **dưới** lớp mực và xét chạm sau cùng; chạm bút lên ảnh là viết. `locked`: khoanh chọn, kéo và đổi cỡ bỏ qua ảnh, vật mới được phép đặt đè lên.
+- Gỡ ảnh khỏi bảng không xoá file (hoàn tác cần); xoá bảng thì xoá cả thư mục ảnh. Web client chưa vẽ kiểu này.
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

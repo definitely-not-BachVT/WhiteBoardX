@@ -4,10 +4,11 @@ using WbxEngine.Formula;
 using WbxEngine.Ink;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
+using Windows.Storage.Streams;
 
 namespace Wbx.App;
 
-// Gõ công thức (phím T) và dán từ clipboard (Ctrl+V): công thức vào bảng không cần viết tay rồi nhận diện.
+// Gõ công thức (phím T) và dán từ clipboard (Ctrl+V): công thức, chữ, ảnh vào bảng không cần viết tay.
 public sealed partial class MainWindow
 {
     private Rect2 ViewCenterAnchor()
@@ -29,12 +30,18 @@ public sealed partial class MainWindow
     {
         if (EditorOpen) return;
         string? text = null;
+        List<IRandomAccessStreamReference> images = [];
+        var board = _board?.Id;
         try
         {
+            // Chữ trước ảnh: Word, Excel để cả hai và người dùng muốn chữ sửa được.
             var content = Clipboard.GetContent();
             if (content.Contains(StandardDataFormats.Text)) text = await content.GetTextAsync();
+            if (string.IsNullOrWhiteSpace(text)) images = await ImagesIn(content);
         }
-        catch { /* clipboard đang bị chương trình khác giữ: coi như không có chữ */ }
+        catch { /* clipboard đang bị chương trình khác giữ: coi như trống */ }
+        if (EditorOpen || _board?.Id != board) return; // đã mở thẻ hoặc đổi bảng trong lúc đọc clipboard
+        if (images.Count > 0) { await PlaceImages(images); return; }
         var paste = PasteText.Classify(text);
         switch (paste.Kind)
         {

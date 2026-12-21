@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Windows.Foundation;
+using WbxEngine.Board;
 using WbxEngine.Ink;
 
 namespace Wbx.App;
@@ -72,6 +73,8 @@ public sealed partial class MainWindow
             if (!IsTap(_pickArea.Width, _pickArea.Height))
                 _pick = BoardSelection.InRect(_engine.Strokes, _engine.Objects, _pickArea);
             SyncPickedFormula();
+            if (_pick is null && IsTap(_pickArea.Width, _pickArea.Height)) // chạm ảnh nền: hiện thanh để mở khoá, không kéo được
+                _selectedId = BoardObjects.HitImage(_engine.Objects, _pickArea.X0, _pickArea.Y0, locked: true)?.Id;
         }
         else if (_dragFrom is { } from && _pick is { } pick)
         {

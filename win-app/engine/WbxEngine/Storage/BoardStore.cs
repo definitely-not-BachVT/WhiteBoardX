@@ -1,9 +1,10 @@
+using System.Security.Cryptography;
 using WbxEngine.Board;
 
 namespace WbxEngine.Storage;
 
 /// <summary>
-/// Lưu board dạng file JSON local (1 board = 1 file), không cần backend.
+/// Lưu board dạng file JSON local (1 board = 1 file, ảnh dán vào nằm ở <c>images/{id}/</c>), không cần backend.
 /// - Ghi atomic (tmp + rename) → không bao giờ đọc được file nửa vời.
 /// - Revision = optimistic concurrency (giữ schema tương thích khi có backend sau này).
 /// - Không tin tên file từ bên ngoài: mọi access qua id UUID hợp lệ (chống path traversal).
@@ -88,7 +89,37 @@ public sealed class BoardStore
         var p = FileFor(id);
         if (!File.Exists(p)) return false;
         File.Delete(p);
+        try { if (Directory.Exists(ImageDir(id))) Directory.Delete(ImageDir(id), recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* ảnh đang bị giữ: bảng vẫn đã xoá */ }
         return true;
+    }
+
+    private string ImageDir(string boardId) => Path.Combine(_dir, "images", boardId);
+
+    /// <summary>
+    /// Ghi ảnh vào thư mục của bảng, trả về tên file theo nội dung (dán lại cùng ảnh không tốn thêm chỗ).
+    /// shortcut: ảnh gỡ khỏi bảng vẫn còn trên đĩa tới khi xoá bảng (hoàn tác còn cần) — dọn lúc mở bảng khi thư mục phình to.
+    /// </summary>
+    public string SaveImage(string boardId, byte[] bytes, string extension)
+    {
+        if (!IsValidId(boardId)) throw new ArgumentException("board id không hợp lệ", nameof(boardId));
+        var name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + extension;
+        if (!ImageObject.IsValidFile(name)) throw new ArgumentException("chỉ nhận .png hoặc .jpg", nameof(extension));
+        Directory.CreateDirectory(ImageDir(boardId));
+        var target = Path.Combine(ImageDir(boardId), name);
+        if (File.Exists(target)) return name;
+        var tmp = $"{target}.{Environment.ProcessId}.tmp";
+        File.WriteAllBytes(tmp, bytes);
+        File.Move(tmp, target, overwrite: true);
+        return name;
+    }
+
+    /// <summary>Đường dẫn ảnh của bảng, hoặc null nếu tên lạ hay file không còn.</summary>
+    public string? ImagePath(string boardId, string name)
+    {
+        if (!IsValidId(boardId) || !ImageObject.IsValidFile(name)) return null;
+        var p = Path.Combine(ImageDir(boardId), name);
+        return File.Exists(p) ? p : null;
     }
 
     /// <summary>Ghi atomic: tmp + rename trong cùng thư mục.</summary>
