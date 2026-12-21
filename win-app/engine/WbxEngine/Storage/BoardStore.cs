@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using WbxEngine.Board;
 
 namespace WbxEngine.Storage;
@@ -57,7 +58,9 @@ public sealed class BoardStore
             if (!IsValidId(id)) continue;
             var doc = Get(id);
             if (doc is null) continue;
-            outSummaries.Add(new BoardSummary(doc.Id, doc.Name, doc.UpdatedAt, doc.Revision, doc.Strokes.Count, doc.Objects.Count));
+            var pages = doc.ReadPages();
+            outSummaries.Add(new BoardSummary(doc.Id, doc.Name, doc.UpdatedAt, doc.Revision,
+                pages.Sum(p => p.Strokes.Count), pages.Sum(p => p.Objects.Count)));
         }
         outSummaries.Sort((a, b) => string.CompareOrdinal(b.UpdatedAt, a.UpdatedAt));
         return outSummaries;
@@ -71,16 +74,24 @@ public sealed class BoardStore
         if (!IsValidId(doc.Id))
             throw new ArgumentException("board id không hợp lệ", nameof(doc));
 
-        var cur = Get(doc.Id);
-        if (cur is null)
+        if (RevisionOf(doc.Id) is not { } current)
             throw new BoardNotFoundException(doc.Id);
-        if (cur.Revision != baseRevision)
-            throw new BoardConflictException(baseRevision, cur.Revision);
+        if (current != baseRevision)
+            throw new BoardConflictException(baseRevision, current);
 
         doc.Revision = baseRevision + 1;
         doc.UpdatedAt = DateTimeOffset.UtcNow.ToString("o");
         WriteAtomic(doc);
         return doc;
+    }
+
+    private sealed record Header(int Revision);
+
+    /// <summary>Chỉ số phiên bản, không dựng lại nét của cả bảng: gọi ở mỗi lần tự lưu. null như <see cref="Get"/>.</summary>
+    private int? RevisionOf(string id)
+    {
+        try { return JsonSerializer.Deserialize<Header>(File.ReadAllBytes(FileFor(id)))?.Revision; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
     public bool Delete(string id)
@@ -132,7 +143,7 @@ public sealed class BoardStore
     }
 }
 
-/// <summary>ObjectCount: công thức, đồ thị, khối 3D — bảng chỉ có những thứ đó không phải bảng trống.</summary>
+/// <summary>Đếm gộp mọi trang. ObjectCount: công thức, đồ thị, khối 3D — bảng chỉ có những thứ đó không phải bảng trống.</summary>
 public sealed record BoardSummary(string Id, string Name, string UpdatedAt, int Revision, int StrokeCount, int ObjectCount = 0)
 {
     public string UpdatedDisplay =>

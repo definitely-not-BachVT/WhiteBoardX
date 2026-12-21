@@ -18,6 +18,30 @@ public sealed class BoardDocument
     public Dictionary<string, JsonElement> Meta { get; set; } = new();
     public List<StrokeJson> Strokes { get; set; } = new();
     public List<ObjectJson> Objects { get; set; } = new();
+
+    /// <summary>Trang 2 trở đi; trang 1 nằm ở <see cref="Strokes"/>, <see cref="Objects"/>. null: bảng một trang, file như trước.</summary>
+    public List<PageJson?>? Pages { get; set; }
+
+    /// <summary>Mọi trang theo thứ tự, luôn có ít nhất một. Phần hỏng trong file (null) đọc thành trang trống.</summary>
+    public List<PageJson> ReadPages() =>
+        new PageJson?[] { new() { Strokes = Strokes, Objects = Objects } }.Concat(Pages ?? [])
+            .Select(p => new PageJson
+            {
+                Strokes = p?.Strokes?.Where(s => s?.Points is not null).ToList() ?? [],
+                Objects = p?.Objects?.Where(o => o?.Props is not null).ToList() ?? [],
+            }).ToList();
+
+    public void WritePages(IReadOnlyList<PageJson> pages)
+    {
+        (Strokes, Objects) = (pages[0].Strokes, pages[0].Objects);
+        Pages = pages.Count > 1 ? [.. pages.Skip(1)] : null;
+    }
+}
+
+public sealed class PageJson
+{
+    public List<StrokeJson> Strokes { get; set; } = new();
+    public List<ObjectJson> Objects { get; set; } = new();
 }
 
 public sealed class StrokeJson

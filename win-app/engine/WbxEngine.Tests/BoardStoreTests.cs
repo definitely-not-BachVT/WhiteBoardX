@@ -51,6 +51,16 @@ public class BoardStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_MissingOrCorruptFile_IsNotFound()
+    {
+        var doc = _store.Create("a");
+        File.WriteAllText(Path.Combine(_dir, doc.Id + ".json"), "{{{");
+        Assert.Throws<BoardNotFoundException>(() => _store.Save(doc, 1));
+        _store.Delete(doc.Id);
+        Assert.Throws<BoardNotFoundException>(() => _store.Save(doc, 1));
+    }
+
+    [Fact]
     public void List_SortsNewestFirst_AndSkipsCorrupt()
     {
         var a = _store.Create("a");
@@ -62,6 +72,50 @@ public class BoardStoreTests : IDisposable
         var list = _store.List();
         Assert.Equal(3, list.Count);
         Assert.Equal(c.Id, list[0].Id); // mới nhất đầu
+    }
+
+    private static PageJson Page(params string[] ids) => new()
+    {
+        Strokes = ids.Select(id => new StrokeJson { Id = id, Points = [[1, 2]] }).ToList(),
+        Objects = [LatexObject.Create("f" + string.Concat(ids), new LatexProps { Latex = "x=1", Width = 10, Height = 10 })],
+    };
+
+    [Fact]
+    public void Pages_RoundTrip_InOrder_AndCountTogether()
+    {
+        var doc = _store.Create("ba trang");
+        doc.WritePages([Page("a"), new PageJson(), Page("b", "c")]);
+        _store.Save(doc, 1);
+        var pages = _store.Get(doc.Id)!.ReadPages();
+        Assert.Equal(["a", "", "b,c"], pages.Select(p => string.Join(",", p.Strokes.Select(s => s.Id))));
+        Assert.Equal("fbc", pages[2].Objects[0].Id);
+        var summary = Assert.Single(_store.List());
+        Assert.Equal((3, 2), (summary.StrokeCount, summary.ObjectCount));
+    }
+
+    [Fact]
+    public void Pages_SinglePage_FileHasNoPagesField()
+    {
+        var doc = _store.Create("một trang");
+        doc.WritePages([Page("a"), Page("b")]);
+        doc.WritePages([Page("a")]); // xoá bớt còn một trang
+        _store.Save(doc, 1);
+        Assert.DoesNotContain("\"Pages\"", File.ReadAllText(Path.Combine(_dir, doc.Id + ".json")));
+        Assert.Single(_store.Get(doc.Id)!.ReadPages());
+    }
+
+    [Theory]
+    [InlineData("\"Strokes\":[],\"Objects\":[]", 1)] // file cũ, không có Pages
+    [InlineData("\"Strokes\":null,\"Objects\":null,\"Pages\":null", 1)]
+    [InlineData("\"Pages\":[null,{\"Strokes\":null},{\"Strokes\":[null,{\"Points\":null}],\"Objects\":[null,{\"Props\":null}]}]", 4)]
+    public void Pages_BrokenParts_ReadAsEmpty(string fields, int count)
+    {
+        var id = Guid.NewGuid().ToString();
+        File.WriteAllText(Path.Combine(_dir, id + ".json"), $"{{\"Id\":\"{id}\",{fields}}}");
+        var pages = _store.Get(id)!.ReadPages();
+        Assert.Equal(count, pages.Count);
+        Assert.All(pages, p => Assert.Equal((0, 0), (p.Strokes.Count, p.Objects.Count)));
+        Assert.Equal(0, Assert.Single(_store.List()).StrokeCount);
     }
 
     [Fact]

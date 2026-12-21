@@ -3,8 +3,8 @@ using System.Text;
 
 namespace WbxEngine.Export;
 
-/// <summary>Một trang: ảnh JPEG (RGB) đặt ở góc trên-trái trong lề, cỡ tính bằng point.</summary>
-public sealed record PdfImage(byte[] Jpeg, int PixelWidth, int PixelHeight, double Width, double Height);
+/// <summary>Một tờ: ảnh JPEG (RGB) đặt ở góc trên-trái trong lề; cỡ ảnh và cỡ giấy tính bằng point.</summary>
+public sealed record PdfImage(byte[] Jpeg, int PixelWidth, int PixelHeight, double Width, double Height, double PaperWidth, double PaperHeight);
 
 /// <summary>
 /// Ghi PDF 1.4 tối thiểu, mỗi trang một ảnh.
@@ -12,7 +12,7 @@ public sealed record PdfImage(byte[] Jpeg, int PixelWidth, int PixelHeight, doub
 /// </summary>
 public static class PdfWriter
 {
-    public static void Write(Stream output, PdfPages layout, IReadOnlyList<PdfImage> pages)
+    public static void Write(Stream output, IReadOnlyList<PdfImage> pages)
     {
         var offsets = new List<long>();
         long at = 0;
@@ -30,15 +30,15 @@ public static class PdfWriter
         Text("%PDF-1.4\n");
         Raw([(byte)'%', 0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n']); // báo cho công cụ chuyển file đây là file nhị phân
         Object("<< /Type /Catalog /Pages 2 0 R >>");
-        Object($"<< /Type /Pages /Count {pages.Count} /Kids [{string.Join(' ', pages.Select((_, i) => $"{3 + 3 * i} 0 R"))}]"
-            + $" /MediaBox [0 0 {N(layout.PaperWidth)} {N(layout.PaperHeight)}] >>");
+        Object($"<< /Type /Pages /Count {pages.Count} /Kids [{string.Join(' ', pages.Select((_, i) => $"{3 + 3 * i} 0 R"))}] >>");
         for (int i = 0; i < pages.Count; i++)
         {
             var p = pages[i];
             int id = 3 + 3 * i;
             var draw = Encoding.ASCII.GetBytes(
-                $"q {N(p.Width)} 0 0 {N(p.Height)} {N(PdfPages.Margin)} {N(layout.PaperHeight - PdfPages.Margin - p.Height)} cm /I Do Q");
-            Object($"<< /Type /Page /Parent 2 0 R /Contents {id + 1} 0 R /Resources << /XObject << /I {id + 2} 0 R >> >> >>");
+                $"q {N(p.Width)} 0 0 {N(p.Height)} {N(PdfPages.Margin)} {N(p.PaperHeight - PdfPages.Margin - p.Height)} cm /I Do Q");
+            Object($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {N(p.PaperWidth)} {N(p.PaperHeight)}] /Contents {id + 1} 0 R"
+                + $" /Resources << /XObject << /I {id + 2} 0 R >> >> >>");
             Object($"<< /Length {draw.Length} >>", draw);
             Object($"<< /Type /XObject /Subtype /Image /Width {p.PixelWidth} /Height {p.PixelHeight} /ColorSpace /DeviceRGB"
                 + $" /BitsPerComponent 8 /Filter /DCTDecode /Length {p.Jpeg.Length} >>", p.Jpeg);
