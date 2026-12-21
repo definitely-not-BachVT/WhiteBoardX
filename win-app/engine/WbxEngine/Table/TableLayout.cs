@@ -3,8 +3,9 @@ using WbxEngine.Formula;
 namespace WbxEngine.Table;
 
 /// <summary>
-/// Một cột của bảng biến thiên từ op "table" (LaTeX). Hai mút ±∞ có Y; điểm y' = 0 có D = "0" và Y;
-/// điểm không xác định có D = "||", Left và Right (giới hạn hai phía).
+/// Một cột của bảng biến thiên từ op "table" (LaTeX). Có Y: giá trị (hoặc giới hạn ở ±∞), khi đó D là "0" (y' = 0),
+/// "||" (y' không tồn tại, vd √x tại 0) hoặc null (mút). Không có Y: hàm không xác định tại đó, D = "||", chỉ có giới
+/// hạn Left, Right ở phía mà hàm xác định.
 /// </summary>
 public sealed class TableColumn
 {
@@ -15,7 +16,7 @@ public sealed class TableColumn
     public string? Right { get; set; }
 }
 
-/// <summary>Bảng biến thiên lưu trong props của công thức (khóa camelCase). Signs: dấu y' trên từng khoảng.</summary>
+/// <summary>Bảng biến thiên lưu trong props của công thức (khóa camelCase). Signs: dấu y' trên từng khoảng, "/" là khoảng hàm không xác định.</summary>
 public sealed class TableData
 {
     public string Derivative { get; set; } = "";
@@ -24,28 +25,29 @@ public sealed class TableData
 
     public const int MaxColumns = 8; // 6 điểm đặc biệt + hai mút, như solver.MAX_TABLE_POINTS
     public const int MaxText = 300;
+    public const string Gap = "/"; // dấu của khoảng mà hàm không xác định
 
     /// <summary>Đúng hình dạng op "table" trả về; file board sửa tay sai hình thì không vẽ.</summary>
     public bool IsValid()
     {
         if (Columns is not { Count: >= 2 and <= MaxColumns } || Signs is null || Signs.Count != Columns.Count - 1) return false;
-        if (!Short(Derivative) || Signs.Any(s => s is not ("+" or "-"))) return false;
+        if (!Short(Derivative) || Signs.Any(s => s is not ("+" or "-" or Gap))) return false;
         for (int i = 0; i < Columns.Count; i++)
         {
             var c = Columns[i];
             if (c is null || !Short(c.X)) return false;
-            bool end = i == 0 || i == Columns.Count - 1;
-            bool ok = end ? c.D is null && Short(c.Y) && c.Left is null && c.Right is null
-                : c.D switch
-                {
-                    "0" => Short(c.Y) && c.Left is null && c.Right is null,
-                    "||" => c.Y is null && Short(c.Left) && Short(c.Right),
-                    _ => false,
-                };
+            var (left, right) = Sides(i);
+            if (!left && !right) return false;
+            bool ok = c.Y is not null
+                ? Short(c.Y) && c.Left is null && c.Right is null && (c.D is "0" or "||" || c.D is null && !(left && right))
+                : c.D == "||" && (left ? Short(c.Left) : c.Left is null) && (right ? Short(c.Right) : c.Right is null);
             if (!ok) return false;
         }
         return true;
     }
+
+    /// <summary>Hàm có xác định ở khoảng ngay bên trái, ngay bên phải cột i không.</summary>
+    public (bool Left, bool Right) Sides(int i) => (i > 0 && Signs[i - 1] != Gap, i < Signs.Count && Signs[i] != Gap);
 
     private static bool Short(string? s) => s is { Length: > 0 and <= MaxText };
 }
@@ -65,7 +67,7 @@ public static class TableLayout
     public enum Level { Low = -1, Middle = 0, High = 1 }
 
     /// <summary>
-    /// Mức của từng giá trị hàng y, theo thứ tự trái sang phải (điểm không xác định có hai giá trị).
+    /// Mức của từng giá trị hàng y, theo thứ tự trái sang phải (cột không có Y: một giá trị cho mỗi phía xác định).
     /// Mũi tên đi lên (y' &gt; 0) kết thúc ở giá trị cao và bắt đầu từ giá trị thấp; đi xuống thì ngược lại.
     /// </summary>
     public static List<Level> Levels(TableData t)
@@ -73,9 +75,10 @@ public static class TableLayout
         var levels = new List<Level>();
         for (int i = 0; i < t.Columns.Count; i++)
         {
-            Level? into = i > 0 ? (t.Signs[i - 1] == "+" ? Level.High : Level.Low) : null;
-            Level? from = i < t.Signs.Count ? (t.Signs[i] == "+" ? Level.Low : Level.High) : null;
-            if (t.Columns[i].D == "||") levels.AddRange([into!.Value, from!.Value]);
+            var (left, right) = t.Sides(i);
+            Level? into = left ? (t.Signs[i - 1] == "+" ? Level.High : Level.Low) : null;
+            Level? from = right ? (t.Signs[i] == "+" ? Level.Low : Level.High) : null;
+            if (t.Columns[i].Y is null) levels.AddRange(new[] { into, from }.OfType<Level>());
             else levels.Add(into is { } a && from is { } b && a != b ? Level.Middle : (into ?? from)!.Value);
         }
         return levels;
@@ -107,9 +110,9 @@ public static class TableLayout
 
         var cols = t.Columns;
         var xs = cols.Select(c => Cell(c.X)).ToList();
-        var values = cols.Select(c => c.D == "||" ? new[] { Cell(c.Left!), Cell(c.Right!) } : [Cell(c.Y!)]).ToList();
+        var values = cols.Select(c => new[] { c.Y, c.Left, c.Right }.OfType<string>().Select(Cell).ToArray()).ToList();
         var zero = Cell("0");
-        var signs = t.Signs.Select(sign => Cell(sign)).ToList();
+        var signs = t.Signs.Select(sign => Cell(sign == TableData.Gap ? "" : sign)).ToList();
         string[] heads = ["x", "y'", "y"];
         var labels = heads.Select(Cell).ToList();
 
@@ -120,9 +123,15 @@ public static class TableLayout
         double head = labels.Max(b => b.Width) + 2 * pad;
         double bars = BarGap * s / 2 + 0.15 * s; // từ tâm cột tới mép giá trị hai bên "||"
 
-        var widths = cols.Select((c, i) => c.D == "||"
-            ? Math.Max(xs[i].Width, 2 * (Math.Max(values[i][0].Width, values[i][1].Width) + bars))
-            : Math.Max(xs[i].Width, values[i][0].Width)).ToList();
+        // Giá trị nằm bên trái (−1), giữa (0) hay bên phải (1) tâm cột: tránh vạch "||" và vùng gạch chéo.
+        int Side(int i, int k)
+        {
+            bool gapLeft = i > 0 && t.Signs[i - 1] == TableData.Gap, gapRight = i < t.Signs.Count && t.Signs[i] == TableData.Gap;
+            if (cols[i].Y is not null) return gapLeft ? 1 : gapRight ? -1 : 0;
+            return k == 0 && t.Sides(i).Left ? -1 : 1;
+        }
+        var widths = cols.Select((c, i) => Math.Max(xs[i].Width, Side(i, 0) == 0
+            ? values[i][0].Width : 2 * (values[i].Max(b => b.Width) + bars))).ToList();
         var centers = new List<double> { head + pad + widths[0] / 2 };
         for (int i = 1; i < cols.Count; i++) centers.Add(centers[i - 1] + widths[i - 1] / 2 + Gap * s + widths[i] / 2);
         double width = centers[^1] + widths[^1] / 2 + pad;
@@ -141,10 +150,12 @@ public static class TableLayout
         {
             Put(xs[i], centers[i] - xs[i].Width / 2, Middle(xs[i], yX, rowX));
             if (cols[i].D == "0") Put(zero, centers[i] - zero.Width / 2, Middle(zero, yD, rowD));
-            if (cols[i].D == "||")
+            if (cols[i].D == "||") // y vẫn có giá trị thì chỉ gạch ở hàng y'
                 foreach (double dx in new[] { -BarGap * s / 2, BarGap * s / 2 })
-                    Draw(centers[i] + dx, yD, centers[i] + dx, bottom, line);
+                    Draw(centers[i] + dx, yD, centers[i] + dx, cols[i].Y is null ? bottom : yY, line);
         }
+        for (int i = 0; i < t.Signs.Count; i++)
+            if (t.Signs[i] == TableData.Gap) Hatch(centers[i] + bars, yD, centers[i + 1] - bars, bottom);
         for (int i = 0; i < signs.Count; i++)
             Put(signs[i], (centers[i] + centers[i + 1]) / 2 - signs[i].Width / 2, Middle(signs[i], yD, rowD));
 
@@ -156,8 +167,12 @@ public static class TableLayout
             for (int k = 0; k < values[i].Length; k++)
             {
                 var b = values[i][k];
-                double left = values[i].Length == 1 ? centers[i] - b.Width / 2
-                    : k == 0 ? centers[i] - bars - b.Width : centers[i] + bars;
+                double left = Side(i, k) switch
+                {
+                    0 => centers[i] - b.Width / 2,
+                    < 0 => centers[i] - bars - b.Width,
+                    _ => centers[i] + bars,
+                };
                 double baseline = levels[n++] switch
                 {
                     Level.High => yY + pad + b.Ascent,
@@ -169,11 +184,24 @@ public static class TableLayout
             }
         for (int i = 0, node = 0; i < t.Signs.Count; i++)
         {
-            node += values[i].Length; // mũi tên đi từ giá trị cuối của cột i tới giá trị đầu của cột i + 1
+            node += values[i].Length;
+            if (t.Signs[i] == TableData.Gap) continue;
+            // mũi tên đi từ giá trị cuối của cột i tới giá trị đầu của cột i + 1
             var (from, to) = (nodes[node - 1], nodes[node]);
             Arrow(ops, from.X1 + 0.2 * s, from.Mid, to.X0 - 0.2 * s, to.Mid, line, s);
         }
         return new MathBox(width, 0, bottom + line, ops);
+
+        // Gạch chéo 45° trong khung (x0, y0)–(x1, y1): khoảng hàm không xác định.
+        void Hatch(double x0, double y0, double x1, double y1)
+        {
+            double h = y1 - y0;
+            for (double c = x0 - h + 0.4 * s; c < x1; c += 0.4 * s) // đường đi từ (c, y1) lên (c + h, y0)
+            {
+                double a = Math.Max(c, x0), b = Math.Min(c + h, x1);
+                if (b > a) Draw(a, y1 - (a - c), b, y1 - (b - c), line / 2);
+            }
+        }
     }
 
     private static void Arrow(List<DrawOp> ops, double x0, double y0, double x1, double y1, double line, double s)

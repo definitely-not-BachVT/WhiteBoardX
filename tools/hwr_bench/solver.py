@@ -77,6 +77,7 @@ class _Builder:
 
     def __init__(self):
         self.names, self.denominators, self.radicands, self.decimal = set(), [], [], False
+        self.constraints = []  # điều kiện xác định cho bảng biến thiên: (biểu thức, ">0" | ">=0" | "!=" | "odd"), trong trước ngoài sau
 
     def build(self, node):
         kind = node[0]
@@ -108,15 +109,20 @@ class _Builder:
                     raise _Fail("undefined", "even root of a negative number")
                 if body.free_symbols:
                     self.radicands.append(body)
+            if body.free_symbols:
+                self.constraints.append((body, "odd" if index % 2 else ">=0"))
             return sp.real_root(body, index) if body.is_number else sp.root(body, index)
         # Ba loại dưới chỉ có khi parse(funcs=True), tức là khi vẽ đồ thị.
         if kind == "fn":
             arg = self.build(node[2])
             if node[1] == "log":  # lớp 12 ở VN: log là cơ số 10, ln là cơ số e
                 base = self.build(node[3]) if len(node) > 3 else sp.Integer(10)
+                self.constraints += [(arg, ">0"), (base, ">0"), (base - 1, "!=")]
                 if base.is_number and (base.is_positive is not True or base == 1):
                     raise _Fail("undefined", "logarithm base")
                 return sp.log(arg) / sp.log(base)
+            if node[1] == "ln":
+                self.constraints.append((arg, ">0"))
             return {"sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "cot": sp.cot, "ln": sp.log, "exp": sp.exp}[node[1]](arg)
         if kind == "abs":
             return sp.Abs(self.build(node[1]))
@@ -134,6 +140,9 @@ class _Builder:
                 raise _Fail("too_large", "power")
             if exponent.is_negative and base.free_symbols:
                 self.denominators.append(base)
+                self.constraints.append((base, "!="))
+        if not exponent.is_Integer and (base.free_symbols or exponent.free_symbols):
+            self.constraints.append((base, ">0"))  # mũ không nguyên hoặc có ẩn: cơ số phải dương
         return base**exponent
 
 
@@ -151,10 +160,24 @@ def _short(text):
     return text
 
 
+def _plus_first(expr):
+    """Như sp.latex, nhưng tổng siêu việt hoặc có căn bắt đầu bằng số hạng dương: "e^{x} - 2 x" thay cho "- 2 x + e^{x}"."""
+    from sympy.printing.latex import LatexPrinter
+
+    class Printer(LatexPrinter):
+        def _as_ordered_terms(self, value, order=None):
+            terms = list(super()._as_ordered_terms(value, order))
+            if not value.is_polynomial():
+                terms.insert(0, terms.pop(next((i for i, v in enumerate(terms) if not v.could_extract_minus_sign()), 0)))
+            return terms
+
+    return Printer({"ln_notation": True}).doprint(expr)
+
+
 def _latex(expr):
     if any(abs(n.p) >= LONG or n.q >= LONG for n in expr.atoms(sp.Rational)):
         raise _Fail("too_large", "huge coefficient")
-    return _short(sp.latex(expr))
+    return _short(_plus_first(expr))
 
 
 def _terminating(value):
@@ -178,11 +201,11 @@ def _approx(value):
 
 def _is_plain(value):
     """Viết được chính xác và đủ ngắn để đọc."""
-    if value.has(sp.CRootOf, sp.I):
+    if value.has(sp.CRootOf, sp.I, sp.Float):
         return False
     if value.is_Rational:
         return abs(value.p) < LONG and value.q < LONG
-    return len(sp.latex(value)) <= 80
+    return len(sp.latex(value, ln_notation=True)) <= 80
 
 
 def _equals(value, decimal):
@@ -202,7 +225,7 @@ def _item(value, decimal):
     if not _is_plain(value):
         return _approx(value)
     short = _terminating(value)
-    return short if decimal and short is not None else sp.latex(value)
+    return short if decimal and short is not None else sp.latex(value, ln_notation=True)
 
 
 def _compare(values, decimal):
@@ -609,25 +632,264 @@ def solve(latex):
 
 
 MAX_TABLE_DEGREE = 8  # bậc tử/mẫu của y và y'
-MAX_TABLE_POINTS = 6  # số điểm y' = 0 và điểm không xác định
+MAX_TABLE_POINTS = 6  # số cột giữa hai mút
+MAX_ROLLE = 8         # số lần lấy đạo hàm khi tìm nghiệm của phương trình siêu việt
 
 
 def _cell(value, decimal):
     """Một số trong ô bảng; không viết chính xác được thì ghi rõ là gần đúng."""
-    return _item(value, decimal) if _is_plain(value) else r"\approx " + _approx(value)
+    return _school(_item(value, decimal)) if _is_plain(value) else r"\approx " + _approx(value)
 
 
 def _limit(value, decimal):
     return {sp.oo: r"+\infty", -sp.oo: r"-\infty"}.get(value) or _cell(value, decimal)
 
 
-def _side(f, x, at, direction, decimal, pole):
-    """Giới hạn một phía tại điểm không xác định. Không phải cực của f đã rút gọn thì là điểm bị bỏ (vd (x²−1)/(x−1)
-    tại 1), giới hạn hữu hạn; còn lại là ±∞, đọc dấu ngay sát điểm đó."""
-    if not pole:
-        return _cell(_real(sp.simplify(f.subs(x, at))), decimal)
-    near = sp.N(at, 60) + direction * sp.Float("1e-25", 60)
-    return r"+\infty" if sp.N(f.subs(x, near), 60) > 0 else r"-\infty"
+def _at(expr, x, value):
+    """Giá trị số (50 chữ số) của expr tại một điểm; None nếu không phải số thực hữu hạn."""
+    got = sp.N(expr.subs(x, value), 50)
+    if got.has(sp.nan, sp.zoo, sp.oo, -sp.oo) or not got.is_number:
+        return None
+    re, im = got.as_real_imag()
+    return re if abs(im) < sp.Float("1e-30") * (1 + abs(re)) else None
+
+
+def _is_zero(value):
+    return value is not None and abs(value) < sp.Float("1e-30")
+
+
+def _inside(a, b):
+    """Một điểm trong khoảng (a, b), mút có thể là ±∞."""
+    if a == -sp.oo:
+        return sp.Integer(0) if b == sp.oo else sp.floor(sp.N(b, 30)) - 1
+    return sp.floor(sp.N(a, 30)) + 2 if b == sp.oo else (sp.N(a, 50) + sp.N(b, 50)) / 2
+
+
+def _side_limit(expr, x, at, direction):
+    """Giới hạn một phía. Mút gần đúng (Float, CRootOf) thì SymPy không tính được tin cậy → từ chối."""
+    if at.has(sp.Float, sp.CRootOf):
+        raise _Fail("unsupported", "limit at an approximate point")
+    value = sp.limit(expr, x, at, "-" if direction < 0 else "+")
+    if value.has(sp.Limit, sp.AccumBounds, sp.nan, sp.zoo, sp.I) or value.free_symbols:
+        raise _Fail("unsupported", "limit")
+    return value
+
+
+def _polynomial_roots(g, x):
+    poly = sp.Poly(g, x)
+    if poly.domain.is_ZZ or poly.domain.is_QQ:
+        return list(dict.fromkeys(poly.real_roots()))
+    if poly.degree() <= 2:  # hệ số vô tỉ, vd x·ln 2 + 1
+        return [r for r in sp.roots(poly) if _at(r, x, 0) is not None]
+    return None
+
+
+def _algebraic_roots(g, x):
+    """Khử lần lượt từng căn bằng kết thức: mọi nghiệm của g đều là nghiệm của đa thức cuối, rồi loại nghiệm ngoại lai."""
+    for _ in range(4):
+        powers = [p for p in g.atoms(sp.Pow) if p.has(x) and p.exp.is_Rational and not p.exp.is_Integer]
+        if not powers:
+            break
+        base = min((p.base for p in powers), key=sp.count_ops)  # căn trong cùng trước
+        q = math.lcm(*[int(p.exp.q) for p in powers if p.base == base])
+        t = sp.Dummy("t", positive=True)
+        g = sp.fraction(sp.together(g.replace(lambda e: e.is_Pow and e.base == base and e.exp.is_Rational and not e.exp.is_Integer,
+                                              lambda e: t ** (e.exp * q))))[0]
+        relation = sp.fraction(sp.together(t**q - base))[0]
+        g = sp.resultant(sp.expand(g), sp.expand(relation), t)
+    if not g.is_polynomial(x) or g == 0:
+        return None
+    if sp.degree(g, x) > 24:
+        raise _Fail("too_large", "degree too high")
+    return _polynomial_roots(sp.Poly(g, x).sqf_part().as_expr(), x) if g.has(x) else []
+
+
+def _zeros(h, x, pieces, depth=0):
+    """Mọi nghiệm của h nằm trong các khoảng mở pieces (h giải tích trên từng khoảng), tăng dần.
+    Đa thức, căn, đa thức theo một e^u hoặc ln u: giải chính xác. Còn lại dùng định lý Rolle: giữa hai nghiệm liên
+    tiếp của h' hàm đơn điệu nên có nhiều nhất một nghiệm. Không chứng minh được là đủ nghiệm thì từ chối."""
+    if depth > MAX_ROLLE:
+        raise _Fail("unsupported", "cannot find every critical point")
+    roots = []
+    # 4^x thành 2^(2x) để cùng một ẩn phụ với 2^x.
+    h = h.replace(lambda e: e.is_Pow and e.base.is_Integer and e.exp.has(x) and sp.perfect_power(e.base),
+                  lambda e: sp.Pow(sp.perfect_power(e.base)[0], sp.expand(sp.perfect_power(e.base)[1] * e.exp)))
+    numerator = sp.fraction(sp.together(h))[0]
+    for g in sp.Mul.make_args(sp.factor(numerator)):
+        while g.is_Pow and g.base.has(x) and not g.exp.has(x):
+            g = g.base
+        if not g.has(x) or isinstance(g, sp.exp) or g.is_Pow:
+            continue  # hằng số, e^u, a^u, u^v (cơ số dương): không có nghiệm
+        found = None
+        if g.is_polynomial(x):
+            found = _polynomial_roots(g, x)
+        elif g.is_algebraic_expr(x):
+            found = _algebraic_roots(g, x)
+        else:
+            kernels = [k for k in sp.Poly(g).gens if k.has(x)]
+            if len(kernels) == 1 and (isinstance(kernels[0], (sp.log, sp.exp)) or not kernels[0].base.has(x)):
+                k = kernels[0]
+                t = sp.Dummy("t", real=True)
+                values = _polynomial_roots(g.subs(k, t), t)
+                if values is not None:
+                    found = []
+                    for value in values:
+                        if isinstance(k, sp.log):
+                            found += _zeros(k.args[0] - sp.exp(value), x, pieces, depth + 1)
+                        elif _at(value, x, 0) > 0:
+                            base, exponent = k.as_base_exp()
+                            found += _zeros(exponent - sp.log(value) / sp.log(base), x, pieces, depth + 1)
+        if found is None:
+            found = _rolle(g, x, pieces, depth)
+        roots += [r for r in found if _is_zero(_at(g, x, r))]
+    unique = []
+    for r in sorted(roots, key=lambda r: sp.N(r, 50)):
+        if any(sp.N(a, 50) < sp.N(r, 50) < sp.N(b, 50) for a, b in pieces) and not (
+                unique and abs(sp.N(r - unique[-1], 50)) < sp.Float("1e-30")):
+            unique.append(r)
+    return unique
+
+
+def _split(pieces, cuts):
+    out = []
+    for a, b in pieces:
+        points = [a] + [c for c in cuts if sp.N(a, 50) < sp.N(c, 50) < sp.N(b, 50)] + [b]
+        out += zip(points, points[1:])
+    return out
+
+
+def _rolle(g, x, pieces, depth):
+    g = sp.expand(g)
+    kernels = [k for k in g.atoms(sp.log, sp.exp) if k.has(x)]
+    t = sp.Dummy("t")
+    linear = g.subs(kernels[0], t) if len(kernels) == 1 else g
+    if len(kernels) == 1 and linear.is_polynomial(t) and sp.degree(linear, t) == 1:
+        # c·ln u + q hoặc c·e^u + q: chia cho c (hoặc c·e^u) thì đạo hàm hết siêu việt sau một bước.
+        k = kernels[0]
+        c, q = sp.Poly(linear, t).all_coeffs()
+        if c.is_algebraic_expr(x) and q.is_algebraic_expr(x):
+            cuts = _zeros(c, x, pieces, depth + 1)
+            return cuts + _monotone(k + q / c if isinstance(k, sp.log) else 1 + q / c / k, x, _split(pieces, cuts), depth)
+    return _monotone(g, x, pieces, depth)
+
+
+def _monotone(g, x, pieces, depth):
+    critical = _zeros(sp.diff(g, x), x, pieces, depth + 1)
+    found = []
+    for a, b in pieces:
+        for lo, hi in _split([(a, b)], critical):
+            # Dấu ở hai đầu; tại mút của khoảng là giới hạn. Bằng 0 ở mút thì hàm đơn điệu không còn nghiệm bên trong.
+            ends = []
+            for at, side in ((lo, 1), (hi, -1)):
+                value = _side_limit(g, x, at, side) if at in (a, b) else _at(g, x, at)
+                if value is None:
+                    raise _Fail("unsupported", "cannot evaluate")
+                if at not in (a, b) and _is_zero(value) and at not in found:
+                    found.append(at)
+                ends.append(0 if value == 0 or value.is_finite and _is_zero(sp.N(value, 50)) else 1 if value > 0 else -1)
+            if ends[0] * ends[1] < 0:
+                found.append(_bisect(g, x, lo, hi, ends[0]))
+    return found
+
+
+def _bisect(g, x, lo, hi, sign):
+    """Nghiệm duy nhất của hàm đơn điệu g trong (lo, hi); số hữu tỉ đơn giản thì trả giá trị chính xác."""
+    middle = _inside(lo, hi)
+    for infinite, at, side in ((-sp.oo, lo, -1), (sp.oo, hi, 1)):
+        if at != infinite:
+            continue
+        step = 1
+        while True:  # đi xa dần tới khi qua nghiệm
+            edge = middle + side * step
+            value = _at(g, x, edge)
+            if value is None or step > 10**9:
+                raise _Fail("unsupported", "cannot bracket a root")
+            if value * sign * -side > 0:
+                break
+            step *= 2
+        lo, hi = (edge, hi) if side < 0 else (lo, edge)
+    lo, hi = sp.N(lo, 50), sp.N(hi, 50)
+    for _ in range(170):
+        middle = (lo + hi) / 2
+        value = _at(g, x, middle)
+        if value is None:
+            raise _Fail("unsupported", "cannot evaluate")
+        lo, hi = (middle, hi) if value * sign > 0 else (lo, middle)
+    simple = sp.Rational(str(middle)).limit_denominator(1000)
+    return simple if abs(simple - middle) < sp.Float("1e-35") and sp.simplify(g.subs(x, simple)) == 0 else middle
+
+
+def _domain(constraints, x):
+    """Các khoảng mở mà mọi biểu thức con đều giải tích, tăng dần."""
+    pieces, every = [(-sp.oo, sp.oo)], []
+    for u, kind in constraints:  # điều kiện của biểu thức con đứng trước, nên u đã xác định trên pieces
+        if not u.has(x):
+            value = _at(u, x, 0)
+            if value is None or (kind == ">0" and value <= 0) or (kind == "!=" and value == 0) or (kind == ">=0" and value < 0):
+                raise _Fail("undefined", "outside the domain")
+            continue
+        cuts = _zeros(u, x, pieces)
+        every += cuts
+        split = _split(pieces, cuts)
+        if kind != "!=":
+            values = [_at(u, x, _inside(a, b)) for a, b in split]
+            if None in values:
+                raise _Fail("unsupported", "cannot evaluate")
+            if kind == "odd" and min(values) < 0:
+                raise _Fail("unsupported", "odd root of a negative number")
+            split = [piece for piece, value in zip(split, values) if value > 0]
+        pieces = split
+    if not pieces:
+        raise _Fail("undefined", "empty domain")
+    if any(_defined(constraints, x, c) for c in every if not any(
+            sp.N(a, 50) <= sp.N(c, 50) <= sp.N(b, 50) for a, b in pieces)):
+        raise _Fail("unsupported", "isolated point in the domain")
+    return pieces
+
+
+def _defined(constraints, x, at):
+    for u, kind in constraints:
+        value = _at(u, x, at)
+        if value is None or (_is_zero(value) and kind in (">0", "!=")) or (value < 0 and kind == ">0") or (
+                value < 0 and not _is_zero(value) and kind == ">=0"):
+            return False
+    return True
+
+
+def _tidy(d, x):
+    """y' dạng tích như sách: giữ nguyên biểu thức dưới căn, gộp mũ, đưa dấu trừ vào ngoặc (−(ln x − 1) thành 1 − ln x)."""
+    roots = {}
+    def hide(power):
+        q = power.exp.q
+        t = roots.setdefault((power.base, q), sp.Dummy(f"r{len(roots)}", positive=True))
+        return t ** power.exp.p
+    d = d.replace(lambda e: e.is_Pow and e.base.has(x) and e.exp.is_Rational and not e.exp.is_Integer, hide)
+    numerator, denominator = sp.fraction(sp.together(d))
+    for (base, q), t in roots.items():
+        if numerator.is_polynomial(t):
+            numerator = sp.rem(numerator, t**q - base, t)
+    d = sp.factor(numerator / denominator)
+    if d.has(sp.exp):
+        d = sp.powsimp(d, combine="exp").replace(lambda e: isinstance(e, sp.exp), lambda e: sp.exp(sp.expand(e.args[0])))
+    if d.is_Mul and d.could_extract_minus_sign():
+        factors = list(d.args)
+        at = next((i for i, g in enumerate(factors) if g.is_Add), None)
+        if at is not None:
+            d = sp.Mul(-1, *factors[:at], sp.expand(-factors[at]), *factors[at + 1:])
+    return d.subs([(t, base ** sp.Rational(1, q)) for (base, q), t in reversed(roots.items())])
+
+
+# "\\ln{\\left(x \\right)}" -> "\\ln x" khi phía sau không có gì dễ đọc nhầm vào đối số.
+_LN = re.compile(r"\\ln\{\\left\((x|\d+) \\right\)\}(?:\^\{(\d+)\})?(?=\s*(?:$|[-+}&;]))")
+_E_POWER = re.compile(r"e\^\{- ?(\d+)\}")
+
+
+def _school(latex):
+    """Viết như sách giáo khoa: ln x, ln² x; giá trị e^{-1} thành 1/e."""
+    if _E_POWER.fullmatch(latex):
+        n = _E_POWER.fullmatch(latex)[1]
+        return r"\frac{1}{e%s}" % ("" if n == "1" else "^{%s}" % n)
+    return _LN.sub(lambda m: r"\ln" + (f"^{{{m[2]}}}" if m[2] else "") + " " + m[1], latex)
 
 
 def _table(latex):
@@ -637,8 +899,8 @@ def _table(latex):
     if _SYSTEM.fullmatch(latex):
         raise _Fail("unsupported", "a variation table needs one function")
     builder = _Builder()
-    x, y = sp.Symbol("x", real=True), sp.Symbol("y", real=True)
-    sides = [s for s in _read(_FUNCTION_OF_X.sub("y=", latex, count=1), builder, funcs=True) if s is not None]
+    x, y, e = (sp.Symbol(name, real=True) for name in "xye")
+    sides = [s.subs(e, sp.E) for s in _read(_FUNCTION_OF_X.sub("y=", latex, count=1), builder, funcs=True) if s is not None]
     if len(sides) == 2 and sides[0] == y and not sides[1].has(y):
         f = sides[1]
     elif len(sides) == 1 and not sides[0].has(y):
@@ -649,52 +911,103 @@ def _table(latex):
         raise _Fail("unsupported", "constant function")
     if f.free_symbols != {x}:
         raise _Fail("unsupported", "a function of x only, without parameters")
-    if not f.is_rational_function(x):
-        raise _Fail("unsupported", "only polynomials and rational functions")
-    # Miền xác định lấy từ mẫu trước khi rút gọn: (x²−1)/(x−1) vẫn không xác định tại 1.
-    denominator = sp.fraction(sp.together(f))[1]
-    f = sp.cancel(f)
-    d = sp.cancel(sp.diff(f, x))
-    d_numerator, d_denominator = sp.fraction(d)
-    if max(sp.degree(sp.fraction(f)[0], x), sp.degree(denominator, x), sp.degree(d_numerator, x)) > MAX_TABLE_DEGREE:
-        raise _Fail("too_large", "degree too high")
+    if f.atoms(sp.Function) - f.atoms(sp.log, sp.exp):
+        raise _Fail("unsupported", "trigonometric functions and absolute values")
+
+    rational = f.is_rational_function(x)
+    # Miền xác định lấy từ công thức như đã viết: (x²−1)/(x−1) vẫn không xác định tại 1.
+    constraints = [(u.subs(e, sp.E), kind) for u, kind in builder.constraints]
+    if rational:
+        f = sp.cancel(f)
+    d = sp.cancel(sp.diff(f, x)) if rational else _tidy(sp.diff(f, x), x)
     if d == 0:
         raise _Fail("unsupported", "constant function")
-    zeros = sp.Poly(d_numerator, x).real_roots()
-    poles = sp.Poly(denominator, x).real_roots() if denominator.has(x) else []
-    reduced = sp.fraction(f)[1]
-    special = []  # (x, "0" | "||"), tăng dần; trùng nhau (so bằng số) thì giữ điểm không xác định
-    for at, kind in sorted([(r, "0") for r in zeros] + [(r, "||") for r in poles], key=lambda item: sp.N(item[0], 30)):
-        if special and abs(sp.N(at - special[-1][0], 50)) < sp.Float("1e-30"):
-            special[-1] = (special[-1][0], "||") if "||" in (kind, special[-1][1]) else special[-1]
-        else:
-            special.append((at, kind))
-    if len(special) > MAX_TABLE_POINTS:
-        raise _Fail("too_large", "too many critical points")
+    numerator, denominator = sp.fraction(d)
+    if rational and max(sp.degree(g, x) for g in (*sp.fraction(f), numerator, *(u for u, _ in constraints if u.is_polynomial(x)))
+                        ) > MAX_TABLE_DEGREE:
+        raise _Fail("too_large", "degree too high")
+    pieces = _domain(constraints, x)
+    zeros = _zeros(d, x, pieces)
 
     decimal = builder.decimal
-    columns = [{"x": r"-\infty", "y": _limit(sp.limit(f, x, -sp.oo), decimal)}]
-    for at, kind in special:
-        column = {"x": _cell(at, decimal), "d": kind}
-        if kind == "0":
-            column["y"] = _cell(_real(sp.simplify(f.subs(x, at))), decimal)
-        else:
-            # So bằng số: nghiệm CRootOf của hai đa thức khác nhau không so bằng nhau được.
-            pole = abs(sp.N(reduced.subs(x, at), 50)) < sp.Float("1e-30")
-            column["left"], column["right"] = _side(f, x, at, -1, decimal, pole), _side(f, x, at, 1, decimal, pole)
-        columns.append(column)
-    columns.append({"x": r"+\infty", "y": _limit(sp.limit(f, x, sp.oo), decimal)})
 
-    # Dấu y' trên mỗi khoảng: thử tại một điểm bên trong (giữa hai điểm, hoặc cách mút hữu hạn 1 đơn vị).
-    marks = [sp.N(at, 30) for at, _ in special]
-    tests = [marks[0] - 1] + [(a + b) / 2 for a, b in zip(marks, marks[1:])] + [marks[-1] + 1] if marks else [0]
-    signs = ["+" if sp.N(d.subs(x, t), 30) > 0 else "-" for t in tests]
-    derivative = sp.expand(d_numerator) if d_denominator == 1 else sp.expand(d_numerator) / sp.factor(d_denominator)
-    return {"derivative": _latex(derivative), "columns": columns, "signs": signs}
+    def value_at(at):
+        return _cell(_real(sp.simplify(f.subs(x, at))), decimal)
+
+    def limit_at(at, direction):
+        if not rational:
+            return _limit(_side_limit(f, x, at, direction), decimal)
+        # Không phải cực của f đã rút gọn thì là điểm bị bỏ, giới hạn hữu hạn; còn lại là ±∞, đọc dấu sát điểm đó.
+        if not _is_zero(_at(sp.fraction(f)[1], x, at)):
+            return value_at(at)
+        near = sp.N(at, 60) + direction * sp.Float("1e-25", 60)
+        return r"+\infty" if sp.N(f.subs(x, near), 60) > 0 else r"-\infty"
+
+    def slope(at, sides):
+        """Ô y' tại một điểm hàm xác định: "0", "||" (không tồn tại) hoặc None (y' hữu hạn khác 0)."""
+        values = [_side_limit(d, x, at, side) for side in sides]
+        if any(v.is_infinite for v in values) or len(values) == 2 and sp.simplify(values[0] - values[1]) != 0:
+            return "||"
+        return "0" if _is_zero(sp.N(values[0], 50)) else None
+
+    marks, columns, signs = [], [], []  # marks: điểm của từng cột
+    for a, b in pieces:
+        inner = [z for z in zeros if sp.N(a, 50) < sp.N(z, 50) < sp.N(b, 50)]
+        if not marks or marks[-1] != a:
+            if marks:
+                signs.append("/")
+            marks.append(a)
+        for at in inner + [b]:
+            sign = _at(d, x, _inside(marks[-1], at))
+            if sign is None or _is_zero(sign):
+                raise _Fail("unsupported", "sign of the derivative")
+            signs.append("+" if sign > 0 else "-")
+            marks.append(at)
+    for i, at in enumerate(marks):
+        live = [side for side, sign in ((-1, signs[i - 1] if i else "/"), (1, signs[i] if i < len(signs) else "/")) if sign != "/"]
+        if at.is_infinite:
+            columns.append({"x": _limit(at, decimal), "y": _limit(_side_limit(f, x, at, live[0]), decimal)})
+            continue
+        column = {"x": _cell(at, decimal)}
+        if at in zeros:
+            column.update(d="0", y=value_at(at))
+        elif _defined(constraints, x, at):
+            mark = slope(at, live)
+            column.update({"d": mark} if mark else {}, y=value_at(at))
+        else:
+            column["d"] = "||"
+            column.update({"left" if side < 0 else "right": limit_at(at, side) for side in live})
+        columns.append(column)
+    # Điểm nằm trong miền mà y' tồn tại, khác 0 thì không phải cột (vd chỗ biểu thức dưới căn chạm 0 rồi đi tiếp).
+    for i in range(len(columns) - 2, 0, -1):
+        if "d" not in columns[i] and "/" not in signs[i - 1:i + 1]:
+            del columns[i], marks[i], signs[i]
+    if len(columns) - 2 > MAX_TABLE_POINTS:
+        raise _Fail("too_large", "too many critical points")
+    _verify(f, x, marks, signs)
+    if rational:
+        derivative = sp.expand(numerator) if denominator == 1 else sp.expand(numerator) / sp.factor(denominator)
+    else:
+        derivative = d
+    return {"derivative": _school(_latex(derivative)), "columns": columns, "signs": signs}
+
+
+def _verify(f, x, marks, signs):
+    """Chốt chặn cuối: tính số f tại nhiều điểm, phải đơn điệu đúng như dấu y' trên từng khoảng."""
+    for a, b, sign in zip(marks, marks[1:], signs):
+        if sign == "/":
+            continue
+        middle = _inside(a, b)
+        left = [middle - 2**k for k in range(5, -1, -1)] if a == -sp.oo else [a + (middle - a) * sp.Rational(k, 8) for k in range(1, 8)]
+        right = [middle + 2**k for k in range(6)] if b == sp.oo else [middle + (b - middle) * sp.Rational(k, 8) for k in range(1, 8)]
+        values = [_at(f, x, sp.N(p, 50)) for p in left + [middle] + right]
+        if None in values or any((q - p) * (1 if sign == "+" else -1) < -sp.Float("1e-30") * (1 + abs(p))
+                                 for p, q in zip(values, values[1:])):
+            raise _Fail("unsupported", "table check failed")
 
 
 def table(latex):
-    """Bảng biến thiên của y = f(x) (đa thức, phân thức): {"derivative", "columns", "signs"} hoặc {"error"}."""
+    """Bảng biến thiên của y = f(x) (đa thức, phân thức, căn, mũ, logarit): {"derivative", "columns", "signs"} hoặc {"error"}."""
     return _guarded(_table, latex)
 
 
@@ -980,7 +1293,7 @@ GRAPH_ERRORS = [
 
 I = r"\infty"
 TABLES = [
-    # (đầu vào, y', [(x, y' tại đó hoặc None ở mút, y hoặc (trái, phải))], dấu y' trên từng khoảng)
+    # (đầu vào, y', [(x, y' tại đó hoặc None ở mút, y hoặc (trái, phải), None = phía không xác định)], dấu y' từng khoảng)
     ("y=x^3-3x", "3 x^{2} - 3", [("-" + I, None, "-" + I), ("-1", "0", "2"), ("1", "0", "-2"), ("+" + I, None, "+" + I)],
      "+-+"),
     ("y=x^4-2x^2", "4 x^{3} - 4 x",
@@ -999,11 +1312,41 @@ TABLES = [
                                  (r"\frac{\sqrt{6}}{3}", "0", r"- \frac{4 \sqrt{6}}{9}"), ("+" + I, None, "+" + I)], "+-+"),
     ("y=x^3-x-1", "3 x^{2} - 1", [("-" + I, None, "-" + I), (r"- \frac{\sqrt{3}}{3}", "0", r"-1 + \frac{2 \sqrt{3}}{9}"),
                                   (r"\frac{\sqrt{3}}{3}", "0", r"-1 - \frac{2 \sqrt{3}}{9}"), ("+" + I, None, "+" + I)], "+-+"),
+    # Căn: mút hữu hạn, khoảng không xác định, y' không tồn tại mà y có giá trị
+    (r"y=\sqrt{4-x^2}", r"- \frac{x}{\sqrt{4 - x^{2}}}", [("-2", "||", "0"), ("0", "0", "2"), ("2", "||", "0")], "+-"),
+    (r"y=\sqrt{x^2-1}", r"\frac{x}{\sqrt{x^{2} - 1}}",
+     [("-" + I, None, "+" + I), ("-1", "||", "0"), ("1", "||", "0"), ("+" + I, None, "+" + I)], "-/+"),
+    (r"y=x+\sqrt{4-x^2}", r"\frac{\sqrt{4 - x^{2}} - x}{\sqrt{4 - x^{2}}}",
+     [("-2", "||", "-2"), (r"\sqrt{2}", "0", r"2 \sqrt{2}"), ("2", "||", "2")], "+-"),
+    (r"y=(x-2)\sqrt{x}", r"\frac{3 x - 2}{2 \sqrt{x}}",
+     [("0", "||", "0"), (r"\frac{2}{3}", "0", r"- \frac{4 \sqrt{6}}{9}"), ("+" + I, None, "+" + I)], "-+"),
+    (r"y=\sqrt{x^2-2x+1}", r"\frac{x - 1}{\sqrt{x^{2} - 2 x + 1}}",
+     [("-" + I, None, "+" + I), ("1", "||", "0"), ("+" + I, None, "+" + I)], "-+"),
+    (r"y=x^{\frac{1}{2}}", r"\frac{1}{2 \sqrt{x}}", [("0", "||", (None, "0")), ("+" + I, None, "+" + I)], "+"),  # mũ không nguyên: x > 0
+    # Mũ, logarit
+    ("y=xe^x", r"\left(x + 1\right) e^{x}", [("-" + I, None, "0"), ("-1", "0", r"- \frac{1}{e}"), ("+" + I, None, "+" + I)], "-+"),
+    (r"y=x^2e^{-x}", r"x \left(2 - x\right) e^{- x}",
+     [("-" + I, None, "+" + I), ("0", "0", "0"), ("2", "0", r"\frac{4}{e^{2}}"), ("+" + I, None, "0")], "-+-"),
+    (r"y=4^x-2^{x+1}", r"2 \left(4^{x} - 2^{x}\right) \ln 2",
+     [("-" + I, None, "0"), ("0", "0", "-1"), ("+" + I, None, "+" + I)], "-+"),
+    (r"y=\ln x", r"\frac{1}{x}", [("0", "||", (None, "-" + I)), ("+" + I, None, "+" + I)], "+"),
+    (r"y=\frac{\ln x}{x}", r"\frac{1 - \ln x}{x^{2}}",
+     [("0", "||", (None, "-" + I)), ("e", "0", r"\frac{1}{e}"), ("+" + I, None, "0")], "+-"),
+    (r"y=\frac{x}{\ln x}", r"\frac{\ln x - 1}{\ln^{2} x}",
+     [("0", "||", (None, "0")), ("1", "||", ("-" + I, "+" + I)), ("e", "0", "e"), ("+" + I, None, "+" + I)], "--+"),
+    (r"y=\ln(x^2-1)", r"\frac{2 x}{\left(x - 1\right) \left(x + 1\right)}",
+     [("-" + I, None, "+" + I), ("-1", "||", ("-" + I, None)), ("1", "||", (None, "-" + I)), ("+" + I, None, "+" + I)], "-/+"),
+    # e^x > 2x với mọi x: chứng minh bằng Rolle; nghiệm siêu việt chỉ viết được gần đúng
+    (r"y=e^x-x^2", r"e^{x} - 2 x", [("-" + I, None, "-" + I), ("+" + I, None, "+" + I)], "+"),
+    (r"y=x\ln x-x^2+x", r"\ln x - 2 x + 2",
+     [("0", "||", (None, "0")), (r"\approx 0,2032", "0", r"\approx -0,1619"), ("1", "0", "0"), ("+" + I, None, "-" + I)], "-+-"),
 ]
 
 TABLE_ERRORS = [
     (r"y=\sin x", "unsupported"), ("y=ax^2", "unsupported"), ("x+2=5", "unsupported"), ("y=5", "unsupported"),
-    (r"y=\sqrt{x}", "unsupported"), ("y=x^9", "too_large"), (r"\begin{cases}y=x\\ y=1\end{cases}", "unsupported"),
+    (r"y=\sqrt{x^2}", "unsupported"), (r"y=\sqrt[3]{x}", "unsupported"), (r"y=\sqrt{-1-x^2}", "undefined"),
+    (r"y=\ln(-x^2)", "undefined"), (r"y=\sqrt{(x^2-2x+1)(x-3)}", "unsupported"), (r"y=x+\sin x", "unsupported"),
+    ("y=x^9", "too_large"), (r"\begin{cases}y=x\\ y=1\end{cases}", "unsupported"),
     ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"), ("y^2=x", "unsupported"),
     ("y=(x^2-1)(x^2-4)(x^2-9)(x^2-16)", "too_large"),
 ]
@@ -1016,7 +1359,7 @@ def _table_check():
         want = []
         for x, d, y in columns:
             column = {"x": x} if d is None else {"x": x, "d": d}
-            column.update({"left": y[0], "right": y[1]} if isinstance(y, tuple) else {"y": y})
+            column.update({k: v for k, v in zip(("left", "right"), y) if v} if isinstance(y, tuple) else {"y": y})
             want.append(column)
         assert got["columns"] == want, (latex, got["columns"], want)
     for latex, code in TABLE_ERRORS:
