@@ -36,7 +36,10 @@ internal static class GraphRenderer
         var values = Preview.GetValueOrDefault(id);
         var view = PreviewView.GetValueOrDefault(id);
         if (values is not null || view is not null)
-            graph = new GraphData { Curves = graph.Curves, Params = graph.Params, Points = graph.Points, View = view ?? graph.View, Values = values ?? graph.Values };
+        {
+            graph = GraphEdit.Copy(graph);
+            (graph.View, graph.Values) = (view ?? graph.View, values ?? graph.Values);
+        }
         // Vẽ lại mỗi khung hình: chỉ dựng lại khi dữ liệu hoặc tỉ lệ khung đổi.
         string key = JsonSerializer.Serialize(graph) + "|" + area.Width / area.Height;
         if (Plots.TryGetValue(key, out var plot)) return plot;
@@ -83,6 +86,20 @@ internal static class GraphRenderer
             if (Math.Abs(y) > plot.StepY / 2 && Y(y) > r.Top + font && Y(y) < r.Bottom - font)
                 Text(s, Number(y, plot.StepY), labelX, Y(y) - font * 0.7f, font, Label, center: false);
 
+        // Đường đi rất cao bị kẹp lại: Win2D không vẽ tốt tọa độ khổng lồ.
+        double low = v.Y0 - 4 * v.Height, high = v.Y1 + 4 * v.Height;
+        foreach (var fill in plot.Fills)
+        {
+            using var path = new CanvasPathBuilder(s);
+            path.BeginFigure(X(fill.Outline[0].X), Y(Math.Clamp(fill.Outline[0].Y, low, high)));
+            foreach (var q in fill.Outline.Skip(1)) path.AddLine(X(q.X), Y(Math.Clamp(q.Y, low, high)));
+            path.EndFigure(CanvasFigureLoop.Closed);
+            using var geometry = CanvasGeometry.CreatePath(path);
+            var tint = ColorOf(fill.Row);
+            tint.A = 0x33;
+            s.FillGeometry(geometry, tint);
+        }
+
         foreach (var line in plot.Lines)
             foreach (var piece in line.Pieces)
             {
@@ -100,26 +117,78 @@ internal static class GraphRenderer
             s.DrawLine(X(x), (float)r.Top, X(x), (float)r.Bottom, ColorOf(row), 2.25f * u, style);
         }
 
+        foreach (var t in plot.Tangents)
+        {
+            // Cắt theo khung chứ không kẹp y, để không đổi hệ số góc.
+            var (x0, x1) = (v.X0, v.X1);
+            if (t.Slope != 0)
+            {
+                double p = (low - t.Intercept) / t.Slope, q = (high - t.Intercept) / t.Slope;
+                (x0, x1) = (Math.Max(x0, Math.Min(p, q)), Math.Min(x1, Math.Max(p, q)));
+            }
+            if (x0 < x1)
+                s.DrawLine(X(x0), Y(t.Slope * x0 + t.Intercept), X(x1), Y(t.Slope * x1 + t.Intercept), Ink, 1.5f * u);
+        }
+        foreach (var m in plot.Marks)
+        {
+            var at = new Vector2(X(m.At.X), Y(m.At.Y));
+            s.FillCircle(at, 4 * u, m.Open ? Paper : ColorOf(m.Row));
+            s.DrawCircle(at, 4 * u, ColorOf(m.Row), 1.75f * u);
+        }
+        foreach (var t in plot.Tangents)
+        {
+            var at = new Vector2(X(t.At.X), Y(t.At.Y));
+            s.FillCircle(at, 4.5f * u, Paper);
+            s.FillCircle(at, 3.5f * u, Ink);
+            Text(s, LineEquation(t), at.X + 8 * u, at.Y + (t.Slope > 0 ? 4 * u : -font * 1.6f), font, Ink, center: false, halo: true, flip: (at.X - 8 * u, (float)r.Right));
+        }
+        foreach (var fill in plot.Fills)
+        {
+            int half = fill.Outline.Count / 2; // nửa đầu là biên thứ nhất, nửa sau là biên kia đi ngược lại
+            var (p, q) = (fill.Outline[half / 2], fill.Outline[^(half / 2 + 1)]);
+            Text(s, "S ≈ " + Number(fill.Area), X(p.X), Y(Math.Clamp((p.Y + q.Y) / 2, v.Y0, v.Y1)) - font * 0.7f, font, Ink, center: true, halo: true);
+        }
+
         foreach (var p in plot.Points)
         {
             var at = new Vector2(X(p.X), Y(p.Y));
             s.FillCircle(at, 4.5f * u, Paper);
             s.FillCircle(at, 3.5f * u, Ink);
-            Text(s, $"({Number(p.X)}; {Number(p.Y)})", at.X + 6 * u, at.Y - font * 1.6f, font, Ink, center: false, halo: true);
+            Text(s, $"({Number(p.X)}; {Number(p.Y)})", at.X + 6 * u, at.Y - font * 1.6f, font, Ink, center: false, halo: true, flip: (at.X - 6 * u, (float)r.Right));
         }
 
         // Chú thích cho hệ: mẫu nét + số dòng, đọc được cả khi không phân biệt màu.
         var rows = graph.Curves.Select(c => c.Row).Distinct().Order().ToList();
         if (rows.Count < 2) return;
         float top = (float)r.Top + 6 * u, left = (float)r.Left + 6 * u, rowHeight = font * 1.5f;
-        s.FillRoundedRectangle(new Rect(left, top, 64 * u, rows.Count * rowHeight + 4 * u), 4 * u, 4 * u, Halo);
+        // Công thức gọn thì ghi cạnh số dòng; dài hoặc cao (hàm từng khúc) thì chỉ để số.
+        double scale = font * 1.15 / MathRenderer.RefSize;
+        var names = rows.Select(i => graph.Names.ElementAtOrDefault(i) is { Length: > 0 } name && MathRenderer.Box(name) is var box
+            && box.Width * scale < r.Width * 0.4 && box.Height * scale < 3 * rowHeight ? name : null).ToList();
+        var heights = names.Select(n => n is null ? rowHeight : Math.Max(rowHeight, (float)(MathRenderer.Box(n).Height * scale) + 4 * u)).ToList();
+        double nameWidth = names.Max(n => n is null ? 0 : MathRenderer.Box(n).Width * scale + 8 * u);
+        s.FillRoundedRectangle(new Rect(left, top, 60 * u + nameWidth, heights.Sum() + 4 * u), 4 * u, 4 * u, Halo);
+        top += 2 * u;
         for (int i = 0; i < rows.Count; i++)
         {
-            float y = top + 2 * u + i * rowHeight + rowHeight / 2;
+            float y = top + heights[i] / 2;
+            top += heights[i];
             using var style = Style(rows[i]);
             s.DrawLine(left + 6 * u, y, left + 30 * u, y, ColorOf(rows[i]), 2.25f * u, style);
             Text(s, $"({rows[i] + 1})", left + 36 * u, y - font * 0.7f, font, Ink, center: false);
+            if (names[i] is not { } name) continue;
+            var box = MathRenderer.Box(name);
+            MathRenderer.Draw(s, box, new Rect(left + 60 * u, y - box.Height * scale / 2, box.Width * scale, box.Height * scale), Ink);
         }
+    }
+
+    /// <summary>"y = 4x − 4", số làm tròn hai chữ số lẻ.</summary>
+    public static string LineEquation(PlotTangent t)
+    {
+        double m = Math.Round(t.Slope, 2), b = Math.Round(t.Intercept, 2);
+        if (m == 0) return "y = " + Number(b);
+        string slope = m == 1 ? "" : m == -1 ? "−" : Number(m);
+        return $"y = {slope}x" + (b == 0 ? "" : (b > 0 ? " + " : " − ") + Number(Math.Abs(b)));
     }
 
     private static Color ColorOf(int row) => Colors[row % Colors.Length];
@@ -147,12 +216,15 @@ internal static class GraphRenderer
         return rounded.ToString("0." + new string('#', digits), CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
     }
 
-    private static void Text(CanvasDrawingSession s, string text, float x, float y, float size, Color color, bool center, bool halo = false)
+    /// <param name="flip">Chữ vượt mép <c>Limit</c> thì đặt sang trái, kết thúc ở <c>End</c>: số bị cắt đuôi là số sai.</param>
+    private static void Text(CanvasDrawingSession s, string text, float x, float y, float size, Color color, bool center, bool halo = false,
+        (float End, float Limit)? flip = null)
     {
         var format = Format(size);
         using var layout = new CanvasTextLayout(s, text, format, 0, 0);
         var b = layout.LayoutBounds;
         float left = center ? x - (float)b.Width / 2 : x;
+        if (flip is { } f && left + b.Width > f.Limit) left = f.End - (float)b.Width;
         if (halo)
             s.FillRoundedRectangle(new Rect(left - size * 0.25, y, b.Width + size * 0.5, b.Height), size * 0.25f, size * 0.25f, Halo);
         s.DrawTextLayout(layout, left, y, color);

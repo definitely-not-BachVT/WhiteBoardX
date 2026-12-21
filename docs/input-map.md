@@ -55,7 +55,7 @@
 | :--------------------------- | :------ | :-------------- |
 | Nhận diện công thức (region) | `R`     | có: kéo khung quanh chữ viết tay; `Enter` nhận gợi ý, `Esc` bỏ |
 | Giải công thức đang chọn     | `S`     | có (phương trình, hệ phương trình); kết quả hiện dưới công thức |
-| Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hệ x, y; thanh kéo tham số) |
+| Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hàm từng khúc, hệ x, y; thanh kéo tham số). Thanh nổi của đồ thị: Thêm hàm (tối đa 4 hàm), Tiếp tuyến tại x₀, Tô miền và diện tích, Bỏ phần thêm |
 | Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức theo x); `Ctrl+B` vẫn là danh sách board |
 | Chèn khối 3D (preset)        | `K`     | có (menu khối có sẵn); khối đang chọn: `← → ↑ ↓` xoay 15°, kéo tay nắm xanh để xoay tự do |
 

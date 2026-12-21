@@ -14,6 +14,7 @@ public class PasteTextTests
     [InlineData("2x + 3 = 7", "2x + 3 = 7")]
     [InlineData("3 * 4 >= 5", @"3 \cdot 4 \ge 5")]
     [InlineData("  x_1 + x_2  ", "x_1 + x_2")]
+    [InlineData("y=\\begin{cases}1 & \\text{nếu } x<0\\\\ 2 & \\text{nếu } x\\ge 0\\end{cases}", "y=\\begin{cases}1 & \\text{nếu } x<0\\\\ 2 & \\text{nếu } x\\ge 0\\end{cases}")]
     [InlineData("y=\\begin{cases}x+1 & x<0\\\\ x^2 & x\\ge 0\\end{cases}", "y=\\begin{cases}x+1 & x<0\\\\ x^2 & x\\ge 0\\end{cases}")]
     [InlineData("x^2\r\ny=1", null)] // nhiều dòng không phải môi trường LaTeX: là chữ
     public void Formula(string text, string? expected)

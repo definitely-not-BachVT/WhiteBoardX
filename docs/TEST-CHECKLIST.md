@@ -62,7 +62,7 @@ Tạo gói: `powershell -ExecutionPolicy Bypass -File tools\package.ps1` → `di
 | 20 | Trên máy chưa cài Python và .NET: giải nén, mở `WhiteBoardX.exe`, nhận diện (R), giải (S), đồ thị (G), bảng biến thiên (B) | Đạt trên máy đóng gói khi vô hiệu `PYTHONHOME`/`PATH` (tự động 14/12). **Chưa thử máy khác** |
 
 ## Đã biết, không cần báo lại
-Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa thức bậc 3/4; `dy/dx` giải sai ý; web chưa có AI, Select.
+Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Select.
 
 ## H. Tương tác trong khung đồ thị
 
@@ -96,3 +96,12 @@ Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa th�
 | 30 | Viết và tẩy lên ảnh bằng bút; chấm một dấu chấm trên ảnh; xuất PNG phải giống màn hình | Đạt (tự động 22/12); chưa thử bút thật |
 | 31 | Khoá làm nền: khoanh, kéo không dời ảnh; chạm ảnh (công cụ V) hiện nút Mở khoá; đổi cỡ, xoá, Ctrl+Z; đóng mở lại bảng vẫn còn ảnh | Đạt phần logic (tự động 22/12) |
 | 32 | File hỏng, clipboard trống: có thông báo, bảng không đổi; xoá bảng thì ảnh của bảng đó mất, bảng khác còn | Đạt (tự động 22/12) |
+
+## L. Đồ thị cho minh hoạ (M3)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 33 | G với `\log_2 x`, `2^x`, đa thức bậc 3/4, hàm từng khúc (`cases` có điều kiện): dáng đường cong, chấm đặc/rỗng, công thức hiện hai cột | Đạt (tự động 22/12) |
+| 34 | Thêm hàm có tham số, tiếp tuyến tại `1,5`, tô miền; kéo thanh tham số; bấm G lại trên công thức gốc; đóng mở lại; Bỏ phần thêm; Ctrl+Z | Đạt (tự động 22/12); chưa thử bằng bút |
+| 35 | Nhập sai (chữ, a > b, đường tròn, hệ nhiều dòng): báo lỗi, chữ đã gõ không mất | Đạt (tự động 22/12) |
+| 36 | Nhận diện chữ viết tay của `log_2 x` và hàm từng khúc rồi bấm G | **Chưa thử** |

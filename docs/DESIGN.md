@@ -101,6 +101,15 @@ File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
 - Ảnh luôn vẽ **dưới** lớp mực và xét chạm sau cùng; chạm bút lên ảnh là viết. `locked`: khoanh chọn, kéo và đổi cỡ bỏ qua ảnh, vật mới được phép đặt đè lên.
 - Gỡ ảnh khỏi bảng không xoá file (hoàn tác cần); xoá bảng thì xoá cả thư mục ảnh. Web client chưa vẽ kiểu này.
 
+### 2.4 Object `graph2d`: phần thêm khi dạy
+
+Các khoá thêm trong `props.graph`, thiếu thì như bản cũ (bảng cũ mở bình thường):
+
+- `curves[].from`, `to`, `fromOpen`, `toOpen`: miền của một khúc; các khúc của một hàm cùng `row`. Chấm đặc, chấm rỗng suy ra từ đây, không lưu.
+- `names[row]`: LaTeX của từng hàm cho chú thích. `ownRows`: số dòng đầu đến từ công thức gốc; bấm G lại chỉ thay các dòng này.
+- `tangents: [{row, x0}]`, `fills: [{row, other, a, b}]` (`other` thiếu = trục Ox). Hệ số góc và diện tích **tính lại khi vẽ** (theo tham số đang kéo), không lưu. Diện tích là tích phân số của |f − g| nên hiện dấu ≈.
+- Giới hạn: 4 hàm, 4 tham số, 8 tiếp tuyến và miền tô cho một đồ thị.
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

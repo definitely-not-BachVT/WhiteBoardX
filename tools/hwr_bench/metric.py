@@ -10,7 +10,7 @@ UNICODE = {"×": r"\times ", "·": r"\cdot ", "÷": r"\div ", "−": "-"}
 COMMANDS = {r"\times": "*", r"\cdot": "*", r"\ast": "*", r"\div": "/", r"\wedge": "^",
             r"\frac": "frac", r"\dfrac": "frac", r"\tfrac": "frac", r"\sqrt": "sqrt"}
 # Chỉ khi parse(funcs=True) (vẽ đồ thị): hàm, hằng số và trị tuyệt đối. Bench và solver không bật.
-FUNC_COMMANDS = {r"\sin": "sin", r"\cos": "cos", r"\tan": "tan", r"\cot": "cot", r"\ln": "ln", r"\log": "log",
+FUNC_COMMANDS = {r"\sin": "sin", r"\cos": "cos", r"\tan": "tan", r"\cot": "cot", r"\ln": "ln", r"\log": "log", r"\lg": "log",
                  r"\exp": "exp"}
 ABS_COMMANDS = {r"\lvert", r"\rvert", r"\vert", r"\mid"}
 # Số: gộp "3 9 , 8" và "39{,}8". shortcut: "x^2 3" cũng bị gộp; model luôn bọc {} cho mũ.
@@ -65,6 +65,8 @@ def _clean(s):
 
 def _tokens(s, funcs=False):
     out = []
+    if funcs:  # \log_2 8: tách cơ số ra, nếu không "2 8" bị gộp thành 28
+        s = re.sub(r"_\s*([0-9a-zA-Z])", r"_{\1}", s)
     for m in TOKEN.finditer(_clean(s)):
         kind, text = m.lastgroup, m.group()
         if kind == "num":
@@ -81,6 +83,8 @@ def _tokens(s, funcs=False):
             out.append("|")
         elif kind == "ch" and text.isascii() and text.isalpha():
             out.append(("var", text))
+        elif funcs and text == "_":
+            out.append("_")
         elif kind == "ch" and text in "+-*/^=(){}[]:":
             out.append("/" if text == ":" else text)
         else:
@@ -168,11 +172,14 @@ class _Parser:
     def atom(self):
         token = self.next()
         if isinstance(token, tuple) and token[0] == "fn":
-            power = None
+            power = base = None
+            if token[1] == "log" and self.peek() == "_":  # \log_{a} x
+                self.next()
+                base = self.atom()
             if self.peek() == "^":  # \sin^2 x
                 self.next()
                 power = self.atom()
-            node = ("fn", token[1], self.argument())
+            node = ("fn", token[1], self.argument()) + (() if base is None else (base,))
             return node if power is None else ("pow", node, power)
         if isinstance(token, tuple):
             return token

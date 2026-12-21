@@ -113,7 +113,10 @@ class _Builder:
         if kind == "fn":
             arg = self.build(node[2])
             if node[1] == "log":  # lớp 12 ở VN: log là cơ số 10, ln là cơ số e
-                return sp.log(arg) / sp.log(10)
+                base = self.build(node[3]) if len(node) > 3 else sp.Integer(10)
+                if base.is_number and (base.is_positive is not True or base == 1):
+                    raise _Fail("undefined", "logarithm base")
+                return sp.log(arg) / sp.log(base)
             return {"sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "cot": sp.cot, "ln": sp.log, "exp": sp.exp}[node[1]](arg)
         if kind == "abs":
             return sp.Abs(self.build(node[1]))
@@ -459,10 +462,90 @@ def _curves(F, x, y, row, count):
     return [{"row": row, "y": _tree(branch, count)} for branch in branches]
 
 
+# Hàm từng khúc: y = \begin{cases} biểu thức & điều kiện \\ … \end{cases}
+_PIECEWISE = re.compile(r"\s*(?:\\\[|\$\$?)?\s*(?:y|[a-zA-Z]\s*(?:\\left\s*)?\(\s*x\s*(?:\\right\s*)?\))\s*="
+                        r"\s*\\begin\{cases\}((?:(?!\\begin|\\end).)*)\\end\{cases\}\s*(?:\\\]|\$\$?)?\s*[.,]?\s*", re.S)
+_BRACED_ARRAY = re.compile(r"\\left\s*\\(?:\{|lbrace)\s*\\begin\{(array|matrix|aligned)\}(?:\s*\{[lcr| ]*\})?(.*?)\\end\{\1\}\s*\\right\s*\.", re.S)
+_WHEN = re.compile(r"\\(?:text|mathrm|mbox)\s*\{\s*(?:khi|nếu|với|if|for|when)?\s*\}|\b(?:khi|nếu|với|if|for|when)\b")
+_RELATION = re.compile(r"(\\(?:leqslant|geqslant|leq|geq|neq|le|ge|ne|lt|gt)(?![a-zA-Z])|[<>=≤≥≠])")
+_RELATIONS = {"leqslant": "<=", "leq": "<=", "le": "<=", "≤": "<=", "geqslant": ">=", "geq": ">=", "ge": ">=",
+              "≥": ">=", "neq": "!=", "ne": "!=", "≠": "!=", "lt": "<", "gt": ">"}
+
+
+def _domains(condition):
+    """"0 \\le x < 2" -> [(from, to, from hở, to hở)]; None là vô cực. x ≠ a cho hai khoảng, x = a cho một điểm."""
+    parts = _RELATION.split(condition)
+    if len(parts) not in (3, 5):
+        raise _Fail("unsupported", "piecewise condition")
+    x = sp.Symbol("x", real=True)
+    sides = []
+    for part in parts[::2]:
+        value = _read(part, _Builder(), funcs=True)
+        if len(value) != 1 or not (value[0] == x or value[0].is_number):
+            raise _Fail("unsupported", "piecewise condition")
+        sides.append(value[0])
+    lo, hi, lo_open, hi_open = None, None, False, False
+    for left, sign, right in zip(sides, parts[1::2], sides[1:]):
+        sign = _RELATIONS.get(sign.lstrip("\\"), sign)
+        if (left == x) == (right == x):
+            raise _Fail("unsupported", "piecewise condition")
+        if right == x:  # a < x -> x > a
+            left, right = right, left
+            sign = sign.translate(str.maketrans("<>", "><"))
+        at = float(_numeric(right))
+        if sign in ("=", "!="):
+            if len(sides) != 2:
+                raise _Fail("unsupported", "piecewise condition")
+            return [(at, at, False, False)] if sign == "=" else [(None, at, False, True), (at, None, True, False)]
+        if sign[0] == "<":
+            if hi is not None:
+                raise _Fail("unsupported", "piecewise condition")
+            hi, hi_open = at, sign == "<"
+        else:
+            if lo is not None:
+                raise _Fail("unsupported", "piecewise condition")
+            lo, lo_open = at, sign == ">"
+    if lo is not None and hi is not None and (lo > hi or lo == hi and (lo_open or hi_open)):
+        raise _Fail("undefined", "empty interval")
+    return [(lo, hi, lo_open, hi_open)]
+
+
+def _piecewise(body):
+    x, e = sp.Symbol("x", real=True), sp.Symbol("e", real=True)
+    curves, names, count = [], set(), [0]
+    rows = [row for row in body.split(r"\\") if row.strip()]
+    if not 1 <= len(rows) <= 6:
+        raise _Fail("unsupported", "number of pieces")
+    for row in rows:
+        formula, sep, condition = row.partition("&")
+        if not sep:  # "x^2 khi x > 0" viết liền
+            formula, condition = (_WHEN.split(row, maxsplit=1) + [""])[:2]
+        builder = _Builder()
+        sides = _read(formula.strip().rstrip(",;"), builder, funcs=True)
+        if len(sides) != 1 or sides[0] is None or "y" in builder.names:
+            raise _Fail("unsupported", "every piece must be an expression in x")
+        names |= builder.names - {"e"}
+        tree = _tree(sides[0].subs(e, sp.E), count)
+        for lo, hi, lo_open, hi_open in _domains(_WHEN.sub(" ", condition.replace("&", " ")).strip().rstrip(".,;")):
+            curve = {"row": 0, "y": tree}
+            if lo is not None:
+                curve |= {"from": lo, "fromOpen": lo_open}
+            if hi is not None:
+                curve |= {"to": hi, "toOpen": hi_open}
+            curves.append(curve)
+    params = sorted(names - {"x"})
+    if len(params) > MAX_PARAMS:
+        raise _Fail("unsupported", "too many parameters")
+    return {"curves": curves, "params": params, "points": []}
+
+
 def _graph(latex):
     if len(latex) > MAX_INPUT:
         raise _Fail("unsupported", "too long")
     latex = fix(latex)
+    pieces = _PIECEWISE.fullmatch(_BRACED_ARRAY.sub(r"\\begin{cases}\2\\end{cases}", latex))
+    if pieces:
+        return _piecewise(pieces[1])
     system = _SYSTEM.fullmatch(latex)
     rows = [row for row in system[1].split(r"\\") if row.strip()] if system else [latex]
     if not 1 <= len(rows) <= MAX_SYSTEM:
@@ -867,9 +950,21 @@ GRAPHS = [
     (r"y=2\pi x", [], 1, [(1, {}, [2 * math.pi])], []),
     (r"y=\tan x", [], 1, [(math.pi / 4, {}, [1])], []),
     ("y=2", [], 1, [(5, {}, [2])], []),
+    (r"y=\log_2 x", [], 1, [(8, {}, [3])], []),
+    (r"y=\log_{\frac{1}{2}}(x+1)", [], 1, [(3, {}, [-2])], []),
+    (r"y=\log_a x", ["a"], 1, [(9, {"a": 3}, [2])], []),
+    (r"y=2\log_{3}^{2}x+1", [], 1, [(9, {}, [9])], []),
     (r"\begin{cases}x+y=5\\ x-y=1\end{cases}", [], 2, [(0, {}, [5, -1])], [[3, 2]]),
     (r"\begin{cases}x^2+y^2=25\\ x-y=1\end{cases}", [], 3, [(0, {}, [-5, 5, -1])], [[-3, -4], [4, 3]]),
     (r"\begin{cases}y=\sin x\\ y=0\end{cases}", [], 2, [(0, {}, [0, 0])], []),  # giải không được: không có giao điểm
+]
+
+PIECEWISE = [  # (đầu vào, [(from, to, from hở, to hở)])
+    (r"y=\begin{cases}x^2&x\ge 0\\ -x&x<0\end{cases}", [(0, None, False, False), (None, 0, False, True)]),
+    (r"$f(x)=\begin{cases}x^2+1, & \text{khi } x\geq 1\\ ax & \text{nếu } x<1\end{cases}$", [(1, None, False, False), (None, 1, False, True)]),
+    (r"y=\left\{\begin{array}{ll}x&0\leqslant x<\frac{5}{2}\\ 2&x=3\end{array}\right.", [(0, 2.5, False, True), (3, 3, False, False)]),
+    (r"y=\begin{cases}\frac{\sin x}{x}&x\ne 0\\ 1&x=0\end{cases}", [(None, 0, False, True), (0, None, True, False), (0, 0, False, False)]),
+    (r"y=\begin{cases}1 khi x>-1\\ 0 khi -1 \ge x\end{cases}", [(-1, None, True, False), (None, -1, False, False)]),
 ]
 
 GRAPH_ERRORS = [
@@ -877,6 +972,9 @@ GRAPH_ERRORS = [
     (r"\sin y=x", "unsupported"), ("y=a+b+c+d+f", "unsupported"), (r"y=\int x", "unsupported"),
     (r"\begin{cases}y=ax\\ y=1\end{cases}", "unsupported"), (r"\begin{cases}a+b=1\\ a-b=0\end{cases}", "unsupported"),
     (r"\begin{cases}y^3=x\\ y=1\end{cases}", "unsupported"), ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"),
+    (r"y=\log_1 x", "undefined"), (r"y=\log_{-2} x", "undefined"), (r"y=\sin_2 x", "unsupported"),
+    (r"y=\begin{cases}x&x+1>0\\ 1&x<0\end{cases}", "unsupported"), (r"y=\begin{cases}x\\ 1&x<0\end{cases}", "unsupported"),
+    (r"y=\begin{cases}x&2<x<1\end{cases}", "undefined"), (r"y=\begin{cases}x&0<x>1\end{cases}", "unsupported"),
 ]
 
 
@@ -939,6 +1037,10 @@ def _graph_check():
             math.isclose(a, b, abs_tol=1e-9) for p, q in zip(got["points"], points) for a, b in zip(p, q)), (latex, got)
     vertical = graph(r"\begin{cases}x=2\\ y=x^2\end{cases}")
     assert vertical["curves"][0] == {"row": 0, "x": 2.0} and vertical["points"] == [[2.0, 4.0]], vertical
+    for latex, want in PIECEWISE:
+        got = graph(latex)
+        assert "error" not in got and [(c.get("from"), c.get("to"), c.get("fromOpen", False), c.get("toOpen", False))
+                                       for c in got["curves"]] == want, (latex, got)
     for latex, code in GRAPH_ERRORS:
         got = graph(latex)
         assert got.get("error", ("",))[0] == code, (latex, got, code)
@@ -965,7 +1067,7 @@ def _self_check():
         assert worker.table("y=x^2")["signs"] == ["-", "+"]
     finally:
         worker.close()
-    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1} graph, "
+    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1 + len(PIECEWISE)} graph, "
           f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, worker OK")
 
 

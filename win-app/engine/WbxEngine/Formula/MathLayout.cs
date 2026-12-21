@@ -195,7 +195,9 @@ public static class MathLayout
         /// <summary>Các dòng canh trái, cách đều; tâm khối nằm trên trục toán để ngoặc kéo dọc cân đối.</summary>
         private MathBox LinesBox(Lines l, double size)
         {
-            var rows = l.Rows.Select(r => Box(r, size)).ToList();
+            var cells = l.Rows.Select(r => r is Cells c ? (Left: Box(c.Left, size), Right: Box(c.Right, size)) : (Left: Box(r, size), Right: null)).ToList();
+            double column = cells.Where(c => c.Right is not null).Select(c => c.Left.Width).DefaultIfEmpty(0).Max() + size; // cột điều kiện thẳng hàng
+            var rows = cells.Select(c => c.Right is null ? c.Left : Place(column + c.Right.Width, [(c.Left, 0, 0), (c.Right, column, 0)])).ToList();
             double gap = 0.35 * size, y = 0, width = rows.Max(r => r.Width), top = 0, bottom = 0, desc0 = 0;
             var baselines = new List<double>();
             for (int i = 0; i < rows.Count; i++)

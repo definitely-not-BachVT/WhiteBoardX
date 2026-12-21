@@ -17,6 +17,9 @@ public sealed record Space(double Em) : Node;
 /// <summary>Các dòng xếp dọc, canh trái (thân của egin{cases}).</summary>
 public sealed record Lines(IReadOnlyList<Node> Rows) : Node;
 
+/// <summary>Một dòng của cases có hai cột (biểu thức & điều kiện), chỉ nằm trong <see cref="Lines"/>.</summary>
+public sealed record Cells(Node Left, Node Right) : Node;
+
 /// <summary>
 /// Parser cho tập con LaTeX mà model nhận diện xuất ra. Gặp thứ ngoài tập (môi trường, lệnh lạ, ngoặc lệch)
 /// thì trả null để hiển thị nguyên chuỗi — không đoán.
@@ -102,19 +105,25 @@ public static class LatexParser
         }
 
         /// <summary>Dãy nguyên tử tới '}', "\right" hoặc ký tự <paramref name="stop"/>.</summary>
-        public Node Row(int depth, char stop = '\0')
+        public Node Row(int depth, char stop = '\0', bool cells = false)
         {
             if (depth > MaxDepth) throw new Unsupported();
+            Node? left = null; // cột đầu, khi đã gặp '&' ngăn cột
             var items = new List<Node>();
             while (!AtEnd && s[_i] != '}' && s[_i] != stop && PeekCommand()?.Name is not ("right" or "\\" or "end"))
             {
                 char c = s[_i];
                 if (c == '&' && _cases > 0)
                 {
-                    // Như solver: '&' chỉ bỏ được khi đứng đầu dòng hoặc sát '='; chỗ khác là cột/điều kiện → chuỗi thô.
+                    // '&' đứng đầu dòng hoặc sát '=' chỉ để căn lề; chỗ khác ngăn biểu thức với điều kiện (hàm từng khúc).
                     _i++;
                     bool nextEq = !AtEnd && s[_i] == '=', afterEq = items.Count > 0 && items[^1] is Symbol { Text: "=" };
-                    if (items.Count > 0 && !nextEq && !afterEq) throw new Unsupported();
+                    if (items.Count > 0 && !nextEq && !afterEq)
+                    {
+                        if (!cells || left is not null) throw new Unsupported();
+                        left = new Row(items);
+                        items = [];
+                    }
                 }
                 else if (c is '^' or '_')
                 {
@@ -128,7 +137,8 @@ public static class LatexParser
                 }
                 else if (Next(depth) is { } node) items.Add(node);
             }
-            return items.Count == 1 ? items[0] : new Row(items);
+            Node row = items.Count == 1 ? items[0] : new Row(items);
+            return left is null ? row : new Cells(left, row);
         }
 
         /// <summary>Đối số của lệnh: một nhóm {…} hoặc đúng một nguyên tử.</summary>
@@ -207,7 +217,7 @@ public static class LatexParser
                     var rows = new List<Node>();
                     while (true)
                     {
-                        var line = Row(depth + 1);
+                        var line = Row(depth + 1, cells: true);
                         if (line is not Row { Items.Count: 0 }) rows.Add(line);
                         if (PeekCommand() is not { } sep) throw new Unsupported();
                         _i += sep.Length;

@@ -55,10 +55,11 @@ public static class GraphObject
         try
         {
             var p = JsonSerializer.SerializeToElement(obj.Props).Deserialize<GraphProps>(Camel);
-            bool ok = p is { Graph: { Curves: not null, Params: not null, Points: not null, Values: not null } }
+            bool ok = p is { Graph: { Curves: not null, Params: not null, Points: not null, Values: not null, Names: not null, Tangents: not null, Fills: not null } }
                 && double.IsFinite(p.X) && double.IsFinite(p.Y)
                 && p.Width is > 0 and <= MaxSide && p.Height is > 0 and <= MaxSide
-                && p.Graph.Curves.All(c => c is not null) && p.Graph.Points.All(q => q is not null);
+                && p.Graph.Curves.All(c => c is not null) && p.Graph.Points.All(q => q is not null)
+                && p.Graph.Names.All(n => n is not null) && p.Graph.Tangents.All(t => t is not null) && p.Graph.Fills.All(f => f is not null);
             return ok ? p : null;
         }
         catch (JsonException) { return null; }
