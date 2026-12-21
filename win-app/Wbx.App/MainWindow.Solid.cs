@@ -114,6 +114,7 @@ public sealed partial class MainWindow
             .Select(o => (o.dx, o.dy, r: new Rect2(box.X0 + o.dx, box.Y0 + o.dy, box.X1 + o.dx, box.Y1 + o.dy)))
             .Where(o => o.r.X0 >= view.X0 && o.r.Y0 >= view.Y0 && o.r.X1 <= view.X1 && o.r.Y1 <= view.Y1)
             .Select(o => (o.dx, o.dy, overlap: taken.Sum(t => Overlap(t, o.r))))
+            .DefaultIfEmpty() // không ô nào lọt màn hình (vật lớn hơn màn): MinBy trên rỗng sẽ ném lỗi
             .MinBy(o => o.overlap); // MinBy giữ chỗ đầu tiên khi bằng nhau: thứ tự gần trước vẫn đúng
         return (free.dx, free.dy); // không ô nào lọt màn hình → (0, 0) = giữa
     }
