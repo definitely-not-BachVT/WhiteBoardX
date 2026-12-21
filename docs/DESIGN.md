@@ -76,6 +76,18 @@ File board = 1 JSON (format chung, dễ diff/đồng bộ sau này):
 - `points`: chia đoạn từ điểm `a` tới `b` theo `t` ∈ [0, 1]; chỉ số chung = đỉnh rồi điểm dựng, điểm chỉ trỏ tới đỉnh và điểm đứng trước nó. `segments` nối hai điểm (nét đứt khi không nằm trên mặt thấy được); `sections` là mặt phẳng qua ba điểm cắt khối thành đa giác (`WbxEngine/Solid/SolidConstruct.cs`). Khối tròn xoay chưa có phần dựng thêm.
 - `SolidObject.Read` từ chối props sai (NaN, ngoài khoảng, chỉ số sai, số nhãn ≠ số đỉnh); object hỏng thì không vẽ. Giới hạn: 26 điểm, 40 đoạn, 4 thiết diện.
 
+### 2.2. Hộp chữ — object `text` (WinUI, 2026-12-21)
+
+```json
+{ "id": "o9", "type": "text",
+  "props": { "text": "Bài 1. Tìm x\nb) …", "x": 120, "y": 80, "width": 480, "height": 160,
+             "fontSize": 24, "color": "#1F2328" } }
+```
+
+- Tọa độ board; `width` là bề rộng xuống dòng (kéo góc đổi cái này, cỡ chữ giữ nguyên), `height` do app đo khi vẽ và lưu lại để khung chọn không phải đo chữ.
+- Chữ ≤ 5 000 ký tự, xuống dòng `\n`, font Segoe UI. `$…$` giữa câu giữ nguyên là chữ, không dựng công thức.
+- File sửa tay sai (chữ trống, số không hữu hạn, màu không phải `#RRGGBB`) bị bỏ qua khi vẽ, không chặn mở bảng. Web client chưa vẽ kiểu này (giữ nguyên trong file).
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

@@ -76,6 +76,14 @@ Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa th�
 | # | Thử | Kết quả |
 |:-|:-|:-|
 | 23 | Dán công thức thật từ Word, PDF, trang web (Ctrl+V): `$…$`, `\(…\)`, `y=x^2-3x+1`; công thức hiện ở giữa màn, được chọn sẵn; bấm G, B, S dùng được | Đạt phần logic (tự động 21/12, clipboard giả lập); chưa thử dán từ ứng dụng thật |
-| 24 | Dán chữ thường (đề bài), clipboard trống, công thức quá 500 ký tự: có thông báo, bảng không đổi | Đạt (tự động 21/12) |
+| 24 | Clipboard trống, công thức quá 500 ký tự, chữ quá 5 000 ký tự: có thông báo, bảng không đổi | Đạt (tự động 21/12) |
 | 25 | Phím T và menu Thêm › Gõ công thức: thẻ trống, xem trước khi gõ, Enter lưu, lưu trống báo lỗi tại chỗ; Ctrl+Z gỡ công thức vừa đặt; dán nhiều lần không đè nhau | Đạt phần logic (tự động 21/12: thẻ, xem trước, lưu, lưu trống, không đè). **Chưa thử:** Ctrl+Z, bàn phím thật |
 
+
+## J. Hộp chữ (M1b)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 26 | Dán đề bài nhiều dòng tiếng Việt (Ctrl+V) từ Word, PDF, web: thành hộp chữ ở giữa màn, giữ xuống dòng, được chọn sẵn; đoạn dài hơn chỗ trống thì đặt dưới mọi thứ đã có và màn cuộn tới | Đạt phần logic (tự động 21/12, clipboard giả lập); chưa thử dán từ ứng dụng thật |
+| 27 | Phím X và menu Thêm › Thêm chữ: thẻ nhiều dòng, Ctrl+Enter lưu, lưu trống báo lỗi tại chỗ; chạm đúp hộp chữ để sửa; Chữ −/+ đổi cỡ, kéo góc đổi bề rộng; vật bên dưới tự dời xuống, không đè | Đạt phần logic (tự động 21/12). **Chưa thử:** chạm đúp, kéo góc bằng chuột/bút thật, Ctrl+Enter bằng bàn phím thật |
+| 28 | Xuất PNG có hộp chữ; Xoá rồi Ctrl+Z; đóng mở lại bảng vẫn còn hộp chữ | Xuất PNG (xem ảnh có hộp chữ), xoá, hoàn tác đạt (tự động 21/12); chưa kiểm mở lại bảng sau khi đóng |
