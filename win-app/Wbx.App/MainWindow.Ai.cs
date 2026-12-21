@@ -453,12 +453,17 @@ public sealed partial class MainWindow
     private void RenderPickBar(BoardSelection pick)
     {
         int count = pick.Picks.Sum(p => p.Taken.Count) + pick.ObjectIds.Count;
-        var tag = string.Join('|', "pick", L.Vi, count);
+        var tag = string.Join('|', "pick", L.Vi, count, pick.Picks.Count > 0, InkPick() is not null);
         bool changed = _objectBar.Tag as string != tag;
         if (changed)
         {
             _objectBar.Tag = tag;
-            _objectBar.Child = Row(CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            var row = Row(CardButton(L.T("copyBtn"), CopySelection, tip: L.T("copyCmd") + " · Ctrl+C"),
+                CardButton(L.T("duplicateBtn"), DuplicateSelection, tip: L.T("duplicateBtn") + " · Ctrl+D"));
+            if (pick.Picks.Count > 0) row.Children.Add(CardButton(L.T("restyleBtn"), () => ToggleStyleFlyout(animate: true), tip: L.T("restyle") + " · M"));
+            if (InkPick() is not null) AddResizeButtons(row, "inkSize");
+            row.Children.Add(CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+            _objectBar.Child = row;
             AutomationProperties.SetName(_objectBar, L.T("pickName", count));
         }
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
