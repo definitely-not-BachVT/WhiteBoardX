@@ -151,7 +151,9 @@ public sealed partial class MainWindow
     // ---------------- Cụm ‹ 2/5 › + ----------------
 
     private Button _prevPage = null!, _nextPage = null!, _pageBtn = null!, _addPage = null!;
-    private TextBlock _pageLabel = null!;
+    private TextBlock _pageLabel = null!, _presentLabel = null!;
+    private Button _presentPrev = null!, _presentNext = null!;
+    private StackPanel _presentNav = null!; // ‹ 2/5 › trên thanh công cụ, chỉ khi trình chiếu bảng nhiều trang: bút, cảm ứng không có PageUp/PageDown
     private Border _pagesFlyout = null!;
 
     private Border BuildPageNav()
@@ -169,8 +171,23 @@ public sealed partial class MainWindow
         _pageBtn = Ui.Btn(_pageLabel, 0, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
         _pageBtn.MinWidth = 52;
         _pageBtn.Click += (_, _) => TogglePageList();
+        _presentPrev = ChromeButton(Ui.Icon(Ico.Left, 24, Tok.ChromeText));
+        _presentNext = ChromeButton(Ui.Icon(Ico.Right, 24, Tok.ChromeText));
+        _presentPrev.Click += (_, _) => GoToPage(PageIndex - 1);
+        _presentNext.Click += (_, _) => GoToPage(PageIndex + 1);
+        _presentLabel = Ui.Text("", 14, Tok.ChromeText, font: Tok.Mono);
+        _presentLabel.VerticalAlignment = VerticalAlignment.Center;
+        _presentLabel.TextAlignment = TextAlignment.Center;
+        _presentLabel.MinWidth = 40; // số trang đổi không xô lệch nút
+        _presentNav = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 2,
+            Children = { _presentPrev, _presentLabel, _presentNext, Ui.Separator() },
+        };
         Loc(() =>
         {
+            Tip(_presentPrev, L.T("prevPage") + " · PageUp");
+            Tip(_presentNext, L.T("nextPage") + " · PageDown");
             Tip(_prevPage, L.T("prevPage") + " · PageUp");
             Tip(_nextPage, L.T("nextPage") + " · PageDown");
             Tip(_addPage, L.T("addPage"));
@@ -186,9 +203,14 @@ public sealed partial class MainWindow
     private void UpdatePageNav()
     {
         int count = Math.Max(1, _pages.Count);
-        _pageLabel.Text = $"{PageIndex + 1}/{count}";
+        _presentNav.Visibility = _presenting && count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        _pageLabel.Text = _presentLabel.Text = $"{PageIndex + 1}/{count}";
         Tip(_pageBtn, L.T("pageOf", PageIndex + 1, count) + " · " + L.T("pageList"));
-        foreach (var (b, can) in new[] { (_prevPage, PageIndex > 0), (_nextPage, PageIndex < count - 1) })
+        foreach (var (b, can) in new[]
+        {
+            (_prevPage, PageIndex > 0), (_presentPrev, PageIndex > 0),
+            (_nextPage, PageIndex < count - 1), (_presentNext, PageIndex < count - 1),
+        })
         {
             b.IsEnabled = can;
             b.Opacity = can ? 1 : 0.38;

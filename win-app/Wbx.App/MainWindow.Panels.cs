@@ -673,6 +673,7 @@ public sealed partial class MainWindow
         _redoBtn.Visibility = full;
         _moreBtn.Visibility = full;
         _exitBtn.Visibility = _presenting ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePageNav();
 
         if (_presenting)
         {

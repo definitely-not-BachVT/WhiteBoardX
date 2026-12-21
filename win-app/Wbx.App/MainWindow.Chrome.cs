@@ -389,6 +389,7 @@ public sealed partial class MainWindow
         bar.Children.Add(_moreBtn);
 
         // Chỉ hiện khi trình chiếu (design P0 #7).
+        bar.Children.Add(_presentNav);
         _exitBtn = ChromeButton(Ui.Icon(Ico.ExitFullscreen, 24, Tok.ChromeText));
         _exitBtn.Visibility = Visibility.Collapsed;
         _exitBtn.Click += (_, _) => TogglePresentation();

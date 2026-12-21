@@ -134,3 +134,4 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 48 | Đóng app, mở lại: đủ trang, đúng thứ tự | Đạt (tự động 22/12, hai tiến trình nối tiếp, đóng khi chưa kịp tự lưu) |
 | 49 | Ctrl+P: đủ mọi trang, trang trống bỏ qua | Đạt (tự động 22/12) |
 | 50 | Màn hình phóng 125–150%, cửa sổ nhỏ nhất: thanh trên cùng không tràn | Đạt ở 125% (tự động 22/12); 150% chưa thử |
+| 51 | Trình chiếu bảng nhiều trang: nút `‹` `›` trên thanh công cụ, bấm bằng bút và ngón tay | Đạt phần bấm nút (tự động 22/12); chưa thử bút, cảm ứng thật |
