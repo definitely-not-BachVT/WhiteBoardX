@@ -272,15 +272,15 @@ public sealed partial class MainWindow
         _lastTapId = id;
         _lastTapTs = Stopwatch.GetTimestamp();
         _selectedId = id;
-        if (twice) EditSelected();
+        if (!twice) return;
+        if (SelectedGraph() is not null) EnterExplore();
+        else EditSelected();
     }
 
     /// <summary>Khung object đang chọn (công thức, khối 3D, đồ thị), hoặc null.</summary>
-    private Rect2? SelectedBounds() =>
-        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? BoardObjects.Bounds(obj) : null;
+    private Rect2? SelectedBounds() => SelectedObject() is { } obj ? BoardObjects.Bounds(obj) : null;
 
-    private LatexProps? SelectedProps() =>
-        _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? LatexObject.Read(obj) : null;
+    private LatexProps? SelectedProps() => SelectedObject() is { } obj ? LatexObject.Read(obj) : null;
 
     private void EditSelected()
     {
@@ -401,7 +401,9 @@ public sealed partial class MainWindow
 
     private void RenderObjectBar()
     {
+        if (_explore != _selectedId) _explore = null; // chọn thứ khác hoặc bỏ chọn là thoát
         var props = SelectedProps();
+        if (_resize is not null) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
         if (props is null) _selectedId = null;
@@ -422,12 +424,14 @@ public sealed partial class MainWindow
             }
             else
             {
-                _objectBar.Child = Row(
+                var row = Row(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
                     CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
                     CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
+                if (props.Table is not null) AddResizeButtons(row, "tableSize");
+                _objectBar.Child = row;
             }
             // Trình đọc màn hình không đọc được hình vẽ trên bảng: đọc trạng thái, kết quả và đồ thị qua thanh này.
             var name = busy ? L.T("solving") : props.Result is { } result ? L.T("resultName", result) : props.Latex;
@@ -547,6 +551,7 @@ public sealed partial class MainWindow
         {
             if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
             else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
+            ClearOfResizeHandle(_objectBar);
         }
         PlaceToast();
     }
@@ -589,14 +594,39 @@ public sealed partial class MainWindow
         Place(card, x, y, size, r);
     }
 
+    /// <summary>
+    /// Thanh nút của vật đang chọn: trên, dưới, phải rồi trái của vật — chỗ đầu tiên nằm trọn trong canvas, không đè vật,
+    /// thanh công cụ, thanh zoom. Không còn chỗ nào (vật gần kín màn hình) thì mới đè, theo <see cref="Place"/>.
+    /// </summary>
     private void PlaceAbove(FrameworkElement card, Rect2 board)
     {
         var r = ToScreen(board);
         var size = SizeOf(card);
-        double y = r.Y - size.Height - 8;
-        if (y < 8) y = r.Bottom + 8;
-        Place(card, r.X, y, size, r);
+        var blockers = Blockers();
+        (double X, double Y)[] spots =
+            [(r.X, r.Y - size.Height - 8), (r.X, r.Bottom + 8), (r.Right + 8, r.Y), (r.X - size.Width - 8, r.Y)];
+        foreach (var (sx, sy) in spots)
+        {
+            double x = Math.Clamp(sx, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
+            double y = Math.Clamp(sy, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
+            var spot = new Rect(x, y, size.Width, size.Height);
+            if (blockers.Append(r).Any(b => Overlaps(spot, b))) continue;
+            Canvas.SetLeft(card, x);
+            Canvas.SetTop(card, y);
+            return;
+        }
+        Place(card, r.X, r.Y - size.Height - 8, size, r);
     }
+
+    private static bool Overlaps(Rect a, Rect b)
+    {
+        a.Intersect(b);
+        return !a.IsEmpty && a.Width > 0 && a.Height > 0;
+    }
+
+    private List<Rect> Blockers() => new FrameworkElement[] { _toolbar, _zoomBox }
+        .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
+        .Select(e => e.TransformToVisual(_aiLayer).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight))).ToList();
 
     /// <summary>
     /// Trong canvas và không đè thanh công cụ, thanh zoom (che mất nút của thẻ): đè thì lên trên vùng neo,
@@ -606,9 +636,7 @@ public sealed partial class MainWindow
     {
         double ClampY(double v) => Math.Clamp(v, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
         x = Math.Clamp(x, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
-        var blockers = new FrameworkElement[] { _toolbar, _zoomBox }
-            .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
-            .Select(e => e.TransformToVisual(_aiLayer).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight))).ToList();
+        var blockers = Blockers();
         List<Rect> Hit(double top) => blockers.Where(b =>
         {
             var r = new Rect(x, top, size.Width, size.Height);
@@ -652,7 +680,7 @@ public sealed partial class MainWindow
             float radius = (float)(10 / _scale);
             s.FillRoundedRectangle(rect, radius, radius, Tok.C(0x0F1D5BD6));
             if (dash) s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0x731D5BD6), line, dashed);
-            else s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0xFF1D5BD6), line);
+            else s.DrawRoundedRectangle(rect, radius, radius, Tok.C(0xFF1D5BD6), Exploring ? 3 * line : line);
         }
         if (_selStart is not null) Region(_selRect, dash: true);
         if (_rec is not null) Region(_rec.Selection.Bounds.Inflate(10 / _scale), dash: true);

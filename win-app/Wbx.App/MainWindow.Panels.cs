@@ -144,7 +144,13 @@ public sealed partial class MainWindow
         bool room = _canvasHost.ActualWidth - _sidebar.Width >= _toolbar.ActualWidth + 16;
         double inset = _sidebar.Visibility == Visibility.Visible && room ? _sidebar.Width : 0;
         _dock.Margin = new Thickness(inset, 0, 0, 24);
+        // Thanh công cụ canh giữa; hai bên không đủ chỗ thì ẩn ô zoom (thanh trên cùng đã có − 100% +).
+        if (_zoomBox.ActualWidth > 0) _zoomBoxWidth = _zoomBox.ActualWidth;
+        double side = (_canvasHost.ActualWidth - inset - _toolbar.ActualWidth) / 2;
+        _zoomBox.Visibility = side >= _zoomBoxWidth + 16 + 8 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private double _zoomBoxWidth = 240; // cỡ ô zoom lúc còn hiện; ẩn rồi thì ActualWidth = 0
 
     /// <summary>Thanh công cụ trượt theo danh sách bảng thay vì nhảy sang chỗ mới.</summary>
     private void GlideDock(int ms)
@@ -518,7 +524,7 @@ public sealed partial class MainWindow
                 (L.T("recognize"), new[] { "R" }), (L.T("rAccept"), new[] { "Enter" }),
                 (L.T("rSolve"), new[] { "S" }), (L.T("rGraph"), new[] { "G" }),
                 (L.T("rTable"), new[] { "B" }), (L.T("rSolid"), new[] { "K" }),
-                (L.T("rSolidTurn"), new[] { "← → ↑ ↓" }) }),
+                (L.T("rSolidTurn"), new[] { "← → ↑ ↓" }), (L.T("rResize"), new[] { "Shift+← →" }) }),
             (L.T("gSystem"), false, new[] {
                 (L.T("rHelp"), new[] { "F1", "?" }), (L.T("rCloseDlg"), new[] { "Esc" }), (L.T("rQuit"), new[] { "Alt+F4" }) }),
         };

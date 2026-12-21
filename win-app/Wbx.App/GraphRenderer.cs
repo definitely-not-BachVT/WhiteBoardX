@@ -27,11 +27,16 @@ internal static class GraphRenderer
     /// <summary>Giá trị tham số đang kéo (chưa ghi vào board) theo id khối đồ thị.</summary>
     public static readonly Dictionary<string, Dictionary<string, double>> Preview = new();
 
+    /// <summary>Khung nhìn đang dời, phóng (chưa ghi vào board) theo id khối đồ thị.</summary>
+    public static readonly Dictionary<string, double[]> PreviewView = new();
+
     public static Plot? PlotFor(string id, GraphProps p)
     {
         var (graph, area) = (p.Graph, GraphObject.Bounds(p));
-        if (Preview.TryGetValue(id, out var values))
-            graph = new GraphData { Curves = graph.Curves, Params = graph.Params, Points = graph.Points, View = graph.View, Values = values };
+        var values = Preview.GetValueOrDefault(id);
+        var view = PreviewView.GetValueOrDefault(id);
+        if (values is not null || view is not null)
+            graph = new GraphData { Curves = graph.Curves, Params = graph.Params, Points = graph.Points, View = view ?? graph.View, Values = values ?? graph.Values };
         // Vẽ lại mỗi khung hình: chỉ dựng lại khi dữ liệu hoặc tỉ lệ khung đổi.
         string key = JsonSerializer.Serialize(graph) + "|" + area.Width / area.Height;
         if (Plots.TryGetValue(key, out var plot)) return plot;
@@ -67,13 +72,16 @@ internal static class GraphRenderer
         float labelY = Math.Min(axisY + 2 * u, (float)r.Bottom - font * 1.4f);
         // Nhãn sát mép bị khung cắt mất chữ ("−10" thành "10"): bỏ hẳn thay vì hiện sai.
         float edge = 2 * font;
-        foreach (double x in Ticks(v.X0, v.X1, plot.StepX))
+        // Phóng sâu, số dài hơn khoảng cách hai vạch: ghi cách một vạch cho khỏi dính nhau.
+        int widest = Math.Max(Number(v.X0, plot.StepX).Length, Number(v.X1, plot.StepX).Length);
+        double every = widest * 0.6 * font > r.Width * plot.StepX / v.Width * 0.85 ? 2 * plot.StepX : plot.StepX;
+        foreach (double x in Ticks(v.X0, v.X1, every))
             if (Math.Abs(x) > plot.StepX / 2 && X(x) > r.Left + edge && X(x) < r.Right - edge)
-                Text(s, Number(x), X(x), labelY, font, Label, center: true);
+                Text(s, Number(x, plot.StepX), X(x), labelY, font, Label, center: true);
         float labelX = Math.Clamp(axisX + 4 * u, (float)r.Left + 2 * u, (float)r.Right - 6 * font);
         foreach (double y in Ticks(v.Y0, v.Y1, plot.StepY))
             if (Math.Abs(y) > plot.StepY / 2 && Y(y) > r.Top + font && Y(y) < r.Bottom - font)
-                Text(s, Number(y), labelX, Y(y) - font * 0.7f, font, Label, center: false);
+                Text(s, Number(y, plot.StepY), labelX, Y(y) - font * 0.7f, font, Label, center: false);
 
         foreach (var line in plot.Lines)
             foreach (var piece in line.Pieces)
@@ -130,12 +138,13 @@ internal static class GraphRenderer
         for (long k = first; k <= last; k++) yield return k * step;
     }
 
-    /// <summary>Số kiểu Việt như kết quả giải: dấu phẩy thập phân, dấu trừ thật, tối đa 2 chữ số lẻ.</summary>
-    public static string Number(double value)
+    /// <summary>Số kiểu Việt như kết quả giải: dấu phẩy thập phân, dấu trừ thật, tối đa 2 chữ số lẻ (nhiều hơn nếu bước lưới nhỏ).</summary>
+    public static string Number(double value, double step = 1)
     {
-        double rounded = Math.Round(value, 2);
+        int digits = Math.Clamp((int)Math.Ceiling(-Math.Log10(step)), 2, 10);
+        double rounded = Math.Round(value, digits);
         if (rounded == 0) rounded = 0; // bỏ "-0"
-        return rounded.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
+        return rounded.ToString("0." + new string('#', digits), CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
     }
 
     private static void Text(CanvasDrawingSession s, string text, float x, float y, float size, Color color, bool center, bool halo = false)

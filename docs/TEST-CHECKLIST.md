@@ -63,3 +63,10 @@ Tạo gói: `powershell -ExecutionPolicy Bypass -File tools\package.ps1` → `di
 
 ## Đã biết, không cần báo lại
 Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa thức bậc 3/4; `dy/dx` giải sai ý; web chưa có AI, Select.
+
+## H. Tương tác trong khung đồ thị
+
+| # | Thử | Kết quả |
+|:-|:-|:-|
+| 21 | Chạm đúp đồ thị (chuột, bút, ngón tay); kéo để dời trục; lăn chuột; nút + / − / Khung gốc; Esc và chạm ra ngoài để thoát; Ctrl+Z; ngoài chế độ thì kéo vẫn di chuyển khối, lăn vẫn cuộn bảng | Logic đạt (tự động 14/12); kéo, lăn bằng thiết bị thật chưa thử |
+| 22 | Chọn đồ thị, rồi công thức có bảng biến thiên: kéo tay nắm góc dưới-phải; nút Khung/Bảng − +; Shift+mũi tên; Ctrl+Z; bấm B lại và sửa công thức rồi bấm B (cỡ bảng phải giữ) | |

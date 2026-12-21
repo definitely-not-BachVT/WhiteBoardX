@@ -240,18 +240,24 @@ public sealed class InkEngine
         }
     }
 
-    /// <summary>Thay nhiều object cùng Id trong một bước hoàn tác. false nếu thiếu object nào (không đổi gì).</summary>
-    public bool UpdateObjects(IReadOnlyList<ObjectJson> updated)
+    /// <summary>
+    /// Thay nhiều object (và nét, nếu có <paramref name="strokes"/>) cùng Id trong một bước hoàn tác. false nếu thiếu
+    /// object hay nét nào (không đổi gì).
+    /// </summary>
+    public bool UpdateObjects(IReadOnlyList<ObjectJson> updated, IReadOnlyList<Stroke>? strokes = null)
     {
         lock (_gate)
         {
             var byId = updated.ToDictionary(o => o.Id);
-            if (updated.Count == 0 || byId.Keys.Any(id => !Objects.Any(o => o.Id == id))) return false;
-            var strokes = Strokes.Where(s => s != _live).ToArray(); // kết quả AI có thể về lúc đang vẽ: nét dở không vào lịch sử
+            var strokeById = (strokes ?? []).ToDictionary(s => s.Id);
+            var before = Strokes.Where(s => s != _live).ToArray(); // kết quả AI có thể về lúc đang vẽ: nét dở không vào lịch sử
+            if (updated.Count == 0 || byId.Keys.Any(id => !Objects.Any(o => o.Id == id))
+                || strokeById.Keys.Any(id => !before.Any(s => s.Id == id))) return false;
+            var after = before.Select(s => strokeById.GetValueOrDefault(s.Id, s)).ToArray();
             var objects = Objects.Select(o => byId.GetValueOrDefault(o.Id, o)).ToArray();
-            _undo.Push(new EditCmd(strokes, strokes, Objects.ToArray(), objects));
+            _undo.Push(new EditCmd(before, after, Objects.ToArray(), objects));
             _redo.Clear();
-            Restore(strokes, objects);
+            Restore(after, objects);
             return true;
         }
     }
