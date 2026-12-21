@@ -60,7 +60,8 @@ public class FormulaTests
     [InlineData(@"\begin{matrix}a\\ b\end{matrix}")]
     [InlineData(@"\left\{\begin{aligned} & 8x+y=75\end{aligned}\right.")]
     [InlineData(@"\begin{cases}x=1\\ y=2")]
-    [InlineData(@"\begin{cases}x=1 & y\end{cases}")]
+    [InlineData(@"\begin{cases}x=1 & y & z\end{cases}")]
+    [InlineData(@"\begin{cases}\frac{x & y}{2}\end{cases}")]
     [InlineData(@"\begin{cases}\end{cases}")]
     [InlineData(@"\begin{cases}x\end{matrix}")]
     [InlineData(@"x\\y")]
@@ -164,5 +165,14 @@ public class FormulaTests
         Assert.Equal(x.X, y.X, 6);
         Assert.True(y.Baseline > x.Baseline + 40);
         Assert.True(Glyph(box, "{").ScaleY > 1.5);
+    }
+
+    [Fact]
+    public void Cases_ConditionColumnIsAligned()
+    {
+        var box = Layout(@"y=\begin{cases}x^2+1 & a\ge 0\\ 2 & b<0\end{cases}");
+        var a = Glyph(box, Italic(0)); var b = Glyph(box, Italic(1));
+        Assert.Equal(a.X, b.X, 6);
+        Assert.True(a.X > Glyph(box, "1").X + 100);
     }
 }

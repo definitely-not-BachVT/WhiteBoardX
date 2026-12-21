@@ -9,6 +9,27 @@ public sealed class GraphCurve
     public int Row { get; set; }
     public JsonElement? Y { get; set; }
     public double? X { get; set; }
+    /// <summary>Miền của một khúc (hàm từng khúc); null là vô cực. From = To là một điểm lẻ.</summary>
+    public double? From { get; set; }
+    public double? To { get; set; }
+    public bool FromOpen { get; set; }
+    public bool ToOpen { get; set; }
+}
+
+/// <summary>Tiếp tuyến của các nhánh dòng <c>Row</c> tại x = <c>X0</c>.</summary>
+public sealed class GraphTangent
+{
+    public int Row { get; set; }
+    public double X0 { get; set; }
+}
+
+/// <summary>Miền tô giữa dòng <c>Row</c> và dòng <c>Other</c> (null: trục Ox) khi x từ <c>A</c> tới <c>B</c>.</summary>
+public sealed class GraphFill
+{
+    public int Row { get; set; }
+    public int? Other { get; set; }
+    public double A { get; set; }
+    public double B { get; set; }
 }
 
 /// <summary>Đồ thị lưu trong props của công thức (khóa camelCase). Values: vị trí các thanh kéo tham số.</summary>
@@ -20,6 +41,12 @@ public sealed class GraphData
     public Dictionary<string, double> Values { get; set; } = new();
     /// <summary>Khung nhìn [x0, y0, x1, y1] chốt lúc vẽ lần đầu, để kéo tham số không làm khung nhảy; null = tự chọn.</summary>
     public double[]? View { get; set; }
+    /// <summary>LaTeX của từng dòng cho chú thích; thiếu hoặc trống thì chú thích là số dòng.</summary>
+    public List<string> Names { get; set; } = new();
+    /// <summary>Số dòng đến từ công thức gốc; các dòng sau do người dùng thêm. 0: tất cả là gốc.</summary>
+    public int OwnRows { get; set; }
+    public List<GraphTangent> Tangents { get; set; } = new();
+    public List<GraphFill> Fills { get; set; } = new();
 
     public double ValueOf(string param) => Values.TryGetValue(param, out double v) && double.IsFinite(v) ? v : 1;
 }
@@ -29,9 +56,19 @@ public readonly record struct Pt(double X, double Y);
 /// <summary>Các đoạn liền của một nhánh (ngắt ở tiệm cận và ngoài miền xác định).</summary>
 public sealed record PlotLine(int Row, IReadOnlyList<IReadOnlyList<Pt>> Pieces);
 
+/// <summary>Đầu mút của một khúc: chấm rỗng (không thuộc đồ thị) hoặc chấm đặc.</summary>
+public readonly record struct PlotMark(int Row, Pt At, bool Open);
+
+/// <summary>Tiếp tuyến y = Slope·x + Intercept tại điểm At.</summary>
+public readonly record struct PlotTangent(int Row, Pt At, double Slope, double Intercept);
+
+/// <summary>Miền tô: đường biên trên rồi biên dưới đi ngược lại, và diện tích.</summary>
+public sealed record PlotFill(int Row, IReadOnlyList<Pt> Outline, double Area);
+
 /// <summary>Kết quả dựng đồ thị theo tọa độ toán: khung nhìn (Y0 dưới, Y1 trên) và bước lưới.</summary>
 public sealed record Plot(Rect2 View, double StepX, double StepY, IReadOnlyList<PlotLine> Lines,
-    IReadOnlyList<(int Row, double X)> Verticals, IReadOnlyList<Pt> Points);
+    IReadOnlyList<(int Row, double X)> Verticals, IReadOnlyList<Pt> Points, IReadOnlyList<PlotMark> Marks,
+    IReadOnlyList<PlotTangent> Tangents, IReadOnlyList<PlotFill> Fills);
 
 public static class GraphPlot
 {
@@ -42,16 +79,14 @@ public static class GraphPlot
     /// <summary>null nếu dữ liệu hỏng (file sửa tay). <paramref name="aspect"/> = rộng / cao của khung vẽ.</summary>
     public static Plot? Build(GraphData data, double aspect)
     {
-        var values = data.Params.ToDictionary(p => p, data.ValueOf);
-        var branches = new List<(int Row, Func<double, double> F)>();
+        if (Branches(data) is not { } branches) return null;
         var verticals = new List<(int Row, double X)>();
         foreach (var c in data.Curves)
         {
             if (c.Row < 0) return null; // file board sửa tay: row âm làm lệch chỉ số màu/kiểu nét
-            if (c.X is { } vx && double.IsFinite(vx)) verticals.Add((c.Row, vx));
-            else if (GraphExpr.TryParse(c.Y) is { } expr) branches.Add((c.Row, x => GraphExpr.Eval(expr, x, values)));
-            else return null;
+            if (c.X is { } vx) verticals.Add((c.Row, vx));
         }
+        var marks = Marks(data, branches);
         var points = data.Points.Where(p => p is [var px, var py] && double.IsFinite(px) && double.IsFinite(py))
             .Select(p => new Pt(p[0], p[1])).ToList();
 
@@ -62,9 +97,10 @@ public static class GraphPlot
             view = new Rect2(vx0, vy0, vx1, vy1);
         else
         {
-            var (x0, x1) = XRange(verticals.Select(v => v.X).Concat(points.Select(p => p.X)));
-            var (y0, y1) = YRange(branches.Select(b => b.F), points, x0, x1, aspect);
-            if ((y1 - y0) * aspect > 3 * (x1 - x0) && Focus(branches.Select(b => b.F), points, x0, x1, aspect) is { } focus)
+            var shown = points.Concat(marks.Select(m => m.At)).ToList(); // đầu mút của khúc cũng phải nằm trong khung
+            var (x0, x1) = XRange(verticals.Select(v => v.X).Concat(shown.Select(p => p.X)));
+            var (y0, y1) = YRange(branches.Select(b => b.F), shown, x0, x1, aspect);
+            if ((y1 - y0) * aspect > 3 * (x1 - x0) && Focus(branches.Select(b => b.F), shown, x0, x1, aspect) is { } focus)
                 (x0, y0, x1, y1) = focus;
             // Cao hơn khung 1:1 không quá 3 lần (vd đường tròn cắt đường thẳng): nới trục x để giữ 1:1, đường tròn không méo.
             double span = (y1 - y0) * aspect, mid = (x0 + x1) / 2;
@@ -73,7 +109,121 @@ public static class GraphPlot
         }
         var (left, right, bottom, top) = (view.X0, view.X1, view.Y0, view.Y1);
         var lines = branches.Select(b => new PlotLine(b.Row, Pieces(b.F, view))).ToList();
-        return new Plot(view, NiceStep((right - left) / 8), NiceStep((top - bottom) / 6), lines, verticals, points);
+        return new Plot(view, NiceStep((right - left) / 8), NiceStep((top - bottom) / 6), lines, verticals, points, marks,
+            data.Tangents.SelectMany(t => TangentsAt(branches, t.Row, t.X0)).ToList(),
+            data.Fills.Select(f => Fill(branches, f)).OfType<PlotFill>().ToList());
+    }
+
+    /// <summary>Các nhánh y = f(x) kèm miền; null nếu có đường hỏng.</summary>
+    private static List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)>? Branches(GraphData data)
+    {
+        var values = data.Params.ToDictionary(p => p, data.ValueOf);
+        var list = new List<(int, Func<double, double>, Func<double, double>, GraphCurve)>();
+        foreach (var c in data.Curves)
+        {
+            if (c.X is { } x0) { if (double.IsFinite(x0)) continue; return null; }
+            if (GraphExpr.TryParse(c.Y) is not { } expr) return null;
+            double raw(double x) => GraphExpr.Eval(expr, x, values);
+            double lo = c.From ?? double.NegativeInfinity, hi = c.To ?? double.PositiveInfinity;
+            bool inside(double x) => (c.FromOpen ? x > lo : x >= lo) && (c.ToOpen ? x < hi : x <= hi);
+            list.Add((c.Row, x => inside(x) ? raw(x) : double.NaN, raw, c));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Chấm ở đầu mút các khúc. Hai khúc nối liền nhau (một bên lấy đầu mút, bên kia không) thì không chấm; x ≠ a chỉ
+    /// một chấm rỗng.
+    /// </summary>
+    private static List<PlotMark> Marks(GraphData data, List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)> branches)
+    {
+        var all = new List<PlotMark>();
+        foreach (var (row, _, raw, c) in branches)
+        {
+            void Add(double? end, bool open, double inward)
+            {
+                if (end is not { } x || !double.IsFinite(x)) return;
+                double y = raw(x);
+                if (!double.IsFinite(y) && open) // giới hạn một phía (sin x / x tại 0); không hội tụ là tiệm cận (ln x, 1/√x)
+                {
+                    double unit = Math.Max(1, Math.Abs(x)), far = raw(x + inward * 1e-4 * unit);
+                    y = raw(x + inward * 1e-6 * unit);
+                    if (!(Math.Abs(y - far) <= 1e-3 * (1 + Math.Abs(y)))) return;
+                }
+                if (double.IsFinite(y) && Math.Abs(y) < 1e5) all.Add(new(row, new Pt(x, y), open));
+            }
+            Add(c.From, c.FromOpen, 1);
+            if (c.To != c.From) Add(c.To, c.ToOpen, -1);
+        }
+        bool Same(PlotMark a, PlotMark b) => a.Row == b.Row && a.At.X == b.At.X && Math.Abs(a.At.Y - b.At.Y) <= 1e-6 * (1 + Math.Abs(a.At.Y));
+        return all.Where((m, i) => !all.Any(o => o.Open != m.Open && Same(o, m)) && !all.Take(i).Any(o => Same(o, m))).ToList();
+    }
+
+    /// <summary>
+    /// Tiếp tuyến của mọi nhánh dòng <paramref name="row"/> tại x₀ (đường tròn có hai). Trống nếu không có đạo hàm ở
+    /// đó: ngoài miền, điểm gãy, hoặc tiếp tuyến thẳng đứng.
+    /// </summary>
+    public static IReadOnlyList<PlotTangent> TangentsAt(GraphData data, int row, double x0) =>
+        Branches(data) is { } branches ? TangentsAt(branches, row, x0).ToList() : [];
+
+    private static IEnumerable<PlotTangent> TangentsAt(
+        List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)> branches, int row, double x0)
+    {
+        if (!double.IsFinite(x0)) yield break;
+        // Dòng nhiều khúc: ghép các khúc rời nhau thành một hàm, để điểm nối liền mạch vẫn có tiếp tuyến.
+        bool pieces = branches.Any(b => b.Row == row && (b.Curve.From ?? b.Curve.To) is not null);
+        var fs = pieces ? [RowFunction(branches, row)] : branches.Where(b => b.Row == row).Select(b => b.F).ToList();
+        foreach (var f in fs)
+        {
+            double h = 1e-4 * Math.Max(1, Math.Abs(x0)), y = f(x0);
+            double Side(double s) => (-3 * y + 4 * f(x0 + s) - f(x0 + 2 * s)) / (2 * s);
+            double right = Side(h), left = Side(-h), slope = (left + right) / 2, finer = (Side(h / 8) + Side(-h / 8)) / 2;
+            double close = 1e-2 * (1 + Math.Abs(slope));
+            if (!(Math.Abs(right - left) < close && Math.Abs(finer - slope) < close)) continue; // NaN cũng rơi vào đây
+            double central = (8 * (f(x0 + h) - f(x0 - h)) - (f(x0 + 2 * h) - f(x0 - 2 * h))) / (12 * h);
+            central = Math.Round(central, 8);
+            yield return new(row, new Pt(x0, y), central, y - central * x0);
+        }
+    }
+
+    private static Func<double, double> RowFunction(
+        List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)> branches, int row)
+    {
+        var fs = branches.Where(b => b.Row == row).Select(b => b.F).ToArray();
+        return x => fs.Select(f => f(x)).Where(double.IsFinite).DefaultIfEmpty(double.NaN).First();
+    }
+
+    /// <summary>Miền tô và diện tích, hoặc null: cận sai, hàm không xác định hay ra vô cực trong đoạn.</summary>
+    public static PlotFill? Fill(GraphData data, GraphFill fill) => Branches(data) is { } branches ? Fill(branches, fill) : null;
+
+    private static PlotFill? Fill(List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)> branches, GraphFill fill)
+    {
+        const int n = 2000;
+        if (!double.IsFinite(fill.A) || !double.IsFinite(fill.B) || fill.A >= fill.B) return null;
+        // Đường tròn có hai nhánh trên cùng một x: không phải hàm số, không rõ tô phần nào.
+        bool isFunction(int row) => branches.Count(b => b.Row == row && b.Curve.From is null && b.Curve.To is null) <= 1;
+        if (!isFunction(fill.Row) || fill.Other is { } o && !isFunction(o)) return null;
+        var f = RowFunction(branches, fill.Row);
+        var g = fill.Other is { } other ? RowFunction(branches, other) : _ => 0;
+        var (a, b) = (new double[n + 1], new double[n + 1]);
+        for (int i = 0; i <= n; i++)
+        {
+            double x = fill.A + (fill.B - fill.A) * i / n;
+            (a[i], b[i]) = (f(x), g(x));
+            if (!double.IsFinite(a[i]) || !double.IsFinite(b[i])) return null;
+        }
+        double Simpson(int step)
+        {
+            double sum = 0;
+            for (int i = 0; i + 2 * step <= n; i += 2 * step)
+                sum += Math.Abs(a[i] - b[i]) + 4 * Math.Abs(a[i + step] - b[i + step]) + Math.Abs(a[i + 2 * step] - b[i + 2 * step]);
+            return sum * step * (fill.B - fill.A) / n / 3;
+        }
+        double area = Simpson(1);
+        if (Math.Abs(area - Simpson(5)) > 0.01 * area + 1e-9) return null; // có tiệm cận trong đoạn: tích phân không hội tụ
+        Pt At(int i, double[] v) => new(fill.A + (fill.B - fill.A) * i / n, v[i]);
+        var ids = Enumerable.Range(0, n / 10 + 1).Select(i => i * 10).ToList();
+        return new(fill.Row, [.. ids.Select(i => At(i, a)), .. ids.AsEnumerable().Reverse().Select(i => At(i, b))], area);
     }
 
     /// <summary>Kéo nội dung sang phải <paramref name="fx"/> và xuống <paramref name="fy"/> (phần của khung) thì khung nhìn đi ngược lại.</summary>
@@ -155,7 +305,8 @@ public static class GraphPlot
             if (0 >= x0 && 0 <= x1 && f(0) is var y0 && double.IsFinite(y0)) keys.Add(new Pt(0, y0));
         }
         if (keys.Count == 0) return null;
-        double lo = keys.Min(k => k.X), hi = keys.Max(k => k.X), pad = Math.Max(2, (hi - lo) / 2);
+        double lo = keys.Min(k => k.X), hi = keys.Max(k => k.X);
+        double pad = hi - lo < 1e-9 ? 5 : Math.Max(2, (hi - lo) / 2); // chỉ có một điểm (2ˣ, eˣ): ±5 mới thấy dáng đường cong
         var (fx0, fx1) = (Math.Max(x0, lo - pad), Math.Min(x1, hi + pad));
         var (fy0, fy1) = PadY(keys.Min(k => k.Y), keys.Max(k => k.Y), 0.25, fx0, fx1, aspect);
         return new Rect2(fx0, fy0, fx1, fy1);

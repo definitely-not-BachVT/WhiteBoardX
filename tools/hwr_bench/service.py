@@ -8,6 +8,7 @@
   {"v":1,"id":"r4","op":"graph","latex":"y=ax^2"}
     -> {"v":1,"id":"r4","ok":true,"curves":[{"row":0,"y":<cây>}],"params":["a"],"points":[],"ms":30}
        cây: {"n":số} | {"p":tử,"q":mẫu} | {"v":tên} | {"op":add|mul|pow|sin|cos|tan|cot|exp|ln|abs,"args":[...]};
+       hàm từng khúc: mỗi khúc một đường cùng row, thêm "from","to" (thiếu = vô cực), "fromOpen","toOpen" (hở);
        đường thẳng đứng của hệ: {"row":i,"x":số}; points: giao điểm của hệ (chỉ khi giải được)
   {"v":1,"id":"r5","op":"table","latex":"y=x^3-3x"}
     -> {"v":1,"id":"r5","ok":true,"derivative":"3 x^{2} - 3","signs":["+","-","+"],
