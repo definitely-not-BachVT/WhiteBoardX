@@ -52,7 +52,10 @@
 | Board mới             | `Ctrl+N`                               | tạo + autosave ngay                                 |
 | Lưu (bắt buộc)        | `Ctrl+S`                               | autosave đã debounce; Ctrl+S = flush ngay           |
 | Xuất PNG              | `Ctrl+E` / nút ⤓ trên rail             | PC: lưu vào `Pictures\WhiteBoardX\` (2×, nền giấy)  |
-| Xuất PDF              | `Ctrl+P` / menu Thêm                   | PC: khổ A4, cùng thư mục với PNG; tự chia trang ở khoảng trống |
+| Trang trước, trang sau | `PageUp` / `PageDown` / nút `‹` `›` trên thanh trên cùng | PC: mỗi trang có hoàn tác và khung nhìn riêng |
+| Thêm trang | nút `+` trên thanh trên cùng / menu Thêm | PC: trang trống ngay sau trang đang mở |
+| Danh sách trang | bấm vào số trang (`2/5`) | PC: hình thu nhỏ; mở, đổi thứ tự, nhân bản, xoá (có Hoàn tác) |
+| Xuất PDF              | `Ctrl+P` / menu Thêm                   | PC: mọi trang, khổ A4, mỗi trang bảng bắt đầu ở tờ mới; cùng thư mục với PNG (PNG chỉ xuất trang đang mở) |
 | Đổi ngôn ngữ Việt/Anh | nút `EN`/`VI` trên topbar              | PC: nhớ lựa chọn ở `Documents\WhiteBoardX\lang.txt` |
 | Đổi tên board         | `F2` (khi trong danh sách)             |                                                     |
 | Xóa board             | `Del` (khi trong danh sách) + xác nhận |                                                     |
