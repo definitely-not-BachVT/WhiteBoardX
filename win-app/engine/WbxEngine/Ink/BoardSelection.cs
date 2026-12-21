@@ -43,6 +43,9 @@ public sealed record BoardSelection(IReadOnlyList<StrokePick> Picks, IReadOnlyLi
         return BoardObjects.HitImage(objects, x, y, locked: false) is { } image ? Create([], [image.Id], objects) : null;
     }
 
+    /// <summary>Vùng chọn gồm đúng một object; null nếu không còn.</summary>
+    public static BoardSelection? Of(IReadOnlyList<ObjectJson> objects, string id) => Create([], [id], objects);
+
     /// <summary>Vùng chọn gồm trọn các nét và công thức đã cho (dùng sau khi di chuyển).</summary>
     internal static BoardSelection? Create(
         IReadOnlyList<StrokePick> picks, IReadOnlyList<string> objectIds, IReadOnlyList<ObjectJson> objects)

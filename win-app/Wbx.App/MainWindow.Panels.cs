@@ -508,7 +508,7 @@ public sealed partial class MainWindow
         var groups = new (string Title, bool Muted, (string Label, string[] Combos)[] Rows)[]
         {
             (L.T("gTools"), false, new[] {
-                (L.T("rSelectTool"), new[] { "V" }), (L.T("rDeletePick"), new[] { "Del" }), (L.T("rHand"), new[] { "Q" }),
+                (L.T("rSelectTool"), new[] { "V" }), (L.T("rDeletePick"), new[] { "Del" }), (L.T("copyCmd"), new[] { "Ctrl+C" }), (L.T("duplicateBtn"), new[] { "Ctrl+D" }), (L.T("rHand"), new[] { "Q" }),
                 (L.T("rLaser"), new[] { "L" }), (L.T("rSnap"), new[] { "N" }), (L.T("rCover"), new[] { "D" }),
                 (L.T("rPen"), new[] { "P" }), (L.T("rHl"), new[] { "H" }), (L.T("rEraser"), new[] { "E" }),
                 (L.T("rStyle"), new[] { "M" }), (L.T("rSize"), new[] { "[", "]" }),
@@ -517,7 +517,7 @@ public sealed partial class MainWindow
                 (L.T("rPan"), new[] { "Space+" + drag, L.T("kRight") }), (L.T("rZoom"), new[] { "Ctrl+" + wheel }),
                 (L.T("rFit"), new[] { "Shift+1" }), (L.T("rReset"), new[] { "Shift+0" }), (L.T("fullscreen"), new[] { "F" }) }),
             (L.T("gBoard"), false, new[] {
-                (L.T("newBoardCmd"), new[] { "Ctrl+N" }), (L.T("rSave"), new[] { "Ctrl+S" }), (L.T("exportCmd"), new[] { "Ctrl+E" }),
+                (L.T("newBoardCmd"), new[] { "Ctrl+N" }), (L.T("rSave"), new[] { "Ctrl+S" }), (L.T("exportCmd"), new[] { "Ctrl+E" }), (L.T("exportPdfCmd"), new[] { "Ctrl+P" }),
                 (L.T("boards"), new[] { "Ctrl+B" }), (L.T("rRename"), new[] { "F2" }), (L.T("rDelete"), new[] { "Del" }) }),
             (L.T("gHistory"), false, new[] {
                 (L.T("rUndo"), new[] { "Ctrl+Z" }), (L.T("rRedo"), new[] { "Ctrl+Y", "Ctrl+Shift+Z" }) }),

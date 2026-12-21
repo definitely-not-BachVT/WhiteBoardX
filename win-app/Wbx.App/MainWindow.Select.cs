@@ -119,6 +119,7 @@ public sealed partial class MainWindow
 
     /// <summary>Vùng bao đang hiện của một thứ được chọn: dời theo tay khi đang kéo.</summary>
     private Rect2 Dragged(Rect2 r) => _dragInk is null ? r
+        : _resize is { } z ? new Rect2(r.X0, r.Y0, r.X0 + r.Width * z.Factor, r.Y0 + r.Height * z.Factor)
         : new Rect2(r.X0 + _dragBy.X, r.Y0 + _dragBy.Y, r.X1 + _dragBy.X, r.Y1 + _dragBy.Y);
 
     private bool HoverOnPick() =>

@@ -282,22 +282,34 @@ public sealed class InkEngine
     /// Dời vùng chọn, một bước hoàn tác. Đoạn được chọn lên trên cùng nên nét tẩy cũ ở chỗ mới không cắt nó; nét
     /// tẩy ở nguyên chỗ. Trả về vùng chọn mới; null nếu đang vẽ dở hoặc vùng chọn đã cũ.
     /// </summary>
-    public BoardSelection? Move(BoardSelection selection, double dx, double dy)
+    public BoardSelection? Move(BoardSelection selection, double dx, double dy) =>
+        Change(selection, s => s.Moved(dx, dy), o => BoardObjects.Moved(o, dx, dy));
+
+    /// <summary>Đổi màu, cỡ, co giãn… các nét được chọn (object giữ nguyên), một bước hoàn tác. Trả về như <see cref="Move"/>.</summary>
+    public BoardSelection? ChangeInk(BoardSelection selection, Func<Stroke, Stroke> change) => Change(selection, change, o => o);
+
+    private BoardSelection? Change(BoardSelection selection, Func<Stroke, Stroke> ink, Func<ObjectJson, ObjectJson> obj)
     {
         lock (_gate)
         {
             if (!Holds(selection)) return null;
-            var lifted = selection.Lifted(Strokes).Select(s =>
-            {
-                var moved = s.Clone();
-                moved.Points = moved.Points.Select(p => p with { X = p.X + dx, Y = p.Y + dy }).ToList();
-                return moved;
-            }).ToList();
+            var lifted = selection.Lifted(Strokes).Select(ink).ToList();
             var strokes = selection.Remaining(Strokes).Concat(lifted).ToArray();
-            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? BoardObjects.Moved(o, dx, dy) : o)
-                .ToArray();
+            var objects = Objects.Select(o => selection.ObjectIds.Contains(o.Id) ? obj(o) : o).ToArray();
             Do(strokes, objects);
             return BoardSelection.Create(lifted.Select(s => new StrokePick(s, [s], [])).ToList(), selection.ObjectIds, Objects);
+        }
+    }
+
+    /// <summary>Thêm bản sao lên trên cùng, một bước hoàn tác. Trả về vùng chọn gồm đúng các thứ vừa thêm; null nếu đang vẽ dở.</summary>
+    public BoardSelection? Insert(BoardClip clip)
+    {
+        lock (_gate)
+        {
+            if (_live is not null || clip.Strokes.Count + clip.Objects.Count == 0) return null;
+            Do([.. Strokes, .. clip.Strokes], [.. Objects, .. clip.Objects]);
+            return BoardSelection.Create(clip.Strokes.Select(s => new StrokePick(s, [s], [])).ToList(),
+                clip.Objects.Select(o => o.Id).ToList(), Objects);
         }
     }
 

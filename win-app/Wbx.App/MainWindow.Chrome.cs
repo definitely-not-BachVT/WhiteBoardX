@@ -573,14 +573,15 @@ public sealed partial class MainWindow
             var b = Ui.Btn(face, 48, 48, 24, Tok.Transparent, Tok.Transparent, Tok.Ink);
             Tip(b, L.T(key));
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
-            b.Click += (_, _) => { _color = hex; UpdateChromeState(); CloseFlyouts(animate: true); };
+            b.Click += (_, _) => { _color = hex; UpdateChromeState(); CloseFlyouts(animate: true); RestylePick(color: hex); };
             Grid.SetColumn(b, i % 3);
             Grid.SetRow(b, i / 3);
             swatches.Children.Add(b);
         }
         panel.Children.Add(swatches);
         panel.Children.Add(new Border { Height = 1, Background = Tok.LinePaper });
-        bool eraser = _tool == InkTool.Eraser;
+        bool eraser = _tool == InkTool.Eraser && _pick is not { Picks.Count: > 0 }; // đang chọn nét: bảng này đổi cỡ nét
+        double current = eraser ? _eraserWidth : _width;
         var presets = eraser ? Tok.EraserSizes : Tok.Sizes;
         panel.Children.Add(FlyoutHeader(L.T(eraser ? "eraserWidth" : "width"), "[ ]"));
 
@@ -589,7 +590,7 @@ public sealed partial class MainWindow
         {
             sizes.ColumnDefinitions.Add(new ColumnDefinition());
             double pt = presets[i];
-            bool on = pt == ToolWidth;
+            bool on = pt == current;
             // Tẩy: vòng rỗng, cỡ chỉ tượng trưng vì đường kính thật không vừa ô 48.
             double d = eraser ? 8 + i * 5 : 2 + pt * 2;
             var face = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -613,15 +614,15 @@ public sealed partial class MainWindow
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Tip(b, L.T("sizePt", pt));
             AutomationProperties.SetItemStatus(b, on ? L.T("selected") : "");
-            b.Click += (_, _) => { ToolWidth = pt; UpdateChromeState(); CloseFlyouts(animate: true); };
+            b.Click += (_, _) => { if (eraser) _eraserWidth = pt; else _width = pt; UpdateChromeState(); CloseFlyouts(animate: true); if (!eraser) RestylePick(width: pt); };
             Grid.SetColumn(b, i);
             sizes.Children.Add(b);
         }
         panel.Children.Add(sizes);
-        if (Array.IndexOf(presets, ToolWidth) < 0) // cỡ ngoài 4 ô (từ [ ] / Ctrl ±)
+        if (Array.IndexOf(presets, current) < 0) // cỡ ngoài 4 ô (từ [ ] / Ctrl ±)
             panel.Children.Add(new TextBlock
             {
-                Text = L.T("sizeNow", ToolWidth), FontSize = 12, Foreground = Tok.InkSoft,
+                Text = L.T("sizeNow", current), FontSize = 12, Foreground = Tok.InkSoft,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
         _styleFlyout.Child = panel;
@@ -654,9 +655,12 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, () => ToggleSidebar(animate: true)));
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
+        p.Children.Add(MenuItem(Ico.Pdf, L.T("exportPdfCmd"), "Ctrl+P", Tok.Ink, ExportPdf));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
         p.Children.Add(MenuItem(Ico.TypeFormula, L.T("typeFormula"), "T", Tok.Ink, TypeFormula));
         p.Children.Add(MenuItem(Ico.Text, L.T("addText"), "X", Tok.Ink, AddText));
+        p.Children.Add(MenuItem(Ico.Copy, L.T("copyCmd"), "Ctrl+C", Tok.Ink, CopySelection));
+        p.Children.Add(MenuItem(Ico.Duplicate, L.T("duplicateBtn"), "Ctrl+D", Tok.Ink, DuplicateSelection));
         p.Children.Add(MenuItem(Ico.Paste, L.T("pasteCmd"), "Ctrl+V", Tok.Ink, PasteFromClipboard));
         p.Children.Add(MenuHeader(L.T("teaching")));
         p.Children.Add(MenuItem(Ico.Cover, L.T(Prefs.Current.CoverResults ? "coverIsOn" : "coverIsOff"), "D", Tok.Ink, ToggleCover));

@@ -498,9 +498,10 @@ public sealed partial class MainWindow : Window
         else DrawObjects(s, _resize is null ? _engine.Objects : _engine.Objects.Select(Shown).ToList());
     }
 
-    /// <summary>Dời phần vẽ tiếp theo theo độ kéo vùng chọn (tọa độ board).</summary>
+    /// <summary>Dời (hoặc co giãn, khi kéo góc các nét) phần vẽ tiếp theo theo độ kéo vùng chọn (tọa độ board).</summary>
     private void ApplyDrag(CanvasDrawingSession s) =>
-        s.Transform = Matrix3x2.CreateTranslation((float)_dragBy.X, (float)_dragBy.Y) * s.Transform;
+        s.Transform = (_resize is { } r ? Matrix3x2.CreateScale((float)r.Factor, new Vector2((float)r.Frame.X0, (float)r.Frame.Y0))
+            : Matrix3x2.CreateTranslation((float)_dragBy.X, (float)_dragBy.Y)) * s.Transform;
 
     private CanvasRenderTarget? _inkLayer;
 
@@ -702,6 +703,9 @@ public sealed partial class MainWindow : Window
             case VirtualKey.Y when ctrl: Redo(); break;
             case VirtualKey.S when ctrl: SaveNow(); break;
             case VirtualKey.E when ctrl: ExportPng(); break;
+            case VirtualKey.P when ctrl: ExportPdf(); break;
+            case VirtualKey.C when ctrl: CopySelection(); break;
+            case VirtualKey.D when ctrl: DuplicateSelection(); break;
             case VirtualKey.N when ctrl: NewBoard(); break;
             case VirtualKey.B when ctrl: ToggleSidebar(); break;
 
@@ -927,14 +931,9 @@ public sealed partial class MainWindow : Window
             double pad = Math.Max(40,
                 _engine.Strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);
             using var rt = RenderToImage(_engine.Strokes, _engine.Objects, bounds, pad, 2.0, Tok.Paper);
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "WhiteBoardX");
-            Directory.CreateDirectory(dir);
-            var safe = string.Concat((_board?.Name ?? "board").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
-            var file = Path.Combine(dir, $"{safe}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+            var file = ExportPath("png");
             await rt.SaveAsync(file, CanvasBitmapFileFormat.Png);
-            ShowToast(L.T("exported"), ToastKind.Ok, L.T("openFolder"),
-                () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true }),
-                TimeSpan.FromSeconds(4));
+            ShowToast(L.T("exported"), ToastKind.Ok, L.T("openFolder"), () => ShowInFolder(file), TimeSpan.FromSeconds(4));
         }
         catch
         {

@@ -30,10 +30,12 @@ public sealed partial class MainWindow
     {
         if (EditorOpen) return;
         string? text = null;
+        BoardClip? clip = null;
         List<IRandomAccessStreamReference> images = [];
         var board = _board?.Id;
         try
         {
+            clip = await ClipIn(Clipboard.GetContent());
             // Chữ trước ảnh: Word, Excel để cả hai và người dùng muốn chữ sửa được.
             var content = Clipboard.GetContent();
             if (content.Contains(StandardDataFormats.Text)) text = await content.GetTextAsync();
@@ -41,6 +43,7 @@ public sealed partial class MainWindow
         }
         catch { /* clipboard đang bị chương trình khác giữ: coi như trống */ }
         if (EditorOpen || _board?.Id != board) return; // đã mở thẻ hoặc đổi bảng trong lúc đọc clipboard
+        if (clip is not null) { PasteClip(clip); return; }
         if (images.Count > 0) { await PlaceImages(images); return; }
         var paste = PasteText.Classify(text);
         switch (paste.Kind)

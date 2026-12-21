@@ -224,9 +224,14 @@ internal static class GraphRenderer
         using var layout = new CanvasTextLayout(s, text, format, 0, 0);
         var b = layout.LayoutBounds;
         float left = center ? x - (float)b.Width / 2 : x;
-        if (flip is { } f && left + b.Width > f.Limit) left = f.End - (float)b.Width;
+        float pad = size * 0.25f;
+        if (flip is { } f && left + b.Width > f.Limit)
+        {
+            left = f.End - (float)b.Width;
+            pad = size * 0.7f; // che số của trục tung nằm sát bên trái, khỏi đọc liền thành "2y = …"
+        }
         if (halo)
-            s.FillRoundedRectangle(new Rect(left - size * 0.25, y, b.Width + size * 0.5, b.Height), size * 0.25f, size * 0.25f, Halo);
+            s.FillRoundedRectangle(new Rect(left - pad, y, b.Width + pad + size * 0.25, b.Height), size * 0.25f, size * 0.25f, Halo);
         s.DrawTextLayout(layout, left, y, color);
     }
 

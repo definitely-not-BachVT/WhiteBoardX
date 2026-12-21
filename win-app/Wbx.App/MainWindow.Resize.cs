@@ -16,7 +16,7 @@ namespace Wbx.App;
 public sealed partial class MainWindow
 {
     private const double ResizeStep = 1.2;
-    private (string Id, Point From, Rect2 Frame, double Factor)? _resize; // From: tọa độ màn hình
+    private (string? Id, Point From, Rect2 Frame, double Factor)? _resize; // From: tọa độ màn hình; Id null: đang đổi cỡ các nét được chọn
 
     /// <summary>Object theo đúng cỡ đang hiện (kể cả lúc đang kéo, chưa ghi).</summary>
     private ObjectJson Shown(ObjectJson obj) =>
@@ -26,8 +26,9 @@ public sealed partial class MainWindow
         _engine.Objects.FirstOrDefault(o => o.Id == _selectedId) is { } obj ? Shown(obj) : null;
 
     private Point? ResizeCorner() =>
-        _dragInk is null && !_selecting && SelectedObject() is { } obj && BoardObjects.ResizeFrame(obj) is { } frame
-        && ToScreen(frame) is var r ? new Point(r.Right, r.Bottom) : null;
+        _dragInk is null && !_selecting && ResizeFrame() is { } frame && ToScreen(frame) is var r ? new Point(r.Right, r.Bottom) : null;
+
+    private Rect2? ResizeFrame() => SelectedObject() is { } obj ? BoardObjects.ResizeFrame(obj) : InkPick()?.Bounds;
 
     private bool OverResizeHandle(Point screen)
     {
@@ -40,8 +41,9 @@ public sealed partial class MainWindow
     {
         if (!OverResizeHandle(screen)) return false;
         CommitGraph(); // khung nhìn còn chờ ghi là một bước hoàn tác riêng
-        if (SelectedObject() is not { } obj || BoardObjects.ResizeFrame(obj) is not { } frame) return false;
-        _resize = (obj.Id, screen, frame, 1);
+        if (ResizeFrame() is not { } frame) return false;
+        _resize = (_selectedId, screen, frame, 1);
+        if (InkPick() is { } pick) _dragInk = (pick.Remaining(_engine.Strokes).ToArray(), pick.Lifted(_engine.Strokes).ToArray()); // vẽ thử như lúc kéo vùng chọn
         _overlay.CapturePointer(pointer);
         return true;
     }
@@ -50,6 +52,7 @@ public sealed partial class MainWindow
     {
         if (_resize is not { } r) return;
         double factor = BoardObjects.CornerFactor(r.Frame, (screen.X - r.From.X) / _scale, (screen.Y - r.From.Y) / _scale);
+        if (r.Id is null && InkPick() is { } pick) factor = LimitScale(pick, factor);
         _resize = r with { Factor = factor };
         MarkFrame();
     }
@@ -58,7 +61,8 @@ public sealed partial class MainWindow
     {
         if (_resize is not { } r) return;
         _resize = null;
-        if (commit && r.Factor != 1) ApplyResize(r.Id, r.Factor);
+        if (r.Id is null) _dragInk = null;
+        if (commit && r.Factor != 1) { if (r.Id is { } id) ApplyResize(id, r.Factor); else ScalePick(r.Factor); }
         MarkFrame();
     }
 
@@ -66,6 +70,7 @@ public sealed partial class MainWindow
     {
         CommitGraph();
         if (_selectedId is { } id) ApplyResize(id, factor);
+        else ScalePick(factor);
         MarkFrame();
     }
 
