@@ -177,7 +177,8 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Ghi công thức <paramref name="id"/> (kết quả, bảng biến thiên, sửa tay có thể làm khung lớn ra): đồ thị của chính
-    /// công thức này mà bị đè thì đẩy sang phải, cùng một bước hoàn tác. false nếu công thức không còn.
+    /// công thức này mà bị đè thì đẩy sang phải; khung lớn xuống đè nét hay object bên dưới thì dời chúng xuống như chèn
+    /// dòng. Tất cả cùng một bước hoàn tác. false nếu công thức không còn.
     /// </summary>
     private bool UpdateFormula(string id, LatexProps p)
     {
@@ -189,7 +190,15 @@ public sealed partial class MainWindow
                 g.X = bounds.X1 + LatexObject.GraphGap;
                 changed.Add(GraphObject.Create(obj.Id, g));
             }
-        return _engine.UpdateObjects(changed);
+        List<Stroke> strokes = [];
+        if (_engine.Objects.FirstOrDefault(o => o.Id == id) is { } old && BoardObjects.Bounds(old) is { } before)
+        {
+            var skip = changed.Select(o => o.Id).ToHashSet();
+            (strokes, var pushed) = BoardObjects.MakeRoom(before, bounds,
+                _engine.StrokeInProgress ? _engine.Strokes.SkipLast(1) : _engine.Strokes, _engine.Objects, skip); // nét dở luôn ở cuối
+            changed.AddRange(pushed);
+        }
+        return _engine.UpdateObjects(changed, strokes);
     }
 
     /// <summary>Thanh nổi của khối đồ thị: thanh kéo tham số (nếu có) và nút Xoá; trình đọc màn hình đọc các giao điểm.</summary>

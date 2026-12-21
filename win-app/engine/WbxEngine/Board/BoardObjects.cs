@@ -66,4 +66,30 @@ public static class BoardObjects
                 return objects[i];
         return null;
     }
+
+    public const double RoomGap = 24;
+
+    /// <summary>
+    /// Khung một vật lớn xuống từ <paramref name="before"/> thành <paramref name="after"/> (bảng biến thiên, kết quả):
+    /// như chèn dòng, mọi nét và object nằm hẳn dưới đáy cũ, chồng theo chiều ngang với khung mới, cùng dời xuống
+    /// vừa đủ để không còn cái nào bị đè. Nét chỉ nằm một phần dưới đáy cũ thì giữ nguyên. Không đè gì thì trả về rỗng.
+    /// </summary>
+    public static (List<Stroke> Strokes, List<ObjectJson> Objects) MakeRoom(Rect2 before, Rect2 after,
+        IEnumerable<Stroke> strokes, IEnumerable<ObjectJson> objects, IReadOnlySet<string> skipIds)
+    {
+        bool Below(Rect2 r) => r.Y0 >= before.Y1 && r.X0 <= after.X1 && after.X0 <= r.X1;
+        var lowStrokes = strokes.Where(s => s.Points.Count > 0 && Below(Rect2.Of(s))).ToList();
+        var lowObjects = objects.Where(o => !skipIds.Contains(o.Id) && Bounds(o) is { } r && Below(r)).ToList();
+        var tops = lowStrokes.Where(s => Rect2.Of(s).Intersects(after)).Select(s => Rect2.Of(s).Y0)
+            .Concat(lowObjects.Select(o => Bounds(o)!.Value).Where(r => r.Intersects(after)).Select(r => r.Y0)).ToList();
+        if (tops.Count == 0) return ([], []);
+        double dy = after.Y1 + RoomGap - tops.Min();
+        return (lowStrokes.Select(s =>
+            {
+                var c = s.Clone();
+                c.Points = c.Points.Select(p => p with { Y = p.Y + dy }).ToList();
+                return c;
+            }).ToList(),
+            lowObjects.Select(o => Moved(o, 0, dy)).ToList());
+    }
 }
