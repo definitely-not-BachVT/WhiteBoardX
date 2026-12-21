@@ -20,6 +20,10 @@
 | Vẽ (stroke)      | —                              | giữ LMB kéo        | chạm + kéo          | kéo ngón  | pen/eraser theo công cụ hiện                                         |
 | Đổi màu          | `M` (mở palette)               | click swatch       | long-press icon màu | D-pad + A | palette hiện có: đen/trắng/đỏ/xanh da trời/vàng/tím                  |
 | Đổi cỡ nét       | `[` / `]`, `Ctrl +` / `Ctrl −` | scroll trên canvas | 2 mức pressure      | D-pad + B | bút: 1–48 pt (bảng chọn 1/3/5/8; phím đi tiếp 12/16/24/32/48), mặc định 3. Tẩy có cỡ riêng: 1–80 pt (bảng chọn 8/16/32/48), mặc định 8; vùng xoá = cỡ × 2,5 |
+| Bút laser        | `L`                            | giữ LMB kéo        | chạm + kéo          | —         | app PC: vệt đỏ mờ dần trong 1 giây, không lưu vào bảng               |
+| Tẩy tạm          | —                              | —                  | đầu tẩy hoặc nút thân bút | —   | app PC: nhấc bút là về công cụ đang chọn                             |
+| Tự nắn hình      | `N` / menu Thêm                | menu Thêm          | menu Thêm           | —         | app PC: bật/tắt, nhớ ở `Documents\WhiteBoardX\settings.json`         |
+| Đậy đáp án       | `D` / menu Thêm                | click tấm che      | chạm tấm che        | —         | app PC: kết quả của `S` bị che, chạm hoặc `S` để mở; PNG cũng bị che |
 
 ## 2. Lịch sử (undo/redo)
 
