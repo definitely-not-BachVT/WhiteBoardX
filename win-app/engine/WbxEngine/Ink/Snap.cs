@@ -145,19 +145,21 @@ public static class Snap
         return outPts;
     }
 
-    /// <summary>Chuỗi điểm trên vòng tròn, qua điểm đầu/cuối stroke theo chiều vẽ.</summary>
+    /// <summary>
+    /// Đủ một vòng tròn, bắt đầu ở điểm đặt bút và đi theo chiều vẽ. Chỉ gọi cho nét đã coi là kín (hở tới ~6% đường
+    /// chéo): đi theo góc đầu/cuối thì nét hở vài px thành cung ngắn, vòng tròn còn một gạch.
+    /// </summary>
     static IReadOnlyList<InkPoint> CircleArc(double cx, double cy, double r, IReadOnlyList<InkPoint> points)
     {
         double a0 = Math.Atan2(points[0].Y - cy, points[0].X - cx);
-        double a1 = Math.Atan2(points[^1].Y - cy, points[^1].X - cx);
-        double delta = a1 - a0;
-        // Nét gần kín → đi theo chiều vẽ (không cắt về cung ngắn).
-        if (InkPoint.Dist2(points[0], points[^1]) > 4)
+        double area = 0; // diện tích có hướng: dấu cho chiều vẽ
+        for (int i = 0; i < points.Count; i++)
         {
-            if (delta > Math.PI) delta -= 2 * Math.PI;
-            else if (delta < -Math.PI) delta += 2 * Math.PI;
+            var (p, q) = (points[i], points[(i + 1) % points.Count]);
+            area += p.X * q.Y - q.X * p.Y;
         }
-        int steps = Math.Max(16, (int)Math.Round(Math.Abs(delta) / 0.1));
+        double delta = area >= 0 ? 2 * Math.PI : -2 * Math.PI;
+        const int steps = 64;
         var outPts = new List<InkPoint>(steps + 1);
         for (int i = 0; i <= steps; i++)
         {

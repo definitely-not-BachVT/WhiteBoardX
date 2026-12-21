@@ -48,6 +48,31 @@ public class InkEngineTests
         Assert.Equal(SnapType.Circle, r.Type);
     }
 
+    // Vòng tròn vẽ tay hiếm khi kín hẳn: hở vài px vẫn phải ra đủ vòng, không thành cung ngắn (chữ O thành một gạch).
+    [Theory]
+    [InlineData(0.98, 1)]   // hở ~5 px (ngưỡng kín ~6,8 px)
+    [InlineData(0.98, -1)]  // vẽ ngược chiều
+    [InlineData(0.99, 1)]
+    [InlineData(1.0, 1)]    // kín hẳn
+    public void Snap_NearlyClosedCircle_IsFullCircle(double turn, int dir)
+    {
+        var pts = new List<InkPoint>();
+        for (int i = 0; i <= 40; i++)
+        {
+            double a = dir * i / 40.0 * 2 * Math.PI * turn;
+            pts.Add(new InkPoint(100 + 40 * Math.Sin(a), 100 - 40 * Math.Cos(a)));
+        }
+        var r = Snap.Detect(Rdp.Simplify(pts));
+        Assert.Equal(SnapType.Circle, r.Type);
+        var bb = Snap.BBox(r.Points);
+        Assert.InRange(bb.W, 78, 82);
+        Assert.InRange(bb.H, 78, 82);
+        Assert.Equal(pts[0].X, r.Points[0].X, 1); // bắt đầu ở điểm đặt bút
+        Assert.Equal(pts[0].Y, r.Points[0].Y, 1);
+        // Đi theo chiều vẽ: điểm thứ hai lệch cùng phía với nét gốc.
+        Assert.Equal(Math.Sign(pts[1].X - pts[0].X), Math.Sign(r.Points[1].X - r.Points[0].X));
+    }
+
     [Fact]
     public void Snap_Ellipse_IsEllipse()
     {
