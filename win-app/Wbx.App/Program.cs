@@ -59,6 +59,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
             Resources.MergedDictionaries.Add(new XamlControlsResources());
             var store = new BoardStore(Path.Combine(Root, "boards"));
             L.Init(Root);
+            Prefs.Init(Root);
             var window = new MainWindow(store);
             window.Activate();
         }

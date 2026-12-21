@@ -105,3 +105,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 34 | Thêm hàm có tham số, tiếp tuyến tại `1,5`, tô miền; kéo thanh tham số; bấm G lại trên công thức gốc; đóng mở lại; Bỏ phần thêm; Ctrl+Z | Đạt (tự động 22/12); chưa thử bằng bút |
 | 35 | Nhập sai (chữ, a > b, đường tròn, hệ nhiều dòng): báo lỗi, chữ đã gõ không mất | Đạt (tự động 22/12) |
 | 36 | Nhận diện chữ viết tay của `log_2 x` và hàm từng khúc rồi bấm G | **Chưa thử** |
+
+## M. Dạy online (M4)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 37 | Bút laser (L): vệt đỏ mờ dần, không để lại nét, không bật "Đang sửa"; thử qua Zoom/Meet xem người học có thấy vệt | Đạt phần vẽ (tự động 22/12); **chưa thử qua Zoom/Meet, chuột và bút thật** |
+| 38 | Bút Wacom, Surface: lật đầu tẩy, giữ nút thân bút khi viết: tẩy tạm, nhấc lên về bút; vòng con trỏ đổi khi lơ lửng | **Chưa thử, cần bút thật** |
+| 39 | Đậy đáp án (D): S ra tấm che; chạm hoặc S để mở; đóng mở lại bảng thì đậy lại; PNG cũng che | Đạt (tự động 22/12) |
+| 40 | Tắt tự nắn hình (N): nét gần thẳng giữ nguyên; mở lại app vẫn nhớ lựa chọn | Đạt phần nắn và ghi file (tự động 22/12); chưa thử mở lại app |

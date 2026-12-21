@@ -21,7 +21,12 @@ public sealed partial class MainWindow
 
     private Solving? _solving; // tối đa một yêu cầu giải đang chờ
 
-    private void SolveSelected() => RunOnSelected(AiOp.Solve);
+    private void SolveSelected()
+    {
+        // Đáp án đã có mà đang đậy: S mở ra, không tính lại.
+        if (_selectedId is { } id && SelectedProps() is { } p && Covered(id, p)) Reveal(id, open: true);
+        else RunOnSelected(AiOp.Solve);
+    }
 
     private void GraphSelected() => RunOnSelected(AiOp.Graph);
 
@@ -80,6 +85,7 @@ public sealed partial class MainWindow
     private void ApplyResult(string id, LatexProps p, string? result)
     {
         if (string.IsNullOrWhiteSpace(result)) { ShowSolveError(null); return; }
+        _revealed.Remove(id); // đáp án mới: đậy lại nếu đang bật
         if (p.Result == result) return; // giải lại ra như cũ: không thêm bước hoàn tác
         var size = MathRenderer.Resize(p.Latex, result, p.Height); // cùng cỡ chữ với công thức
         (p.Result, p.ResultWidth, p.ResultHeight) = (result, size.Width, size.Height);

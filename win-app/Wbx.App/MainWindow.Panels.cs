@@ -509,6 +509,7 @@ public sealed partial class MainWindow
         {
             (L.T("gTools"), false, new[] {
                 (L.T("rSelectTool"), new[] { "V" }), (L.T("rDeletePick"), new[] { "Del" }), (L.T("rHand"), new[] { "Q" }),
+                (L.T("rLaser"), new[] { "L" }), (L.T("rSnap"), new[] { "N" }), (L.T("rCover"), new[] { "D" }),
                 (L.T("rPen"), new[] { "P" }), (L.T("rHl"), new[] { "H" }), (L.T("rEraser"), new[] { "E" }),
                 (L.T("rStyle"), new[] { "M" }), (L.T("rSize"), new[] { "[", "]" }),
                 (L.T("rSize"), new[] { "Ctrl+=", "Ctrl+−" }) }), // Kbd tách theo '+', nên hiện phím "=" (cùng phím với +)

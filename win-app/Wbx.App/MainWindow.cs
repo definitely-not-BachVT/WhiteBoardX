@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window
     private double _scale = 1.0, _offsetX = 0.0, _offsetY = 0.0;
 
     /// <summary>Chế độ con trỏ, chỉ ở giao diện (không lưu vào nét): Draw dùng <see cref="_tool"/>.</summary>
-    private enum Mode { Draw, Select, Hand }
+    private enum Mode { Draw, Select, Hand, Laser }
 
     private Mode _mode = Mode.Draw;
     private InkTool _tool = InkTool.Pen;
@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
         set { if (_tool == InkTool.Eraser) _eraserWidth = value; else _width = value; }
     }
     private Stroke? _live;
+    private bool _penErase; // đầu tẩy hoặc nút thân bút đang tác dụng: tẩy tạm, công cụ đang chọn không đổi
     private bool _panning;
     private Point _panStart, _panStartOffset;
     private bool _spaceDown;
@@ -85,6 +86,7 @@ public sealed partial class MainWindow : Window
         _saveTimer = Timer(TimeSpan.FromSeconds(1.5), SaveNow);
         Content = BuildUi();
         SetTool(_tool); // tô nút công cụ mặc định
+        _engine.SnapEnabled = Prefs.Current.Snap;
 
         _overlay.PointerPressed += OnPointerPressed;
         _overlay.PointerMoved += OnPointerMoved;
@@ -134,15 +136,25 @@ public sealed partial class MainWindow : Window
         if (EditorOpen) return;     // đang sửa công thức: không vẽ, không mất chữ đang gõ
 
         var pt = e.GetCurrentPoint(_overlay);
-        bool pan = _spaceDown || pt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
+        // Bút Wacom, Surface: chạm bằng đầu tẩy hoặc giữ nút thân bút (Windows báo như chuột phải) là tẩy.
+        _penErase = PenErases(e, pt);
+        bool pan = _spaceDown || !_penErase && pt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
         if (pan)
         {
             StartPan(pt.Position, e.Pointer);
             return;
         }
         // WinUI3: IsLeftButtonPressed true cho chuột (nút trái), bút và touch khi chạm.
-        if (!pt.Properties.IsLeftButtonPressed || !pt.Properties.IsPrimary)
+        if (!(pt.Properties.IsLeftButtonPressed || _penErase) || !pt.Properties.IsPrimary)
             return;
+        if (_penErase && !_selecting)
+        {
+            EndResize(commit: true);
+            EndGraphDrag(commit: true);
+            ClearPick(); // vùng chọn giữ nét cũ, tẩy xong thì không còn đúng
+            BeginInk(InkTool.Eraser, _eraserWidth, pt, e.Pointer);
+            return;
+        }
         EndResize(commit: true); // lần kéo trước mất sự kiện thả
         if (StartResize(pt.Position, e.Pointer)) return; // trước chế độ khám phá: nửa tay nắm nằm ngoài khung
         if (Exploring && !_selecting)
@@ -175,11 +187,28 @@ public sealed partial class MainWindow : Window
             _overlay.CapturePointer(e.Pointer);
             return;
         }
+        if (_mode == Mode.Laser)
+        {
+            _hover = pt.Position; // ngón tay không có hover
+            _laserDown = true;
+            LaserPoint(bp, start: true);
+            _overlay.CapturePointer(e.Pointer);
+            return;
+        }
+        BeginInk(_tool, ToolWidth, pt, e.Pointer);
+    }
+
+    private static bool PenErases(PointerRoutedEventArgs e, PointerPoint pt) =>
+        e.Pointer.PointerDeviceType == PointerDeviceType.Pen && (pt.Properties.IsEraser || pt.Properties.IsBarrelButtonPressed);
+
+    private void BeginInk(InkTool tool, double width, PointerPoint pt, Pointer pointer)
+    {
+        var bp = ToBoard(pt.Position, _scale, _offsetX, _offsetY);
         // Viết tiếp thì gợi ý tự ẩn (design); tẩy có thể xoá mực đang nhận diện nên hủy luôn.
-        if (_rec is not null && (_rec.Latex is not null || _tool == InkTool.Eraser)) DismissAi();
-        _live = _engine.BeginStroke(null, _tool, _color, ToolWidth);
+        if (_rec is not null && (_rec.Latex is not null || tool == InkTool.Eraser)) DismissAi();
+        _live = _engine.BeginStroke(null, tool, _color, width);
         _live.Points.Add(new InkPoint(bp.X, bp.Y, 0, pt.Properties.Pressure));
-        _overlay.CapturePointer(e.Pointer);
+        _overlay.CapturePointer(pointer);
         MarkInput();
     }
 
@@ -215,6 +244,7 @@ public sealed partial class MainWindow : Window
     {
         var pt = e.GetCurrentPoint(_overlay);
         _hover = pt.Position;
+        if (_live is null) _penErase = PenErases(e, pt); // lơ lửng: vòng con trỏ báo trước là sẽ tẩy
         UpdateCursor();
         if (_panning)
         {
@@ -250,6 +280,12 @@ public sealed partial class MainWindow : Window
             SelectMove(ToBoard(pt.Position, _scale, _offsetX, _offsetY));
             return;
         }
+        if (_laserDown && !e.Pointer.IsInContact) _laserDown = false; // mất sự kiện thả
+        if (_laserDown)
+        {
+            LaserPoint(ToBoard(pt.Position, _scale, _offsetX, _offsetY), start: false);
+            return;
+        }
         if (_live is null)
         {
             _overlay.Invalidate(); // chỉ dời vòng con trỏ
@@ -265,6 +301,7 @@ public sealed partial class MainWindow : Window
 
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        _laserDown = false;
         if (_panning)
         {
             _panning = false;
@@ -304,7 +341,7 @@ public sealed partial class MainWindow : Window
 
     private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
     {
-        _panning = false;
+        _panning = _laserDown = false;
         _selStart = null;
         EndSolidTurn(commit: false);
         EndGraphDrag(commit: false);
@@ -325,6 +362,7 @@ public sealed partial class MainWindow : Window
         if (TappedObject(stroke) is { } tapped)
         {
             _engine.CancelStroke(); // chạm vào công thức = chọn nó, không để lại chấm mực
+            RevealAt(tapped, stroke.Points[0].X, stroke.Points[0].Y);
             TapObject(tapped);
         }
         else
@@ -490,7 +528,8 @@ public sealed partial class MainWindow : Window
         DrawAiMarks(s);
         DrawSolidHandle(s);
         DrawResizeHandle(s);
-        if (_hover is Point h && !_panning && !_selecting && _mode == Mode.Draw && !OverExplored() && !OverResizeHandle(h))
+        DrawLaser(s);
+        if (_hover is Point h && !_panning && !_selecting && (_mode == Mode.Draw || _penErase) && !OverExplored() && !OverResizeHandle(h))
             DrawCursorRing(s, h);
         if (_inputTs != 0)
         {
@@ -503,10 +542,11 @@ public sealed partial class MainWindow : Window
     private void DrawCursorRing(CanvasDrawingSession s, Point h)
     {
         s.Transform = Matrix3x2.Identity;
-        float r = (float)Math.Max(3, InkTools.Thickness(_tool, ToolWidth) * _scale / 2);
+        bool erase = _penErase || _tool == InkTool.Eraser;
+        float r = (float)Math.Max(3, InkTools.Thickness(erase ? InkTool.Eraser : _tool, erase ? _eraserWidth : _width) * _scale / 2);
         var c = new Vector2((float)h.X, (float)h.Y);
         s.DrawCircle(c, r + 1.25f, Colors.White, 1f);
-        if (_tool == InkTool.Eraser)
+        if (erase)
             s.DrawCircle(c, r, Tok.C(0xFF5B6570), 1.5f, new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash });
         else
             s.DrawCircle(c, r, Ui.ParseHex(_color), 1.5f);
@@ -667,6 +707,9 @@ public sealed partial class MainWindow : Window
 
             case VirtualKey.V when !ctrl: SetMode(Mode.Select); break;
             case VirtualKey.Q when !ctrl: SetMode(Mode.Hand); break;
+            case VirtualKey.L when !ctrl: SetMode(Mode.Laser); break;
+            case VirtualKey.D when !ctrl: ToggleCover(); break;
+            case VirtualKey.N when !ctrl: ToggleSnap(); break;
             case VirtualKey.P when !ctrl: SetTool(InkTool.Pen); break;
             case VirtualKey.H when !ctrl: SetTool(InkTool.Highlighter); break;
             case VirtualKey.E when !ctrl: SetTool(InkTool.Eraser); break;
@@ -810,6 +853,7 @@ public sealed partial class MainWindow : Window
         CancelSolve();
         ClearPick();
         ForgetImages();
+        _revealed.Clear();
         _selectedId = null;
         _title.Text = doc.Name;
         _engine.Load(doc.Strokes.Select(x => x.ToEngine()).ToList(), GraphObject.Split(doc.Objects)); // file cũ: đồ thị nằm trong công thức
