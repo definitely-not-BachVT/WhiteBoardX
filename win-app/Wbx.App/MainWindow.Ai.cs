@@ -408,6 +408,7 @@ public sealed partial class MainWindow
         if (_dragInk is null && props is null && SelectedSolid() is { } solid) { RenderSolidBar(solid); return; }
         if (_dragInk is null && props is null && SelectedGraph() is { } graphProps) { RenderGraphBar(graphProps); return; }
         if (_dragInk is null && props is null && SelectedText() is { } text) { RenderTextBar(text); return; }
+        if (_dragInk is null && props is null && SelectedImage() is { } image) { RenderImageBar(image); return; }
         if (props is null) _selectedId = null;
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }

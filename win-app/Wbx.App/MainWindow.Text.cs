@@ -48,14 +48,7 @@ public sealed partial class MainWindow
         var c = ViewCenterAnchor();
         double top = ToBoard(new Point(0, 0), _scale, _offsetX, _offsetY).Y + 24 / _scale; // đoạn dài thì bắt đầu từ mép trên màn
         (props.X, props.Y) = (c.X0 - props.Width / 2, Math.Max(top, c.Y0 - props.Height / 2));
-        var (dx, dy) = ClearSpot(TextObject.Bounds(props));
-        (props.X, props.Y) = (props.X + dx, props.Y + dy);
-        if (_engine.Objects.Select(BoardObjects.Bounds).OfType<Rect2>().Any(r => r.Intersects(TextObject.Bounds(props))) && ContentBounds() is { } all)
-        {
-            // Đoạn dài hơn chỗ trống trên màn: đặt dưới mọi thứ đã có rồi cuộn tới (không đè lên đề cũ).
-            props.Y = all.Y1 + 24 / _scale;
-            _offsetY = 24 - props.Y * _scale;
-        }
+        (props.X, props.Y) = FreeSpot(TextObject.Bounds(props));
         var id = Guid.NewGuid().ToString("n");
         if (!_engine.AddObject(TextObject.Create(id, props))) return;
         ClearPick();
@@ -63,6 +56,17 @@ public sealed partial class MainWindow
         if (_mode == Mode.Select) _pick = HitAt(new Point(props.X + props.Width / 2, props.Y + Math.Min(props.Height, 40) / 2));
         ScheduleSave();
         MarkFrame();
+    }
+
+    /// <summary>Góc trên-trái cho vật mới: chỗ trống gần <paramref name="box"/> nhất; hết chỗ trên màn thì dưới mọi thứ đã có rồi cuộn tới.</summary>
+    private (double X, double Y) FreeSpot(Rect2 box, bool avoidInk = false)
+    {
+        var (dx, dy) = ClearSpot(box, avoidInk);
+        var spot = new Rect2(box.X0 + dx, box.Y0 + dy, box.X1 + dx, box.Y1 + dy);
+        if (!Taken(avoidInk).Any(r => r.Intersects(spot)) || ContentBounds() is not { } all) return (spot.X0, spot.Y0);
+        double y = all.Y1 + 24 / _scale;
+        _offsetY = 24 - y * _scale;
+        return (spot.X0, y);
     }
 
     private void AddText()
