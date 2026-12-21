@@ -143,12 +143,14 @@ public sealed partial class MainWindow
     /// </summary>
     private void ApplyGraph(string id, LatexProps p, AiReply reply)
     {
+        CommitGraph(); // giá trị tham số đang chờ ghi cũng được giữ
         var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [] };
+        if (GraphEdit.Rows(data) == 1) data.Names = [p.Latex];
         var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
         var old = existing is null ? null : GraphObject.Read(existing);
-        foreach (var name in data.Params) // giữ giá trị đã kéo khi vẽ lại cùng tham số; khung tính theo các giá trị này
-            if (old is not null && old.Graph.Values.TryGetValue(name, out double value)) data.Values[name] = value;
-        if (data.Curves.Count == 0 || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, AiOp.Graph); return; }
+        bool empty = data.Curves.Count == 0;
+        if (old is not null) data = GraphEdit.Redraw(old.Graph, data); // giữ giá trị đã kéo và các phần đã thêm
+        if (empty || GraphPlot.Build(data, GraphAspect) is not { } plot) { ShowSolveError(null, AiOp.Graph); return; }
         var v = plot.View;
         data.View = [v.X0, v.Y0, v.X1, v.Y1];
         GraphProps graph;
@@ -206,7 +208,7 @@ public sealed partial class MainWindow
     {
         bool exploring = Exploring;
         var tag = string.Join('|', "graph", _selectedId, exploring, L.Vi, string.Join(',', p.Graph.Params), p.Graph.Curves.Count,
-            string.Join(';', p.Graph.Points.Select(q => string.Join(',', q))));
+            string.Join(';', p.Graph.Points.Select(q => string.Join(',', q))), ExtrasTag(p.Graph), _solving?.Id == _selectedId);
         bool changed = _objectBar.Tag as string != tag;
         if (changed)
         {
@@ -221,10 +223,20 @@ public sealed partial class MainWindow
                 CardButton(L.T("resetView"), ResetGraphView),
                 CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
             AddResizeButtons((StackPanel)stack.Children[0], "graphSize");
+            var teach = GraphTeachRow(p.Graph);
+            if (_solving?.Id == _selectedId)
+            {
+                foreach (var b in teach.Children.OfType<Button>()) b.IsEnabled = false;
+                teach.Children.Add(Ui.Text(L.T("solving"), 14, Tok.InkSoft));
+                ((FrameworkElement)teach.Children[^1]).VerticalAlignment = VerticalAlignment.Center;
+            }
+            stack.Spacing = 8;
+            stack.Children.Add(teach);
             if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph));
             _objectBar.Child = stack;
-            AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph));
         }
+        AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph)
+            + (GraphRenderer.PlotFor(_selectedId!, p) is { } plot ? DescribeExtras(plot) : "")); // theo tham số đang kéo
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
@@ -233,7 +245,7 @@ public sealed partial class MainWindow
     /// <summary>Thanh kéo cho từng tham số của đồ thị (a, b, …), nằm dưới các nút của công thức.</summary>
     private UIElement ParamSliders(string id, GraphData graph)
     {
-        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(4, 8, 4, 0) };
+        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(4, 0, 4, 0) };
         foreach (var name in graph.Params)
         {
             var label = Ui.Text(name, 18, Tok.Ink, font: new FontFamily("Cambria Math"));
@@ -284,6 +296,6 @@ public sealed partial class MainWindow
     {
         var points = string.Join("; ", graph.Points.Where(p => p.Length == 2)
             .Select(p => $"({GraphRenderer.Number(p[0])}; {GraphRenderer.Number(p[1])})"));
-        return L.T("graphName", graph.Curves.Count) + (points.Length > 0 ? " " + L.T("graphPoints", points) : "");
+        return L.T("graphName", GraphEdit.Rows(graph)) + (points.Length > 0 ? " " + L.T("graphPoints", points) : "");
     }
 }
