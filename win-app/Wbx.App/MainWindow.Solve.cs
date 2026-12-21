@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     {
         if (_selectedId is not { } id || SelectedProps() is not { } props)
         {
-            ShowToast(L.T("solvePick"), ToastKind.Info, duration: TimeSpan.FromSeconds(4));
+            ShowToast(L.T("solvePick", op switch { AiOp.Graph => "G", AiOp.Table => "B", _ => "S" }), ToastKind.Info, duration: TimeSpan.FromSeconds(4));
             return;
         }
         if (_solving?.Id == id || EditorOpen) return;

@@ -155,7 +155,7 @@ public static class L
         ["solveBtn"] = ("Giải", "Solve"),
         ["solving"] = ("Đang tính…", "Calculating…"),
         ["resultName"] = ("Kết quả: {0}", "Result: {0}"),
-        ["solvePick"] = ("Chạm vào một công thức trên bảng rồi bấm S", "Tap a formula on the board, then press S"),
+        ["solvePick"] = ("Chạm vào một công thức trên bảng rồi bấm {0}", "Tap a formula on the board, then press {0}"),
         ["solveUnsupported"] = ("Chưa tính được dạng này. Hỗ trợ: số học, rút gọn, phương trình một ẩn, hệ phương trình.",
                                 "Can't solve this form yet. Supported: arithmetic, simplifying, one-unknown equations, systems of equations."),
         ["solveUndefined"] = ("Không xác định trên số thực (chia cho 0 hoặc căn bậc chẵn của số âm).",
