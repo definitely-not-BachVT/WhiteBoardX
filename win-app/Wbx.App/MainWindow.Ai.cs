@@ -594,14 +594,39 @@ public sealed partial class MainWindow
         Place(card, x, y, size, r);
     }
 
+    /// <summary>
+    /// Thanh nút của vật đang chọn: trên, dưới, phải rồi trái của vật — chỗ đầu tiên nằm trọn trong canvas, không đè vật,
+    /// thanh công cụ, thanh zoom. Không còn chỗ nào (vật gần kín màn hình) thì mới đè, theo <see cref="Place"/>.
+    /// </summary>
     private void PlaceAbove(FrameworkElement card, Rect2 board)
     {
         var r = ToScreen(board);
         var size = SizeOf(card);
-        double y = r.Y - size.Height - 8;
-        if (y < 8) y = r.Bottom + 8;
-        Place(card, r.X, y, size, r);
+        var blockers = Blockers();
+        (double X, double Y)[] spots =
+            [(r.X, r.Y - size.Height - 8), (r.X, r.Bottom + 8), (r.Right + 8, r.Y), (r.X - size.Width - 8, r.Y)];
+        foreach (var (sx, sy) in spots)
+        {
+            double x = Math.Clamp(sx, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
+            double y = Math.Clamp(sy, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
+            var spot = new Rect(x, y, size.Width, size.Height);
+            if (blockers.Append(r).Any(b => Overlaps(spot, b))) continue;
+            Canvas.SetLeft(card, x);
+            Canvas.SetTop(card, y);
+            return;
+        }
+        Place(card, r.X, r.Y - size.Height - 8, size, r);
     }
+
+    private static bool Overlaps(Rect a, Rect b)
+    {
+        a.Intersect(b);
+        return !a.IsEmpty && a.Width > 0 && a.Height > 0;
+    }
+
+    private List<Rect> Blockers() => new FrameworkElement[] { _toolbar, _zoomBox }
+        .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
+        .Select(e => e.TransformToVisual(_aiLayer).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight))).ToList();
 
     /// <summary>
     /// Trong canvas và không đè thanh công cụ, thanh zoom (che mất nút của thẻ): đè thì lên trên vùng neo,
@@ -611,9 +636,7 @@ public sealed partial class MainWindow
     {
         double ClampY(double v) => Math.Clamp(v, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
         x = Math.Clamp(x, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
-        var blockers = new FrameworkElement[] { _toolbar, _zoomBox }
-            .Where(e => e.Visibility == Visibility.Visible && e.ActualWidth > 0)
-            .Select(e => e.TransformToVisual(_aiLayer).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight))).ToList();
+        var blockers = Blockers();
         List<Rect> Hit(double top) => blockers.Where(b =>
         {
             var r = new Rect(x, top, size.Width, size.Height);
