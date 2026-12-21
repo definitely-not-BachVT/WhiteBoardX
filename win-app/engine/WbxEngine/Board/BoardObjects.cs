@@ -10,6 +10,7 @@ public static class BoardObjects
         LatexObject.Read(obj) is { } latex ? LatexObject.Bounds(latex)
         : SolidObject.Read(obj) is { } solid ? SolidObject.Bounds(solid)
         : GraphObject.Read(obj) is { } graph ? GraphObject.Bounds(graph)
+        : TextObject.Read(obj) is { } text ? TextObject.Bounds(text)
         : null;
 
     /// <summary>Bản sao đã dời; object không đọc được thì giữ nguyên.</summary>
@@ -17,6 +18,7 @@ public static class BoardObjects
         LatexObject.Read(obj) is not null ? LatexObject.Moved(obj, dx, dy)
         : SolidObject.Read(obj) is not null ? SolidObject.Moved(obj, dx, dy)
         : GraphObject.Read(obj) is not null ? GraphObject.Moved(obj, dx, dy)
+        : TextObject.Read(obj) is not null ? TextObject.Moved(obj, dx, dy)
         : obj;
 
     public const double MinGraphSide = 120, MinTableZoom = 0.5, MaxTableZoom = 4;
@@ -24,6 +26,7 @@ public static class BoardObjects
     /// <summary>Phần đổi cỡ được: cả khối đồ thị, hoặc riêng bảng biến thiên của công thức; null nếu không có.</summary>
     public static Rect2? ResizeFrame(ObjectJson obj) =>
         GraphObject.Read(obj) is { } graph ? GraphObject.Bounds(graph)
+        : TextObject.Read(obj) is { } text ? TextObject.Bounds(text)
         : LatexObject.Read(obj) is { } latex ? LatexObject.TableArea(latex)
         : null;
 
@@ -47,6 +50,11 @@ public static class BoardObjects
             double f = Math.Clamp(factor, Math.Min(1, min), Math.Max(1, max));
             (g.Width, g.Height) = (Math.Min(g.Width * f, GraphObject.MaxSide), Math.Min(g.Height * f, GraphObject.MaxSide));
             return GraphObject.Create(obj.Id, g);
+        }
+        if (TextObject.Read(obj) is { } t) // chỉ bề rộng; chiều cao do app đo lại sau khi xuống dòng khác đi
+        {
+            t.Width = Math.Clamp(t.Width * factor, Math.Min(t.Width, TextObject.MinWidth), Math.Max(t.Width, 4000));
+            return TextObject.Create(obj.Id, t);
         }
         if (LatexObject.Read(obj) is { } p && LatexObject.TableArea(p) is not null)
         {
