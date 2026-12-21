@@ -460,7 +460,7 @@ public sealed partial class MainWindow
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
-    private void OpenEditor(string latex, Rect2 anchor, Action<string> save)
+    private void OpenEditor(string latex, Rect2 anchor, Action<string> save, string? title = null)
     {
         _editorSave = save;
         _editorAnchor = anchor;
@@ -468,7 +468,7 @@ public sealed partial class MainWindow
         {
             Text = latex, Width = 380, MaxHeight = 160, TextWrapping = TextWrapping.Wrap, FontFamily = Tok.Mono, FontSize = 14,
         };
-        AutomationProperties.SetName(_editorBox, L.T("editLatex"));
+        AutomationProperties.SetName(_editorBox, title ?? L.T("editLatex"));
         _editorBox.KeyDown += (_, e) =>
         {
             if (e.Key != VirtualKey.Enter) return;
@@ -503,7 +503,7 @@ public sealed partial class MainWindow
             Spacing = 8,
             Children =
             {
-                Ui.Text(L.T("editLatex"), 13, Tok.InkSoft, FontWeights.SemiBold),
+                Ui.Text(title ?? L.T("editLatex"), 13, Tok.InkSoft, FontWeights.SemiBold),
                 _editorBox,
                 previewBox,
                 _editorError,

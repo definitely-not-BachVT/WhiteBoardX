@@ -121,6 +121,14 @@ public static class L
         ["shortcuts"] = ("Phím tắt", "Shortcuts"),
         ["fullscreen"] = ("Toàn màn hình", "Fullscreen"),
 
+        // Gõ và dán công thức
+        ["typeFormula"] = ("Gõ công thức", "Type a formula"),
+        ["pasteCmd"] = ("Dán công thức", "Paste a formula"),
+        ["pasteEmpty"] = ("Clipboard không có chữ để dán", "The clipboard has no text to paste"),
+        ["pasteNotFormula"] = ("Chỉ dán được công thức (LaTeX hoặc kiểu y=x^2+1). Chữ thường, như đề bài, chưa dán được.",
+                               "Only formulas can be pasted (LaTeX or typed like y=x^2+1). Plain text, such as a problem statement, isn't supported yet."),
+        ["pasteTooLong"] = ("Công thức dài quá {0} ký tự, hãy dán từng phần.", "The formula is over {0} characters, paste it in parts."),
+
         // Nhận diện công thức
         ["selectHint"] = ("Kéo khung quanh công thức · Esc huỷ", "Drag a box around the formula · Esc to cancel"),
         ["selectEmpty"] = ("Không có nét bút nào trong khung — kéo lại, hoặc Esc để huỷ",

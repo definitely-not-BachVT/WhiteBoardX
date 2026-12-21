@@ -70,3 +70,12 @@ Matrix/aligned hiện chuỗi thô; khung đồ thị quá rộng với đa th�
 |:-|:-|:-|
 | 21 | Chạm đúp đồ thị (chuột, bút, ngón tay); kéo để dời trục; lăn chuột; nút + / − / Khung gốc; Esc và chạm ra ngoài để thoát; Ctrl+Z; ngoài chế độ thì kéo vẫn di chuyển khối, lăn vẫn cuộn bảng | Logic đạt (tự động 14/12); kéo, lăn bằng thiết bị thật chưa thử |
 | 22 | Chọn đồ thị, rồi công thức có bảng biến thiên: kéo tay nắm góc dưới-phải; nút Khung/Bảng − +; Shift+mũi tên; Ctrl+Z; bấm B lại và sửa công thức rồi bấm B (cỡ bảng phải giữ) | |
+
+## I. Gõ và dán công thức (M1)
+
+| # | Thử | Kết quả |
+|:-|:-|:-|
+| 23 | Dán công thức thật từ Word, PDF, trang web (Ctrl+V): `$…$`, `\(…\)`, `y=x^2-3x+1`; công thức hiện ở giữa màn, được chọn sẵn; bấm G, B, S dùng được | Đạt phần logic (tự động 21/12, clipboard giả lập); chưa thử dán từ ứng dụng thật |
+| 24 | Dán chữ thường (đề bài), clipboard trống, công thức quá 500 ký tự: có thông báo, bảng không đổi | Đạt (tự động 21/12) |
+| 25 | Phím T và menu Thêm › Gõ công thức: thẻ trống, xem trước khi gõ, Enter lưu, lưu trống báo lỗi tại chỗ; Ctrl+Z gỡ công thức vừa đặt; dán nhiều lần không đè nhau | Đạt phần logic (tự động 21/12: thẻ, xem trước, lưu, lưu trống, không đè). **Chưa thử:** Ctrl+Z, bàn phím thật |
+

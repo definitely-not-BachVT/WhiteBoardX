@@ -10,6 +10,8 @@
 | Chọn công cụ Pen | `P`                            | click icon         | —                   | chọn menu | mặc định                                                             |
 | Chọn Eraser      | `E`                            | click icon         | —                   |           |                                                                      |
 | Chọn Highlighter | `H`                            | click icon         | —                   |           |                                                                      |
+| Gõ công thức     | `T`                            | menu Thêm › Gõ công thức | —              |           | thẻ LaTeX trống có xem trước; Lưu → công thức ở giữa màn, được chọn sẵn |
+| Dán công thức    | `Ctrl+V`                       | menu Thêm › Dán công thức | —             |           | LaTeX (`$…$`, `\(…\)`) hoặc kiểu `y=x^2+1`; chữ thường chưa dán được (chờ hộp chữ) |
 | Chọn & di chuyển | `V`                            | kéo khung chỗ trống; kéo vùng đã chọn | chạm + kéo | | nét bút, dạ quang, công thức nằm ≥ ½ trong khung; chạm đúp công thức để sửa |
 | Xoá vùng chọn    | `Delete`                       | nút "Xoá"           | nút "Xoá"           |           | một bước hoàn tác; `Esc` bỏ chọn                                     |
 | Bàn tay (pan)    | `Q`                            | click icon, giữ LMB kéo | chạm + kéo      |           | không vẽ, không chọn công thức                                       |
