@@ -203,7 +203,7 @@ public sealed partial class MainWindow
                 "week" => Capitalize(culture.DateTimeFormat.GetDayName(when.DayOfWeek), culture),
                 _ => when.ToString("dd/MM/yyyy"),
             };
-            var (strokes, objects) = current ? (_engine.Strokes.Count, _engine.Objects.Count) : (b.StrokeCount, b.ObjectCount);
+            var (strokes, objects) = current ? (_pages.Sum(p => p.Engine.Strokes.Count), _pages.Sum(p => p.Engine.Objects.Count)) : (b.StrokeCount, b.ObjectCount);
             var content = new List<string>();
             if (strokes > 0) content.Add(L.T("strokes", strokes));
             if (objects > 0) content.Add(L.T("objects", objects));
@@ -515,7 +515,7 @@ public sealed partial class MainWindow
                 (L.T("rSize"), new[] { "Ctrl+=", "Ctrl+−" }) }), // Kbd tách theo '+', nên hiện phím "=" (cùng phím với +)
             (L.T("gView"), false, new[] {
                 (L.T("rPan"), new[] { "Space+" + drag, L.T("kRight") }), (L.T("rZoom"), new[] { "Ctrl+" + wheel }),
-                (L.T("rFit"), new[] { "Shift+1" }), (L.T("rReset"), new[] { "Shift+0" }), (L.T("fullscreen"), new[] { "F" }) }),
+                (L.T("changePage"), new[] { "PgUp", "PgDn" }), (L.T("rFit"), new[] { "Shift+1" }), (L.T("rReset"), new[] { "Shift+0" }), (L.T("fullscreen"), new[] { "F" }) }),
             (L.T("gBoard"), false, new[] {
                 (L.T("newBoardCmd"), new[] { "Ctrl+N" }), (L.T("rSave"), new[] { "Ctrl+S" }), (L.T("exportCmd"), new[] { "Ctrl+E" }), (L.T("exportPdfCmd"), new[] { "Ctrl+P" }),
                 (L.T("boards"), new[] { "Ctrl+B" }), (L.T("rRename"), new[] { "F2" }), (L.T("rDelete"), new[] { "Del" }) }),
@@ -673,6 +673,7 @@ public sealed partial class MainWindow
         _redoBtn.Visibility = full;
         _moreBtn.Visibility = full;
         _exitBtn.Visibility = _presenting ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePageNav();
 
         if (_presenting)
         {

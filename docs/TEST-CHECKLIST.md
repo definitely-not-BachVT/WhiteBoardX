@@ -123,3 +123,15 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 42 | Ctrl+C rồi dán vào Word, Zalo, PowerPoint: ra ảnh nền trắng; đóng app vẫn dán được | Ảnh trong clipboard giả lập đúng; **chưa thử với ứng dụng thật** |
 | 43 | Chọn nét rồi đổi màu, cỡ ở bảng màu; kéo góc và nút Nét −/+ | Đạt phần logic (tự động 22/12); chưa thử kéo bằng chuột, bút thật |
 | 44 | Ctrl+P: PDF khổ A4, không cắt ngang dòng, không có trang trắng, chữ tiếng Việt và ảnh đủ | Đạt (tự động 22/12, mở bằng bộ đọc PDF của Windows); **chưa in thử** |
+
+## O. Bảng nhiều trang (M5)
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 45 | Thêm trang, `PageUp`/`PageDown`, nút `‹` `›`; mỗi trang giữ riêng khung nhìn và Ctrl+Z | Đạt phần logic (tự động 22/12); phím thật chưa thử |
+| 46 | Danh sách trang: hình thu nhỏ, đổi thứ tự, nhân bản, xoá rồi Hoàn tác | Đạt (tự động 22/12) |
+| 47 | Đang giải hoặc nhận diện thì sang trang khác: kết quả không rơi nhầm trang | Đạt với phép giải (tự động 22/12); nhận diện chưa thử |
+| 48 | Đóng app, mở lại: đủ trang, đúng thứ tự | Đạt (tự động 22/12, hai tiến trình nối tiếp, đóng khi chưa kịp tự lưu) |
+| 49 | Ctrl+P: đủ mọi trang, trang trống bỏ qua | Đạt (tự động 22/12) |
+| 50 | Màn hình phóng 125–150%, cửa sổ nhỏ nhất: thanh trên cùng không tràn | Đạt ở 125% (tự động 22/12); 150% chưa thử |
+| 51 | Trình chiếu bảng nhiều trang: nút `‹` `›` trên thanh công cụ, bấm bằng bút và ngón tay | Đạt phần bấm nút (tự động 22/12); chưa thử bút, cảm ứng thật |

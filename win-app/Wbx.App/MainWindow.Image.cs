@@ -41,13 +41,13 @@ public sealed partial class MainWindow
     /// <summary>Đặt từng ảnh lên bảng; <paramref name="at"/> (tọa độ board) là chỗ thả, null thì giữa màn.</summary>
     private async Task PlaceImages(IReadOnlyList<IRandomAccessStreamReference> sources, Point? at = null)
     {
-        var boardId = _board?.Id;
+        var (boardId, page) = (_board?.Id, _page);
         foreach (var source in sources)
         {
             try
             {
                 var (bytes, extension, width, height) = await EncodeImage(source);
-                if (boardId is null || _board?.Id != boardId) return; // đã sang bảng khác trong lúc giải mã
+                if (boardId is null || _board?.Id != boardId || _page != page) return; // đã sang bảng, trang khác trong lúc giải mã
                 var file = _store.SaveImage(boardId, bytes, extension);
                 PlaceImage(file, width, height, at);
                 if (at is { } p) at = new Point(p.X + 24 / _scale, p.Y + 24 / _scale); // thả nhiều file: xếp lệch nhau
@@ -196,10 +196,10 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Chờ mọi ảnh của bảng nạp xong (xuất PNG không được ra khung xám).</summary>
-    private async Task WaitForImages()
+    /// <summary>Chờ mọi ảnh trong các object này nạp xong (xuất PNG, PDF không được ra khung xám).</summary>
+    private async Task WaitForImages(IEnumerable<ObjectJson> objects)
     {
-        var files = _engine.Objects.Select(ImageObject.Read).OfType<ImageProps>().Select(p => p.File).Distinct().ToList();
+        var files = objects.Select(ImageObject.Read).OfType<ImageProps>().Select(p => p.File).Distinct().ToList();
         foreach (var file in files) await LoadImage(file);
         // Ảnh do lượt vẽ nạp dở: LoadImage ở trên trả về ngay, nên chờ thêm (tối đa 5 s).
         for (int i = 0; i < 100 && files.Any(f => _images.GetValueOrDefault(f) is null && _board is { } b && _store.ImagePath(b.Id, f) is not null); i++)

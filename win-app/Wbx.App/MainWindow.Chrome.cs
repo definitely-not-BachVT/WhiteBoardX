@@ -85,7 +85,8 @@ public sealed partial class MainWindow
         host.SizeChanged += (_, _) => { PositionAiLayer(); PlaceDock(); };
         host.Children.Add(BuildZoomSlider());
         host.Children.Add(BuildSidebar());
-        host.Children.Add(BuildToast());
+        host.Children.Add(BuildPageList());
+        host.Children.Add(BuildToast()); // trên danh sách trang: nút Hoàn tác xoá trang không bị che
         host.Children.Add(BuildPresentPill());
         host.Children.Add(BuildDock());
         _root.Children.Add(host);
@@ -220,6 +221,7 @@ public sealed partial class MainWindow
         zoomOut.Click += (_, _) => ZoomBy(1 / 1.25);
         zoomIn.Click += (_, _) => ZoomBy(1.25);
         Loc(() => { Tip(zoomOut, L.T("zoomOut")); Tip(zoomIn, L.T("zoomIn")); });
+        right.Children.Add(BuildPageNav());
         right.Children.Add(new Border
         {
             BorderBrush = Tok.LinePaper, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
@@ -237,9 +239,16 @@ public sealed partial class MainWindow
         right.Children.Add(lang);
         bar.Children.Add(right);
 
+        // Cửa sổ hẹp (màn hình phóng 125–150%): ẩn nút có lối khác — ngôn ngữ (F1), vừa khung (Shift+1), thêm trang (menu Thêm).
         // Tên bảng dài: cắt "…" thay vì đẩy cụm nút bên phải ra ngoài.
-        bar.SizeChanged += (_, _) =>
-            _title.MaxWidth = Math.Max(80, bar.ActualWidth - 28 - _chip.ActualWidth - 24 - right.ActualWidth - 24);
+        void Arrange()
+        {
+            lang.Visibility = bar.ActualWidth >= 760 ? Visibility.Visible : Visibility.Collapsed;
+            fit.Visibility = _addPage.Visibility = bar.ActualWidth >= 620 ? Visibility.Visible : Visibility.Collapsed;
+            _title.MaxWidth = Math.Max(40, bar.ActualWidth - 28 - _chip.ActualWidth - 24 - right.ActualWidth - 24);
+        }
+        bar.SizeChanged += (_, _) => Arrange();
+        right.SizeChanged += (_, _) => Arrange();
         return bar;
     }
 
@@ -291,6 +300,7 @@ public sealed partial class MainWindow
         RenderObjectBar();
         if (_styleFlyout.Visibility == Visibility.Visible) RenderStyleFlyout();
         if (_moreMenu.Visibility == Visibility.Visible) RenderMoreMenu();
+        if (_pagesFlyout.Visibility == Visibility.Visible) RenderPageList();
         if (_sidebar.Visibility == Visibility.Visible) RenderBoardList();
         if (_modalLayer.Visibility == Visibility.Visible) RenderShortcuts();
     }
@@ -379,6 +389,7 @@ public sealed partial class MainWindow
         bar.Children.Add(_moreBtn);
 
         // Chỉ hiện khi trình chiếu (design P0 #7).
+        bar.Children.Add(_presentNav);
         _exitBtn = ChromeButton(Ui.Icon(Ico.ExitFullscreen, 24, Tok.ChromeText));
         _exitBtn.Visibility = Visibility.Collapsed;
         _exitBtn.Click += (_, _) => TogglePresentation();
@@ -456,7 +467,7 @@ public sealed partial class MainWindow
     }
 
     private bool FlyoutOpen =>
-        _styleFlyout.Visibility == Visibility.Visible || _moreMenu.Visibility == Visibility.Visible;
+        _styleFlyout.Visibility == Visibility.Visible || _moreMenu.Visibility == Visibility.Visible || _pagesFlyout.Visibility == Visibility.Visible;
 
     private void SetTool(InkTool tool, bool animate = false)
     {
@@ -654,6 +665,7 @@ public sealed partial class MainWindow
         _moreMenu.Width = 296;
         p.Children.Add(MenuItem(Ico.Boards, L.T("boards"), "Ctrl+B", Tok.Ink, () => ToggleSidebar(animate: true)));
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
+        p.Children.Add(MenuItem(Ico.Page, L.T("addPage"), "", Tok.Ink, AddPage));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
         p.Children.Add(MenuItem(Ico.Pdf, L.T("exportPdfCmd"), "Ctrl+P", Tok.Ink, ExportPdf));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
@@ -727,11 +739,12 @@ public sealed partial class MainWindow
     {
         if (!FlyoutOpen) return false;
         // Ẩn panel đang giữ focus → WinUI đẩy focus về nút đầu tiên (nút "−" topbar); trả về canvas.
-        bool hadFocus = FocusWithin(_styleFlyout) || FocusWithin(_moreMenu);
-        var trigger = _styleFlyout.Visibility == Visibility.Visible ? _styleBtn : _moreBtn;
-        foreach (var f in new[] { _styleFlyout, _moreMenu }) Anim.OnHide(f, animate ? 110 : 0);
+        bool hadFocus = FocusWithin(_styleFlyout) || FocusWithin(_moreMenu) || FocusWithin(_pagesFlyout);
+        var trigger = _styleFlyout.Visibility == Visibility.Visible ? _styleBtn : _pagesFlyout.Visibility == Visibility.Visible ? _pageBtn : _moreBtn;
+        foreach (var f in new[] { _styleFlyout, _moreMenu, _pagesFlyout }) Anim.OnHide(f, animate ? 110 : 0);
         _styleFlyout.Visibility = Visibility.Collapsed;
         _moreMenu.Visibility = Visibility.Collapsed;
+        _pagesFlyout.Visibility = Visibility.Collapsed;
         _styleBtn.Background = Tok.Transparent;
         _moreBtn.Background = Tok.Transparent;
         if (hadFocus && toTrigger) trigger.Focus(FocusState.Keyboard);

@@ -110,6 +110,21 @@ Các khoá thêm trong `props.graph`, thiếu thì như bản cũ (bảng cũ m�
 - `tangents: [{row, x0}]`, `fills: [{row, other, a, b}]` (`other` thiếu = trục Ox). Hệ số góc và diện tích **tính lại khi vẽ** (theo tham số đang kéo), không lưu. Diện tích là tích phân số của |f − g| nên hiện dấu ≈.
 - Giới hạn: 4 hàm, 4 tham số, 8 tiếp tuyến và miền tô cho một đồ thị.
 
+### 2.5. Bảng nhiều trang — trường `Pages` (WinUI, 2026-12-22)
+
+```jsonc
+{
+  "Strokes": [], "Objects": [],                        // trang 1, như trước
+  "Pages": [ { "Strokes": [], "Objects": [] } ]        // trang 2 trở đi; bảng một trang không có trường này
+}
+```
+
+- File cũ đọc được ngay; bảng một trang ghi ra y như trước. Phần `null` hoặc thiếu trong `Pages` đọc thành trang trống.
+- **Bản app trước thay đổi này không biết `Pages`:** mở bảng nhiều trang bằng bản cũ rồi sửa thì khi lưu mất từ trang 2. Phải cập nhật app trước khi mở.
+- Trong app mỗi trang là một `InkEngine`, nên hoàn tác tách riêng. Rời trang thì huỷ nhận diện và phép giải đang chờ.
+- Xung đột phiên bản so tổng nội dung của mọi trang.
+- Web chưa có trang.
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

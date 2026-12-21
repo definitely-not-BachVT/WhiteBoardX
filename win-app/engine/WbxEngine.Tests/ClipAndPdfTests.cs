@@ -133,9 +133,8 @@ public class ClipAndPdfTests
     [Fact]
     public void Writer_OffsetsPointAtObjects()
     {
-        var layout = PdfPages.Split([new(0, 0, 100, 200)])!;
         using var ms = new MemoryStream();
-        PdfWriter.Write(ms, layout, [new([1, 2, 3], 10, 20, 75, 150), new([4, 5], 10, 20, 75, 150)]);
+        PdfWriter.Write(ms, [new([1, 2, 3], 10, 20, 75, 150, 595.28, 841.89), new([4, 5], 10, 20, 75, 150, 841.89, 595.28)]);
         var text = Encoding.Latin1.GetString(ms.ToArray());
         Assert.StartsWith("%PDF-1.4", text);
         int xref = int.Parse(Regex.Match(text, @"startxref\n(\d+)").Groups[1].Value);
@@ -144,5 +143,7 @@ public class ClipAndPdfTests
         Assert.Equal(8, offsets.Count);
         for (int i = 0; i < offsets.Count; i++) Assert.StartsWith($"{i + 1} 0 obj", text[offsets[i]..]);
         Assert.Contains("/Count 2 /Kids [3 0 R 6 0 R]", text);
+        Assert.Contains("/MediaBox [0 0 595.28 841.89] /Contents 4 0 R", text);
+        Assert.Contains("/MediaBox [0 0 841.89 595.28] /Contents 7 0 R", text); // tờ dọc và tờ ngang trong cùng một file
     }
 }
