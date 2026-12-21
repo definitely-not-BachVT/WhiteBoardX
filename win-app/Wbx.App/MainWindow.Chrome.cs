@@ -655,6 +655,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
         p.Children.Add(MenuItem(Ico.TypeFormula, L.T("typeFormula"), "T", Tok.Ink, TypeFormula));
+        p.Children.Add(MenuItem(Ico.Text, L.T("addText"), "X", Tok.Ink, AddText));
         p.Children.Add(MenuItem(Ico.Paste, L.T("pasteCmd"), "Ctrl+V", Tok.Ink, PasteFromClipboard));
         p.Children.Add(MenuHeader("AI"));
         p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.Ink, ToggleRecognize));

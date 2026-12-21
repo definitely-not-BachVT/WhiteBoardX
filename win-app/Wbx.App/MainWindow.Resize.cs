@@ -75,6 +75,11 @@ public sealed partial class MainWindow
         var next = BoardObjects.Resized(obj, factor);
         if (BoardObjects.ResizeFrame(next) == BoardObjects.ResizeFrame(obj)) return; // đã chạm giới hạn
         _pick = null; // vùng bao của công cụ Select đã cũ; vẫn giữ object đang chọn
+        if (TextObject.Read(next) is { } text) // đổi bề rộng: xuống dòng khác đi nên đo lại chiều cao
+        {
+            if (UpdateText(id, FitText(text))) ScheduleSave();
+            return;
+        }
         // Bảng to ra có thể đè đồ thị của chính công thức: UpdateFormula đẩy nó sang phải, cùng một bước.
         if (LatexObject.Read(next) is { } p ? UpdateFormula(id, p) : _engine.UpdateObject(next)) ScheduleSave();
     }

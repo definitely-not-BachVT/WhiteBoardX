@@ -667,6 +667,7 @@ public sealed partial class MainWindow : Window
             case VirtualKey.F when !ctrl: TogglePresentation(); break;
             case VirtualKey.R when !ctrl: ToggleRecognize(); break;
             case VirtualKey.T when !ctrl: TypeFormula(); break;
+            case VirtualKey.X when !ctrl: AddText(); break;
             case VirtualKey.V when ctrl: PasteFromClipboard(); break;
             case VirtualKey.Enter when _rec?.Latex is not null && !EditorOpen: AcceptRecognition(); break;
             case VirtualKey.Delete when (_pick is not null || _selectedId is not null) && _sidebar.Visibility != Visibility.Visible:

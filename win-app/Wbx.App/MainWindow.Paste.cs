@@ -39,8 +39,10 @@ public sealed partial class MainWindow
         switch (paste.Kind)
         {
             case PasteKind.Formula: PlaceFormula(paste.Latex, fromPaste: true); break;
-            case PasteKind.TooLong: ShowToast(L.T("pasteTooLong", PasteText.MaxLength), ToastKind.Info, duration: TimeSpan.FromSeconds(5)); break;
-            case PasteKind.NotFormula: ShowToast(L.T("pasteNotFormula"), ToastKind.Info, duration: TimeSpan.FromSeconds(6)); break;
+            case PasteKind.Text: PlaceText(paste.Text); break;
+            case PasteKind.TooLong:
+                ShowToast(L.T("pasteTooLong", TextObject.MaxChars, PasteText.MaxLength), ToastKind.Info, duration: TimeSpan.FromSeconds(5));
+                break;
             default: ShowToast(L.T("pasteEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); break;
         }
     }
