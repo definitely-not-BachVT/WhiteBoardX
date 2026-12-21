@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Graphics.Canvas;
 using Microsoft.UI;
 using Windows.ApplicationModel.DataTransfer;
@@ -13,6 +14,7 @@ namespace Wbx.App;
 public sealed partial class MainWindow
 {
     private const string ClipFormat = "WhiteBoardX.Selection";
+    private const ulong MaxClipBytes = 100_000_000;
 
     private BoardSelection? CurrentPick() =>
         _pick ?? (_selectedId is { } id ? BoardSelection.Of(_engine.Objects, id) : null);
@@ -37,7 +39,11 @@ public sealed partial class MainWindow
         try
         {
             var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
-            data.SetData(ClipFormat, clip.Serialize());
+            // Stream chứ không phải chuỗi: định dạng riêng qua clipboard thật (nhất là sau khi đóng app) là khối byte.
+            var raw = new InMemoryRandomAccessStream();
+            await raw.WriteAsync(System.Text.Encoding.UTF8.GetBytes(clip.Serialize()).AsBuffer());
+            raw.Seek(0);
+            data.SetData(ClipFormat, raw);
             await WaitForImages();
             var bounds = clip.Strokes.Select(InkArea).Concat(clip.Objects.Select(BoardObjects.Bounds).OfType<Rect2>()).Aggregate((a, b) => a.Union(b));
             using var image = RenderToImage(clip.Strokes, clip.Objects, bounds, 12, 2, Colors.White);
@@ -64,8 +70,17 @@ public sealed partial class MainWindow
         if (SelectionClip() is { } clip) InsertClip(clip.Copy(24 / _scale, 24 / _scale));
     }
 
-    private static async Task<BoardClip?> ClipIn(DataPackageView content) =>
-        content.Contains(ClipFormat) ? BoardClip.TryParse(await content.GetDataAsync(ClipFormat) as string) : null;
+    private static async Task<BoardClip?> ClipIn(DataPackageView content)
+    {
+        if (!content.Contains(ClipFormat)) return null;
+        var data = await content.GetDataAsync(ClipFormat);
+        if (data is not IRandomAccessStream source) return BoardClip.TryParse(data as string);
+        using var stream = source.CloneStream();
+        if (stream.Size > MaxClipBytes) return null;
+        var bytes = new byte[stream.Size];
+        await stream.AsStreamForRead().ReadExactlyAsync(bytes);
+        return BoardClip.TryParse(bytes);
+    }
 
     /// <summary>Dán vùng chọn vào giữa màn (tránh đè thứ đã có). Từ bảng khác thì chép cả file ảnh sang.</summary>
     private void PasteClip(BoardClip clip)

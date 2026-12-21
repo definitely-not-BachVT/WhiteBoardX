@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text;
 using WbxEngine.Ink;
 
 namespace WbxEngine.Board;
@@ -19,6 +19,14 @@ public sealed record BoardClip(string BoardId, IReadOnlyList<Stroke> Strokes, IR
     {
         Id = BoardId, Strokes = Strokes.Select(StrokeJson.FromEngine).ToList(), Objects = Objects.ToList(),
     });
+
+    /// <summary>Byte lấy từ clipboard: UTF-8 (app ghi) hoặc UTF-16 (Windows tự đổi chuỗi), có thể thừa byte 0 ở cuối.</summary>
+    public static BoardClip? TryParse(byte[] data)
+    {
+        if (data.Length > 2L * MaxChars) return null;
+        bool wide = data.Length >= 2 && data[1] == 0; // JSON mở đầu bằng '{' nên byte thứ hai chỉ bằng 0 ở UTF-16
+        return TryParse((wide ? Encoding.Unicode : Encoding.UTF8).GetString(data).TrimEnd('\0'));
+    }
 
     public static BoardClip? TryParse(string? json)
     {

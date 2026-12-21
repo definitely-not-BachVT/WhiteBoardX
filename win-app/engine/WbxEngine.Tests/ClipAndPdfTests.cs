@@ -70,6 +70,16 @@ public class ClipAndPdfTests
     public void TryParse_RejectsBadClipboard(string? json) => Assert.Null(BoardClip.TryParse(json));
 
     [Fact]
+    public void TryParse_ReadsUtf8AndUtf16Bytes_WithTrailingZeros()
+    {
+        var json = new BoardClip("bảng", [S(1, 2)], []).Serialize();
+        foreach (var bytes in new[] { Encoding.UTF8.GetBytes(json), Encoding.Unicode.GetBytes(json + "\0"), [.. Encoding.UTF8.GetBytes(json), 0, 0, 0] })
+            Assert.Equal("bảng", BoardClip.TryParse(bytes)!.BoardId);
+        Assert.Null(BoardClip.TryParse([]));
+        Assert.Null(BoardClip.TryParse([1, 0, 255]));
+    }
+
+    [Fact]
     public void ChangeInk_RecolorsAndScales_OnlyPickedStrokes()
     {
         var e = Engine([S(0, 0), S(0, 500)], Formula("f", 0, 100));
