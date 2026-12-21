@@ -31,6 +31,7 @@ public sealed partial class MainWindow
     /// <summary>Dựng các trang từ file; <paramref name="index"/> là trang mở đầu tiên.</summary>
     private void LoadPages(BoardDocument doc, int index)
     {
+        CloseFlyouts(); // danh sách trang đang mở là của bảng cũ
         _pages = doc.ReadPages().Select(p =>
         {
             var page = new BoardPage();
@@ -107,7 +108,7 @@ public sealed partial class MainWindow
 
     private void DuplicatePage(BoardPage source)
     {
-        if (_board is null) return;
+        if (_board is null || !_pages.Contains(source)) return;
         CommitGraph();
         var copy = new BoardClip(_board.Id, source.Engine.Strokes, source.Engine.Objects).Copy(0, 0); // Id mới cho mọi thứ
         var page = new BoardPage { View = source == _page ? (_scale, _offsetX, _offsetY) : source.View };
@@ -158,7 +159,7 @@ public sealed partial class MainWindow
         Button Nav(string icon, Action act)
         {
             var b = Ui.Btn(Ui.Icon(icon, 20, Tok.Ink), 44, 44, 9, Tok.Transparent, Tok.Subtle, Tok.Ink);
-            b.Click += (_, _) => act();
+            b.Click += (_, _) => { CloseFlyouts(); act(); }; // danh sách trang đang mở sẽ cũ
             return b;
         }
         _prevPage = Nav(Ico.Left, () => GoToPage(PageIndex - 1));

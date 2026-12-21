@@ -710,8 +710,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.C when ctrl: CopySelection(); break;
             case VirtualKey.D when ctrl: DuplicateSelection(); break;
             case VirtualKey.N when ctrl: NewBoard(); break;
-            case VirtualKey.PageUp: GoToPage(PageIndex - 1); break;
-            case VirtualKey.PageDown: GoToPage(PageIndex + 1); break;
+            case VirtualKey.PageUp: CloseFlyouts(); GoToPage(PageIndex - 1); break;
+            case VirtualKey.PageDown: CloseFlyouts(); GoToPage(PageIndex + 1); break;
             case VirtualKey.B when ctrl: ToggleSidebar(); break;
 
             case VirtualKey.V when !ctrl: SetMode(Mode.Select); break;

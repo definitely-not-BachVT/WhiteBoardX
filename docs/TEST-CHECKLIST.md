@@ -131,6 +131,6 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 45 | Thêm trang, `PageUp`/`PageDown`, nút `‹` `›`; mỗi trang giữ riêng khung nhìn và Ctrl+Z | Đạt phần logic (tự động 22/12); phím thật chưa thử |
 | 46 | Danh sách trang: hình thu nhỏ, đổi thứ tự, nhân bản, xoá rồi Hoàn tác | Đạt (tự động 22/12) |
 | 47 | Đang giải hoặc nhận diện thì sang trang khác: kết quả không rơi nhầm trang | Đạt với phép giải (tự động 22/12); nhận diện chưa thử |
-| 48 | Đóng app, mở lại: đủ trang, đúng thứ tự | Đạt khi mở lại bảng trong cùng phiên (tự động 22/12); **chưa thử tắt hẳn app** |
+| 48 | Đóng app, mở lại: đủ trang, đúng thứ tự | Đạt (tự động 22/12, hai tiến trình nối tiếp, đóng khi chưa kịp tự lưu) |
 | 49 | Ctrl+P: đủ mọi trang, trang trống bỏ qua | Đạt (tự động 22/12) |
 | 50 | Màn hình phóng 125–150%, cửa sổ nhỏ nhất: thanh trên cùng không tràn | Đạt ở 125% (tự động 22/12); 150% chưa thử |
