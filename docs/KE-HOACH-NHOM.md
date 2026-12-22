@@ -93,7 +93,7 @@ Lỗi:
 
 `solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
 
-`graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
+`graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Thêm `, x \in [a; b]` thì chỉ vẽ hàm trên khoảng đó (`from`, `to` như một khúc; mút hở vẽ chấm rỗng); chưa dùng được cho hệ, hàm từng khúc và đường tròn. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
 
 `table` nhận `y = …`, `f(x) = …` hoặc biểu thức theo x, không tham số: đa thức, phân thức (bậc tử/mẫu ≤ 8), căn, mũ, logarit, lượng giác; tối đa 6 cột giữa hai mút (`too_large` nếu vượt). Thêm `, x \in [a; b]` (hoặc `(a; b)`, mút có thể là `\infty`) để xét trên một khoảng; hàm lượng giác không ghi khoảng thì lấy `[0; 2π]`. Nghiệm của y' được tìm chính xác hoặc bằng định lý Rolle; không chứng minh được là đủ nghiệm thì báo `unsupported`, không đưa ra bảng thiếu điểm. Chưa hỗ trợ: giá trị tuyệt đối (gồm `√(x²)`), căn bậc lẻ của biểu thức có thể âm, tổng mũ và lượng giác, hàm hằng. `x^{1/2}` có miền x > 0, `√x` có miền x ≥ 0.
 

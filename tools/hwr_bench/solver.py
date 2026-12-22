@@ -564,14 +564,46 @@ def _piecewise(body):
     return {"curves": curves, "params": params, "points": []}
 
 
+# "…, x \\in [a; b]" ở cuối công thức: chỉ xét hàm trên khoảng hoặc đoạn đó (bảng biến thiên và đồ thị).
+_SPAN = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![a-zA-Z])|,|;|\(|\\text\s*\{[^{}]*\}|\\(?:forall|left\()(?![a-zA-Z]))*x\s*(?:\\in(?![a-zA-Z])|∈)\s*(?:\\left)?\s*([\[(])"
+                   r"([^;\[\]]+)[;]([^;\[\]]+?)(?:\\right)?\s*([\])])\s*(\\\]|\$\$?)?\s*[.,]?\s*$")
+
+
+def _span(text):
+    """Một mút của khoảng: hằng số hoặc ±∞."""
+    infinite = re.fullmatch(r"\s*([+-]?)\s*(?:\\infty|∞)\s*", text)
+    if infinite:
+        return -sp.oo if infinite[1] == "-" else sp.oo
+    values = _read(text, _Builder(), funcs=True)
+    if len(values) != 1 or values[0] is None:
+        raise _Fail("unsupported", "interval")
+    value = values[0].subs(sp.Symbol("e", real=True), sp.E)
+    if value.free_symbols:
+        raise _Fail("unsupported", "interval")
+    return value
+
+
+def _take_span(latex):
+    """Tách ", x \\in [a; b]" -> (công thức, (a, b), (hở trái, hở phải)); không ghi khoảng thì hai phần sau là None."""
+    given = _SPAN.search(latex)
+    if not given:
+        return latex, None, None
+    span = _span(given[2]), _span(given[3])
+    if not sp.N(span[0], 50) < sp.N(span[1], 50):
+        raise _Fail("undefined", "empty interval")
+    return latex[:given.start()] + (given[5] or ""), span, (given[1] == "(", given[4] == ")")
+
+
 def _graph(latex):
     if len(latex) > MAX_INPUT:
         raise _Fail("unsupported", "too long")
-    latex = fix(latex)
+    latex, span, opens = _take_span(fix(latex))
     pieces = _PIECEWISE.fullmatch(_BRACED_ARRAY.sub(r"\\begin{cases}\2\\end{cases}", latex))
+    system = _SYSTEM.fullmatch(latex)
+    if span and (pieces or system):
+        raise _Fail("unsupported", "an interval needs one function")
     if pieces:
         return _piecewise(pieces[1])
-    system = _SYSTEM.fullmatch(latex)
     rows = [row for row in system[1].split(r"\\") if row.strip()] if system else [latex]
     if not 1 <= len(rows) <= MAX_SYSTEM:
         raise _Fail("unsupported", "number of equations")
@@ -594,6 +626,12 @@ def _graph(latex):
         if single and not F.has(y):
             raise _Fail("unsupported", "an equation in x only: solve it with S")
         curves += _curves(F, x, y, i, count)
+    if span:
+        if len(curves) != 1:  # đường tròn có hai nhánh, không phải hàm số
+            raise _Fail("unsupported", "an interval needs one function")
+        for key, at, is_open in zip(("from", "to"), span, opens):
+            if at.is_finite:
+                curves[0] |= {key: float(_numeric(at)), key + "Open": is_open}
     params = sorted(names - {"x", "y"})
     if params and not single:
         raise _Fail("unsupported", "systems are drawn only in x and y")
@@ -955,35 +993,12 @@ def _school(latex):
     return _FN.sub(lambda m: "\\" + m[1] + (m[2] or m[4] or "") + " " + m[3].replace(" ", ""), latex)
 
 
-# "…, x \\in [a; b]" ở cuối công thức: lập bảng trên khoảng hoặc đoạn đó.
-_SPAN = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![a-zA-Z])|,|;|\(|\\text\s*\{[^{}]*\}|\\(?:forall|left\()(?![a-zA-Z]))*x\s*(?:\\in(?![a-zA-Z])|∈)\s*(?:\\left)?\s*[\[(]"
-                   r"([^;\[\]]+)[;]([^;\[\]]+?)(?:\\right)?\s*[\])]\s*(\\\]|\$\$?)?\s*[.,]?\s*$")
-
-
-def _span(text):
-    """Một mút của khoảng: hằng số hoặc ±∞."""
-    infinite = re.fullmatch(r"\s*([+-]?)\s*(?:\\infty|∞)\s*", text)
-    if infinite:
-        return -sp.oo if infinite[1] == "-" else sp.oo
-    values = _read(text, _Builder(), funcs=True)
-    if len(values) != 1 or values[0] is None:
-        raise _Fail("unsupported", "interval")
-    value = values[0].subs(sp.Symbol("e", real=True), sp.E)
-    if value.free_symbols:
-        raise _Fail("unsupported", "interval")
-    return value
-
-
 def _table(latex):
     if len(latex) > MAX_INPUT:
         raise _Fail("unsupported", "too long")
     latex = fix(latex)
-    span, given = (-sp.oo, sp.oo), _SPAN.search(latex)
-    if given:
-        latex = latex[:given.start()] + (given[3] or "")
-        span = _span(given[1]), _span(given[2])
-        if not sp.N(span[0], 50) < sp.N(span[1], 50):
-            raise _Fail("undefined", "empty interval")
+    latex, given, _ = _take_span(latex)
+    span = given or (-sp.oo, sp.oo)
     if _SYSTEM.fullmatch(latex):
         raise _Fail("unsupported", "a variation table needs one function")
     builder = _Builder()
@@ -1372,7 +1387,15 @@ PIECEWISE = [  # (đầu vào, [(from, to, from hở, to hở)])
     (r"y=\begin{cases}1 khi x>-1\\ 0 khi -1 \ge x\end{cases}", [(-1, None, True, False), (None, -1, False, False)]),
 ]
 
+GRAPH_SPANS = [  # (đầu vào, (from, to, from hở, to hở))
+    (r"y=x^2, x\in[0;2]", (0, 2, False, False)),
+    (r"\[y=\sin x,\ x\in\left(-\pi;\pi\right]\]", (-math.pi, math.pi, True, False)),
+    (r"y=ax+1, x\in(0;+\infty)", (0, None, True, False)),
+]
+
 GRAPH_ERRORS = [
+    (r"x^2+y^2=1, x\in[0;1]", "unsupported"), (r"y=x, x\in[1;0]", "undefined"),
+    (r"y=\begin{cases}x&x>0\\ 1&x\le 0\end{cases}, x\in[0;1]", "unsupported"),
     ("x+2=5", "unsupported"), ("5", "unsupported"), ("2+3=", "unsupported"), ("y^3=x", "unsupported"),
     (r"\sin y=x", "unsupported"), ("y=a+b+c+d+f", "unsupported"), (r"y=\int x", "unsupported"),
     (r"\begin{cases}y=ax\\ y=1\end{cases}", "unsupported"), (r"\begin{cases}a+b=1\\ a-b=0\end{cases}", "unsupported"),
@@ -1491,6 +1514,10 @@ def _graph_check():
         got = graph(latex)
         assert "error" not in got and [(c.get("from"), c.get("to"), c.get("fromOpen", False), c.get("toOpen", False))
                                        for c in got["curves"]] == want, (latex, got)
+    for latex, want in GRAPH_SPANS:
+        got = graph(latex)
+        assert "error" not in got and [(c.get("from"), c.get("to"), c.get("fromOpen", False), c.get("toOpen", False))
+                                       for c in got["curves"]] == [want], (latex, got)
     for latex, code in GRAPH_ERRORS:
         got = graph(latex)
         assert got.get("error", ("",))[0] == code, (latex, got, code)
@@ -1517,7 +1544,7 @@ def _self_check():
         assert worker.table("y=x^2")["signs"] == ["-", "+"]
     finally:
         worker.close()
-    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1 + len(PIECEWISE)} graph, "
+    print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1 + len(PIECEWISE) + len(GRAPH_SPANS)} graph, "
           f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, worker OK")
 
 

@@ -142,5 +142,6 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 |:-|:-|:-|
 | 52 | Bấm B với `y = √(4−x²)`, `√(x²−1)`, `ln x`, `(ln x)/x`, `x²e^{-x}`: mút hữu hạn, gạch chéo khoảng không xác định, vạch `||` | Đạt (tự động 22/12) |
 | 53 | Bấm B với `sin x`, `x + 2cos x`, `tan x`: mặc định `[0; 2π]`; gõ thêm `, x \in [0; \pi]` để đổi khoảng | Đạt (tự động 22/12) |
+| 53b | Bấm G rồi B trên `y = x³ − 3x, x \in [0; 2]`: đồ thị chỉ vẽ trên đoạn, chấm đặc ở mút kín, chấm rỗng ở mút hở | Đạt (tự động 22/12) |
 | 54 | **Viết tay** các hàm trên rồi nhận diện (R) và bấm B | **Chưa thử** |
 | 55 | Đối chiếu 5–10 bảng với lời giải trong sách giáo khoa hoặc đề thi | **Chưa thử** |
