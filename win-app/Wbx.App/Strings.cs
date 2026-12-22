@@ -192,9 +192,10 @@ public static class L
         // Đồ thị
         ["graph"] = ("Vẽ đồ thị công thức", "Graph the formula"),
         ["graphBtn"] = ("Vẽ đồ thị", "Plot graph"),
-        ["graphUnsupported"] = ("Chưa vẽ được dạng này. Hỗ trợ: y = f(x), f(x) = …, hàm từng khúc, phương trình có y bậc ≤ 2, hệ hai ẩn x, y.",
+        ["graphUnsupported"] = ("Chưa vẽ được dạng này. Hỗ trợ: y = f(x), f(x) = …, hàm từng khúc, phương trình có y bậc ≤ 2, hệ hai ẩn x, y; tham số như m, n.",
                                 "Can't graph this form yet. Supported: y = f(x), f(x) = …, piecewise functions, equations up to y², systems in x and y."),
         ["paramName"] = ("Tham số {0}", "Parameter {0}"),
+        ["paramValue"] = ("Giá trị của {0}", "Value of {0}"),
         ["graphName"] = ("Đồ thị {0} đường.", "Graph with {0} curves."),
         ["graphPoints"] = ("Giao điểm: {0}.", "Intersections: {0}."),
         ["graphAddBtn"] = ("Thêm hàm", "Add function"),

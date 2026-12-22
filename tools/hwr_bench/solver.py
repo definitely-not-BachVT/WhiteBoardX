@@ -831,12 +831,14 @@ def _graph(latex):
             if at.is_finite:
                 curves[0] |= {key: float(_numeric(at)), key + "Open": is_open}
     params = sorted(names - {"x", "y"})
-    if params and not single:
+    # Hệ có tham số: đúng hai phương trình theo x, y; z là ẩn thứ ba chứ không phải tham số.
+    cross = not single and bool(params)
+    if cross and (len(rows) != 2 or not {"x", "y"} <= names or "z" in names):
         raise _Fail("unsupported", "systems are drawn only in x and y")
     if len(params) > MAX_PARAMS:
         raise _Fail("unsupported", "too many parameters")
     points = []
-    if not single:  # giao điểm: dùng đúng cách giải hệ của phím S; giải không được thì chỉ vẽ đường
+    if not single and not cross:  # giao điểm: dùng đúng cách giải hệ của phím S; giải không được thì chỉ vẽ đường
         try:
             _, unknowns, found = _system_points(rows)
             if [str(u) for u in unknowns] == ["x", "y"] and not (found and found[0][0].free_symbols | found[0][1].free_symbols):
@@ -844,7 +846,8 @@ def _graph(latex):
         except (_Fail, NotImplementedError, TypeError, ValueError, ZeroDivisionError,
                 sp.polys.polyerrors.BasePolynomialError):
             pass
-    return {"curves": curves, "params": params, "points": points}
+    result = {"curves": curves, "params": params, "points": points}
+    return result | {"cross": True} if cross else result  # app tự tính giao điểm theo giá trị tham số
 
 
 def _guarded(compute, latex):
@@ -1703,6 +1706,8 @@ GRAPHS = [
     (r"y=2\log_{3}^{2}x+1", [], 1, [(9, {}, [9])], []),
     (r"\begin{cases}x+y=5\\ x-y=1\end{cases}", [], 2, [(0, {}, [5, -1])], [[3, 2]]),
     (r"\begin{cases}x^2+y^2=25\\ x-y=1\end{cases}", [], 3, [(0, {}, [-5, 5, -1])], [[-3, -4], [4, 3]]),
+    (r"\begin{cases}y=ax\\ y=1\end{cases}", ["a"], 2, [(3, {"a": 2}, [6, 1])], []),
+    (r"\begin{cases}y=mx+n\\ x^2+y^2=25\end{cases}", ["m", "n"], 3, [(0, {"m": 2, "n": 1}, [1, -5, 5])], []),
     (r"\begin{cases}y=\sin x\\ y=0\end{cases}", [], 2, [(0, {}, [0, 0])], []),  # giải không được: không có giao điểm
 ]
 
@@ -1725,7 +1730,8 @@ GRAPH_ERRORS = [
     (r"y=\begin{cases}x&x>0\\ 1&x\le 0\end{cases}, x\in[0;1]", "unsupported"),
     ("x+2=5", "unsupported"), ("5", "unsupported"), ("2+3=", "unsupported"), ("y^3=x", "unsupported"),
     (r"\sin y=x", "unsupported"), ("y=a+b+c+d+f", "unsupported"), (r"y=\int x", "unsupported"),
-    (r"\begin{cases}y=ax\\ y=1\end{cases}", "unsupported"), (r"\begin{cases}a+b=1\\ a-b=0\end{cases}", "unsupported"),
+    (r"\begin{cases}x+y=z\\ x-y=1\end{cases}", "unsupported"), (r"\begin{cases}y=mx\\ y=x\\ y=1\end{cases}", "unsupported"),
+    (r"\begin{cases}y=mx\\ m=2\end{cases}", "unsupported"), (r"\begin{cases}a+b=1\\ a-b=0\end{cases}", "unsupported"),
     (r"\begin{cases}y^3=x\\ y=1\end{cases}", "unsupported"), ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"),
     (r"y=\log_1 x", "undefined"), (r"y=\log_{-2} x", "undefined"), (r"y=\sin_2 x", "unsupported"),
     (r"y=\begin{cases}x&x+1>0\\ 1&x<0\end{cases}", "unsupported"), (r"y=\begin{cases}x\\ 1&x<0\end{cases}", "unsupported"),
@@ -1835,6 +1841,7 @@ def _graph_check():
                        for a, b in zip(values, want)), (latex, x, values, want)
         assert len(got["points"]) == len(points) and all(
             math.isclose(a, b, abs_tol=1e-9) for p, q in zip(got["points"], points) for a, b in zip(p, q)), (latex, got)
+    assert graph(r"\begin{cases}y=mx\\ y=x^2\end{cases}")["cross"] is True and "cross" not in graph("y=mx")
     vertical = graph(r"\begin{cases}x=2\\ y=x^2\end{cases}")
     assert vertical["curves"][0] == {"row": 0, "x": 2.0} and vertical["points"] == [[2.0, 4.0]], vertical
     for latex, want in PIECEWISE:

@@ -160,4 +160,56 @@ public class GraphTeachingTests
         Assert.Empty(p.Fills);
         Assert.Null(GraphPlot.Build(G(new GraphCurve { X = double.NaN }), 1.5));
     }
+
+    // ---------------- Hệ có tham số: giao điểm tính theo giá trị thanh kéo ----------------
+
+    private const string Line = """{"op":"add","args":[{"op":"mul","args":[{"v":"m"},{"v":"x"}]},{"v":"n"}]}"""; // y = mx + n
+    private const string Half = """{"op":"pow","args":[{"op":"add","args":[{"n":25.0},{"op":"mul","args":[{"n":-1.0},{"op":"pow","args":[{"v":"x"},{"n":2.0}]}]}]},{"p":1,"q":2}]}""";
+    private const string LowHalf = """{"op":"mul","args":[{"n":-1.0},""" + Half + "]}";
+    private static GraphData Cross(double m, double n, params GraphCurve[] other) => new()
+    {
+        Curves = [C(Line), .. other], Params = ["m", "n"], Values = new() { ["m"] = m, ["n"] = n }, Cross = true,
+    };
+    private static void Same(GraphData g, params (double X, double Y)[] want)
+    {
+        var got = P(g).Points;
+        Assert.True(got.Count == want.Length && got.Zip(want).All(p => Math.Abs(p.First.X - p.Second.X) < 1e-6 && Math.Abs(p.First.Y - p.Second.Y) < 1e-5),
+            string.Join(" ", got));
+    }
+
+    [Fact]
+    public void Crossings_follow_parameters()
+    {
+        Same(Cross(1, 2, C(Square, 1)), (-1, 1), (2, 4));
+        Same(Cross(2, -1, C(Square, 1)), (1, 1));   // tiếp xúc
+        Same(Cross(2, -1.1, C(Square, 1)));         // vừa rời ra
+        Same(Cross(0, 1e-6, C(Square, 1)), (-1e-3, 0), (1e-3, 0)); // hai điểm lọt giữa hai mẫu
+        Same(Cross(1, 1, new GraphCurve { Row = 1, X = 3 }), (3, 4));
+        Same(Cross(0, 0, C("""{"op":"pow","args":[{"v":"x"},{"n":-1.0}]}""", 1))); // đổi dấu qua tiệm cận không phải giao điểm
+        Same(Cross(1, 0, C(X, 1)));                 // trùng nhau
+    }
+
+    [Fact]
+    public void Crossings_with_circle_reach_domain_ends()
+    {
+        GraphCurve[] circle = [C(LowHalf, 1), C(Half, 1)];
+        Same(Cross(1, -5, circle), (0, -5), (5, 0));
+        Same(Cross(0, 0, circle), (-5, 0), (5, 0));
+        Same(Cross(0, 5, circle), (0, 5));
+        Same(Cross(0, 6, circle));
+    }
+
+    [Fact]
+    public void Crossings_survive_adding_and_redrawing_and_plain_graph_has_no_flag()
+    {
+        var g = Cross(1, 2, C(Square, 1));
+        var more = GraphEdit.Add(g, G(C(One)), "y=1")!;
+        Assert.Equal(2, P(more).Points.Count); // hàm thêm vào không sinh giao điểm, như hệ không tham số
+        Assert.Equal(2, P(GraphEdit.Redraw(more, g)).Points.Count);
+        Assert.DoesNotContain("Cross", JsonSerializer.Serialize(G(C(X))));
+    }
+
+    [Theory]
+    [InlineData(0, 10), InlineData(-10, 10), InlineData(10.5, 20), InlineData(-25, 50), InlineData(100, 100), InlineData(1e6, 1e6)]
+    public void Slider_limit_fits_value(double value, double limit) => Assert.Equal(limit, GraphEdit.SliderLimit(value), 6);
 }
