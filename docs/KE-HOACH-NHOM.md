@@ -84,8 +84,9 @@ Lỗi:
 | `result`       | LaTeX của kết quả.                                                                                        |
 | `curves`       | Các đường của `graph`: `{"row","y":cây}` là nhánh y theo x; `{"row","x":số}` là đường thẳng đứng của hệ. `row` là dòng của hệ. |
 | cây biểu thức  | `{"n":số}`, `{"p":tử,"q":mẫu}` (giữ mẫu để căn bậc lẻ của số âm ra số thực), `{"v":tên}`, `{"op":add\|mul\|pow\|sin\|cos\|tan\|cot\|exp\|ln\|abs,"args":[...]}`; tối đa 400 nút. Mẫu cách tính: `solver._value`. |
-| `params`       | Chữ cái ngoài x, y, e, π: tham số có thanh kéo (tối đa 4, chỉ công thức một dòng).                          |
+| `params`       | Chữ cái ngoài x, y, e, π: tham số có thanh kéo và ô số (tối đa 4). Hệ có tham số: đúng hai phương trình theo x, y, không có z. |
 | `points`       | Giao điểm của hệ `[[x,y],...]`, lấy từ đúng cách giải của `solve`; giải không được thì rỗng.               |
+| `cross`        | `true` khi hệ có tham số: `points` rỗng, app tự tính giao điểm của dòng 0 và 1 theo giá trị tham số (`GraphPlot.Crossings`). |
 | `derivative`   | LaTeX của y' (đã rút gọn; phân thức giữ mẫu dạng nhân tử).                                                 |
 | `columns`      | Các cột của bảng, trái sang phải, mọi giá trị là LaTeX. Mút: `{"x","y"}` (giới hạn nếu ở ±∞). Điểm y' = 0: thêm `"d":"0"`. Hàm xác định mà y' không tồn tại (√x tại 0): thêm `"d":"\|\|"`. Hàm không xác định: `{"x","d":"\|\|","left","right"}`, không có `y`; `left`, `right` là giới hạn và chỉ có ở phía mà hàm xác định (điểm bị bỏ như `(x²−1)/(x−1)` tại 1 có giới hạn hữu hạn). Số không viết gọn được thì có `\approx`. |
 | `signs`        | Dấu y' (`+`/`-`) trên từng khoảng giữa hai cột liên tiếp; `/` là khoảng hàm không xác định (app gạch chéo).                                                  |

@@ -164,3 +164,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 62 | Xuất PNG, PDF khi bật dòng kẻ | Đạt (tự động 22/12); chưa in ra giấy |
 | 63 | Viết tay trên dòng kẻ rồi nhận diện (R) | Ảnh gửi đi giống hệt khi tắt dòng kẻ (tự động 22/12); **chưa thử bút thật** |
 | 64 | Độ đậm và khoảng cách dòng khi viết bút, khi chiếu lên máy chiếu | **Chưa thử** |
+
+## S. Tham số m, n trên đồ thị
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 65 | G với `y = x³ − 3mx + n`: kéo `m` rồi kéo `n`, giá trị kia giữ nguyên; Ctrl+Z thì thanh kéo và ô số trở về theo | Đạt (tự động 22/12) |
+| 66 | Điền `0,25`, `-25`, `1/3`, chữ sai; đang gõ dở mà đổi trang, xoá khối | Đạt (tự động 22/12); chưa thử gõ bằng bàn phím thật |
+| 67 | G với hệ `y = mx + 1`, `y = x²` và `y = mx + n`, `x² + y² = 25`: giao điểm chạy theo tham số, có tiếp xúc | Đạt (tự động 22/12) |
+| 68 | Viết tay công thức có `m`, `n` rồi nhận diện (R) và bấm G; kéo thanh bằng bút, ngón tay | **Chưa thử** |

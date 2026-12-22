@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using WbxEngine.Ink;
 
 namespace WbxEngine.Graph;
@@ -45,6 +46,9 @@ public sealed class GraphData
     public List<string> Names { get; set; } = new();
     /// <summary>Số dòng đến từ công thức gốc; các dòng sau do người dùng thêm. 0: tất cả là gốc.</summary>
     public int OwnRows { get; set; }
+    /// <summary>Hệ hai phương trình có tham số (dòng 0 và 1): giao điểm tính lại theo giá trị tham số mỗi lần dựng.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Cross { get; set; }
     public List<GraphTangent> Tangents { get; set; } = new();
     public List<GraphFill> Fills { get; set; } = new();
 
@@ -89,6 +93,7 @@ public static class GraphPlot
         var marks = Marks(data, branches);
         var points = data.Points.Where(p => p is [var px, var py] && double.IsFinite(px) && double.IsFinite(py))
             .Select(p => new Pt(p[0], p[1])).ToList();
+        if (data.Cross) points = Crossings(branches, verticals, -DefaultRange, DefaultRange);
 
         Rect2 view;
         // Khung lưu trong board chỉ dùng khi cỡ hợp lý: khung khổng lồ (tràn thành ∞) làm vòng vẽ lưới chạy mãi.
@@ -108,6 +113,7 @@ public static class GraphPlot
             view = new Rect2(x0, y0, x1, y1);
         }
         var (left, right, bottom, top) = (view.X0, view.X1, view.Y0, view.Y1);
+        if (data.Cross) points = Crossings(branches, verticals, left, right);
         var lines = branches.Select(b => new PlotLine(b.Row, Pieces(b.F, view))).ToList();
         return new Plot(view, NiceStep((right - left) / 8), NiceStep((top - bottom) / 6), lines, verticals, points, marks,
             data.Tangents.SelectMany(t => TangentsAt(branches, t.Row, t.X0)).ToList(),
@@ -157,6 +163,72 @@ public static class GraphPlot
         }
         bool Same(PlotMark a, PlotMark b) => a.Row == b.Row && a.At.X == b.At.X && Math.Abs(a.At.Y - b.At.Y) <= 1e-6 * (1 + Math.Abs(a.At.Y));
         return all.Where((m, i) => !all.Any(o => o.Open != m.Open && Same(o, m)) && !all.Take(i).Any(o => Same(o, m))).ToList();
+    }
+
+    /// <summary>
+    /// Giao điểm của dòng 0 và dòng 1 có x trong [x0, x1], gồm cả chỗ tiếp xúc và đầu mút miền xác định (đường tròn).
+    /// Trống nếu hai đường trùng nhau trên một đoạn.
+    /// </summary>
+    private static List<Pt> Crossings(List<(int Row, Func<double, double> F, Func<double, double> Raw, GraphCurve Curve)> branches,
+        List<(int Row, double X)> verticals, double x0, double x1)
+    {
+        const int n = 1000, max = 16;
+        var found = new List<Pt>();
+        bool Add(double x, double y, double gap, double tolerance)
+        {
+            if (!double.IsFinite(y) || !(Math.Abs(gap) <= tolerance * (1 + Math.Abs(y)))) return true;
+            double near = 1e-6 * (x1 - x0);
+            if (!found.Any(p => Math.Abs(p.X - x) < near && Math.Abs(p.Y - y) < near * (1 + Math.Abs(y)))) found.Add(new Pt(Math.Round(x, 9), Math.Round(y, 9)));
+            return found.Count <= max;
+        }
+        foreach (var (row, x) in verticals.Where(v => v.Row < 2 && v.X >= x0 && v.X <= x1))
+            foreach (var b in branches.Where(b => b.Row == 1 - row)) Add(x, b.F(x), 0, 0);
+        foreach (var a in branches.Where(b => b.Row == 0))
+            foreach (var b in branches.Where(b => b.Row == 1))
+            {
+                double h(double x) => a.F(x) - b.F(x);
+                bool At(double x, double tolerance) => Add(x, a.F(x), h(x), tolerance);
+                bool Root(double lo, double hi) // h đổi dấu trên [lo, hi]; qua tiệm cận thì |h| lớn, bị loại
+                {
+                    double sign = Math.Sign(h(lo));
+                    for (int i = 0; i < 60; i++)
+                        if (h((lo + hi) / 2) * sign > 0) lo = (lo + hi) / 2;
+                        else hi = (lo + hi) / 2;
+                    return At(hi, 1e-6);
+                }
+                var xs = new List<double>();
+                for (int i = 0; i <= n; i++)
+                {
+                    double x = x0 + (x1 - x0) * i / n;
+                    if (i > 0 && double.IsFinite(h(x)) != double.IsFinite(h(xs[^1])))
+                    {
+                        double edge = double.IsFinite(h(x)) ? Edge(h, good: x, bad: xs[^1]) : Edge(h, good: xs[^1], bad: x);
+                        if (!At(edge, 1e-5)) return []; // √ ở mép miền: sai số cỡ căn của bước chia đôi
+                        xs.Add(edge);
+                    }
+                    xs.Add(x);
+                }
+                var hs = xs.Select(h).ToArray();
+                for (int i = 0; i < xs.Count; i++)
+                {
+                    if (hs[i] == 0 && !At(xs[i], 0)) return [];
+                    if (i > 0 && hs[i - 1] * hs[i] < 0 && !Root(xs[i - 1], xs[i])) return [];
+                    // Cùng dấu ba điểm liền mà |h| nhỏ nhất ở giữa: tiếp xúc, hoặc hai giao điểm lọt giữa hai mẫu.
+                    if (i < 2 || !(hs[i - 2] * hs[i - 1] > 0 && hs[i - 1] * hs[i] > 0
+                        && Math.Abs(hs[i - 1]) <= Math.Abs(hs[i - 2]) && Math.Abs(hs[i - 1]) <= Math.Abs(hs[i]))) continue;
+                    double lo = xs[i - 2], hi = xs[i], s = Math.Sign(hs[i - 1]);
+                    for (int k = 0; k < 80; k++)
+                    {
+                        double p = lo + (hi - lo) * 0.382, q = lo + (hi - lo) * 0.618;
+                        if (s * h(p) <= s * h(q)) hi = q;
+                        else lo = p;
+                    }
+                    double low = (lo + hi) / 2;
+                    bool more = s * h(low) < -1e-12 * (1 + Math.Abs(a.F(low))) ? Root(xs[i - 2], low) && Root(low, xs[i]) : At(low, 1e-9);
+                    if (!more) return [];
+                }
+            }
+        return [.. found.OrderBy(p => p.X).ThenBy(p => p.Y)];
     }
 
     /// <summary>

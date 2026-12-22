@@ -20,6 +20,8 @@ public sealed class AiReply
     public List<GraphCurve>? Curves { get; init; }
     public List<string>? Params { get; init; }
     public List<double[]>? Points { get; init; }
+    /// <summary>Hệ hai phương trình có tham số: <see cref="Points"/> trống, giao điểm tính khi vẽ.</summary>
+    public bool Cross { get; init; }
     /// <summary>Op "table": y' (LaTeX), các cột và dấu y' của bảng biến thiên.</summary>
     public string? Derivative { get; init; }
     public List<TableColumn>? Columns { get; init; }

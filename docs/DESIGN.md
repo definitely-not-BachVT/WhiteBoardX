@@ -108,6 +108,7 @@ Các khoá thêm trong `props.graph`, thiếu thì như bản cũ (bảng cũ m�
 - `curves[].from`, `to`, `fromOpen`, `toOpen`: miền của một khúc; các khúc của một hàm cùng `row`. Chấm đặc, chấm rỗng suy ra từ đây, không lưu.
 - `names[row]`: LaTeX của từng hàm cho chú thích. `ownRows`: số dòng đầu đến từ công thức gốc; bấm G lại chỉ thay các dòng này.
 - `tangents: [{row, x0}]`, `fills: [{row, other, a, b}]` (`other` thiếu = trục Ox). Hệ số góc và diện tích **tính lại khi vẽ** (theo tham số đang kéo), không lưu. Diện tích là tích phân số của |f − g| nên hiện dấu ≈.
+- `cross: true` (hệ hai phương trình có tham số): giao điểm **tính lại khi vẽ**, chỉ trong phần x đang hiện; không lưu. Hệ không tham số vẫn lưu `points`.
 - Giới hạn: 4 hàm, 4 tham số, 8 tiếp tuyến và miền tô cho một đồ thị.
 
 ### 2.5. Bảng nhiều trang — trường `Pages` (WinUI, 2026-12-22)

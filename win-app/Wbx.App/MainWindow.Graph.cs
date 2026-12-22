@@ -10,6 +10,7 @@ using WbxEngine.Board;
 using WbxEngine.Graph;
 using WbxEngine.Ink;
 using Windows.Foundation;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Wbx.App;
 
@@ -20,8 +21,10 @@ namespace Wbx.App;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private const double GraphMinHeight = 240, GraphAspect = 1.5, ParamRange = 10;
+    private const double GraphMinHeight = 240, GraphAspect = 1.5;
     private DispatcherQueueTimer? _paramTimer;
+    private Action? _paramTyped; // ô số tham số đang gõ dở; CommitGraph nhận số này trước khi ghi
+    private Action? _showParams; // đưa thanh kéo và ô số về giá trị hiện tại (sau Ctrl+Z, sau khi gõ)
     private string? _paramId; // khối đồ thị có giá trị tham số hoặc khung nhìn đang chờ ghi
     private string? _explore;  // khối đồ thị đang ở chế độ di chuyển trong khung
     private (Point From, Rect2 View)? _graphDrag;
@@ -64,7 +67,7 @@ public sealed partial class MainWindow
     /// <summary>Lăn, bấm nút, phím mũi tên liên tiếp gộp thành một lần ghi (một bước hoàn tác).</summary>
     private void CommitGraphSoon()
     {
-        _paramTimer ??= Timer(TimeSpan.FromMilliseconds(400), CommitGraph);
+        _paramTimer ??= Timer(TimeSpan.FromMilliseconds(400), WriteGraph);
         Restart(_paramTimer);
     }
 
@@ -144,7 +147,7 @@ public sealed partial class MainWindow
     private void ApplyGraph(string id, LatexProps p, AiReply reply)
     {
         CommitGraph(); // giá trị tham số đang chờ ghi cũng được giữ
-        var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [] };
+        var data = new GraphData { Curves = reply.Curves ?? [], Params = reply.Params ?? [], Points = reply.Points ?? [], Cross = reply.Cross };
         if (GraphEdit.Rows(data) == 1) data.Names = [p.Latex];
         var existing = _engine.Objects.FirstOrDefault(o => GraphObject.Read(o)?.SourceId == id);
         var old = existing is null ? null : GraphObject.Read(existing);
@@ -232,51 +235,130 @@ public sealed partial class MainWindow
             }
             stack.Spacing = 8;
             stack.Children.Add(teach);
-            if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph));
+            _showParams = null;
+            if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph.Params));
             _objectBar.Child = stack;
         }
-        AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph)
-            + (GraphRenderer.PlotFor(_selectedId!, p) is { } plot ? DescribeExtras(plot) : "")); // theo tham số đang kéo
+        _showParams?.Invoke();
+        var plot = GraphRenderer.PlotFor(_selectedId!, p); // theo tham số đang kéo
+        AutomationProperties.SetName(_objectBar, DescribeGraph(p.Graph, plot?.Points ?? []) + (plot is null ? "" : DescribeExtras(plot)));
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
-    /// <summary>Thanh kéo cho từng tham số của đồ thị (a, b, …), nằm dưới các nút của công thức.</summary>
-    private UIElement ParamSliders(string id, GraphData graph)
+    /// <summary>Giá trị tham số đang hiện của khối <paramref name="id"/> (kể cả phần chưa ghi); null nếu khối không còn.</summary>
+    private Dictionary<string, double>? ParamValues(string id) =>
+        GraphRenderer.Preview.GetValueOrDefault(id)
+        ?? (_engine.Objects.FirstOrDefault(o => o.Id == id) is { } obj && GraphObject.Read(obj)?.Graph is { } g ? g.Params.ToDictionary(n => n, g.ValueOf) : null);
+
+    private void SetParam(string id, string name, double value)
+    {
+        if (ParamValues(id) is not { } values || !values.ContainsKey(name)) return; // khối đã xoá, hoặc G lại làm mất tham số
+        Pend(id);
+        GraphRenderer.Preview[id] = new(values) { [name] = value };
+        CommitGraphSoon();
+        MarkFrame();
+    }
+
+    /// <summary>Mỗi tham số của đồ thị (m, n, …) có thanh kéo và ô điền số; hai tham số một hàng để thanh nổi ít che đồ thị.</summary>
+    private UIElement ParamSliders(string id, List<string> names)
     {
         var panel = new StackPanel { Spacing = 2, Margin = new Thickness(4, 0, 4, 0) };
-        foreach (var name in graph.Params)
+        StackPanel row = Row();
+        foreach (var name in names)
         {
             var label = Ui.Text(name, 18, Tok.Ink, font: new FontFamily("Cambria Math"));
             label.FontStyle = Windows.UI.Text.FontStyle.Italic;
             label.VerticalAlignment = VerticalAlignment.Center;
-            var value = Ui.Text(GraphRenderer.Number(graph.ValueOf(name)), 14, Tok.InkSoft);
-            value.VerticalAlignment = VerticalAlignment.Center;
-            value.MinWidth = 44;
+            label.MinWidth = 16; // m rộng hơn n: các thanh kéo vẫn thẳng cột
             var slider = new Slider
             {
-                Minimum = -ParamRange, Maximum = ParamRange, StepFrequency = 0.1, SmallChange = 0.1, LargeChange = 1,
-                Value = Math.Clamp(graph.ValueOf(name), -ParamRange, ParamRange), Width = 200,
-                VerticalAlignment = VerticalAlignment.Center,
+                Minimum = -10, Maximum = 10, StepFrequency = 0.1, SmallChange = 0.1, LargeChange = 1, Width = 160,
+                IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center,
             };
+            var box = new TextBox { Width = 84, MaxLength = 16, VerticalAlignment = VerticalAlignment.Center };
+            var error = InlineError();
             AutomationProperties.SetName(slider, L.T("paramName", name));
+            AutomationProperties.SetName(box, L.T("paramValue", name));
+            string shown = ""; // chữ do app ghi vào ô: khác đi nghĩa là người dùng đang gõ
+            bool showing = false;
+
+            void Show(bool overTyping)
+            {
+                if (ParamValues(id) is not { } values || !values.TryGetValue(name, out double v)) return;
+                showing = true;
+                // Chỉ nới, không thu lại: khoảng đổi giữa lúc kéo thì núm nhảy khỏi con trỏ.
+                double limit = Math.Max(slider.Maximum, GraphEdit.SliderLimit(v));
+                (slider.Minimum, slider.Maximum, slider.LargeChange) = (-limit, limit, limit / 10);
+                slider.StepFrequency = slider.SmallChange = limit / 100;
+                slider.Value = v;
+                if (overTyping || box.Text == shown)
+                {
+                    box.Text = shown = GraphRenderer.Number(v, 1e-4);
+                    ShowInlineError(error, null, Tok.Danger);
+                }
+                showing = false;
+            }
+            void Accept()
+            {
+                if (_paramTyped == Accept) _paramTyped = null;
+                if (box.Text == shown) return;
+                if (GraphEdit.ParseNumber(box.Text) is not { } v) { ShowInlineError(error, L.T("graphErrNumber"), Tok.Danger); return; }
+                shown = box.Text;
+                if (ParamValues(id)?.GetValueOrDefault(name) == v) Show(overTyping: true); // gõ lại số cũ: không thêm bước hoàn tác
+                else SetParam(id, name, v);
+            }
             slider.ValueChanged += (_, e) =>
             {
-                if (!GraphRenderer.Preview.TryGetValue(id, out var values))
-                    GraphRenderer.Preview[id] = values = graph.Params.ToDictionary(n => n, graph.ValueOf);
-                values[name] = Math.Round(e.NewValue, 1);
-                value.Text = GraphRenderer.Number(values[name]);
-                Pend(id);
-                CommitGraphSoon();
-                MarkFrame();
+                if (showing) return;
+                if (_paramTyped == Accept) _paramTyped = null;
+                shown = box.Text; // kéo thì bỏ số đang gõ dở
+                SetParam(id, name, Math.Round(e.NewValue, 1));
             };
-            panel.Children.Add(Row(label, slider, value));
+            box.TextChanged += (_, _) =>
+            {
+                if (showing || box.Text == shown) return;
+                if (_paramTyped != Accept) _paramTyped?.Invoke();
+                _paramTyped = Accept;
+                ShowInlineError(error, null, Tok.Danger);
+            };
+            box.GotFocus += (_, _) => box.SelectAll();
+            box.LostFocus += (_, _) => { Accept(); PositionAiLayer(); };
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == VirtualKey.Enter)
+                {
+                    Accept();
+                    WriteGraph(); // mỗi lần Enter là một bước hoàn tác
+                    if (error.Visibility == Visibility.Collapsed) box.SelectAll();
+                    PositionAiLayer();
+                }
+                else if (e.Key == VirtualKey.Escape)
+                {
+                    _paramTyped = null;
+                    Show(overTyping: true);
+                    _overlay.Focus(FocusState.Programmatic);
+                }
+                else return;
+                e.Handled = true;
+            };
+            _showParams += () => Show(overTyping: false);
+            if (row.Children.Count % 2 == 0) panel.Children.Add(row = Row());
+            row.Spacing = 20;
+            row.Children.Add(new StackPanel { Children = { Row(label, slider, box), error } });
         }
         return panel;
     }
 
     private void CommitGraph()
+    {
+        _paramTyped?.Invoke();
+        WriteGraph();
+    }
+
+    /// <summary>Ghi giá trị đang kéo; số đang gõ dở thì để yên (hẹn giờ của lần kéo trước có thể chạy giữa lúc gõ).</summary>
+    private void WriteGraph()
     {
         _paramTimer?.Stop();
         if (_paramId is not { } id) return;
@@ -292,10 +374,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Đọc được bằng trình đọc màn hình: số đường và các giao điểm.</summary>
-    private static string DescribeGraph(GraphData graph)
+    private static string DescribeGraph(GraphData graph, IEnumerable<Pt> crossings)
     {
-        var points = string.Join("; ", graph.Points.Where(p => p.Length == 2)
-            .Select(p => $"({GraphRenderer.Number(p[0])}; {GraphRenderer.Number(p[1])})"));
+        var points = string.Join("; ", crossings.Select(p => $"({GraphRenderer.Number(p.X)}; {GraphRenderer.Number(p.Y)})"));
         return L.T("graphName", GraphEdit.Rows(graph)) + (points.Length > 0 ? " " + L.T("graphPoints", points) : "");
     }
 }

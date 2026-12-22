@@ -77,6 +77,9 @@ public static class GraphEdit
         return new(cx - v.Width / 2 * k, cy - v.Height / 2 * k, cx + v.Width / 2 * k, cy + v.Height / 2 * k);
     }
 
+    /// <summary>Thanh kéo tham số chạy từ −L đến L: L = 10, giá trị lớn hơn thì nới tới 20, 50, 100…</summary>
+    public static double SliderLimit(double value) => Math.Max(10, GraphPlot.NiceStep(Math.Abs(value)));
+
     /// <summary>Số người dùng gõ: "1,5", "1.5", "-2", "1/3"; null nếu không phải số.</summary>
     public static double? ParseNumber(string text)
     {
@@ -96,7 +99,7 @@ public static class GraphEdit
     public static GraphData Copy(GraphData g) => new()
     {
         Curves = g.Curves, Params = g.Params, Points = g.Points, Values = new(g.Values), View = g.View, Names = g.Names,
-        OwnRows = g.OwnRows, Tangents = [.. g.Tangents], Fills = [.. g.Fills],
+        OwnRows = g.OwnRows, Cross = g.Cross, Tangents = [.. g.Tangents], Fills = [.. g.Fills],
     };
 
     private static GraphCurve Shift(GraphCurve c, int by) => new()
