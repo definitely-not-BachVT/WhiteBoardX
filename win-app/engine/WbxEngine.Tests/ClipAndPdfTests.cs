@@ -146,4 +146,14 @@ public class ClipAndPdfTests
         Assert.Contains("/MediaBox [0 0 595.28 841.89] /Contents 4 0 R", text);
         Assert.Contains("/MediaBox [0 0 841.89 595.28] /Contents 7 0 R", text); // tờ dọc và tờ ngang trong cùng một file
     }
+
+    [Fact]
+    public void Sheet_CoversPrintableA4_FromAreaCorner()
+    {
+        var layout = PdfPages.Split([new Rect2(100, 50, 200, 400)])!;
+        var sheet = layout.Sheet(layout.Areas[0]);
+        Assert.Equal((100, 50), (sheet.X0, sheet.Y0));
+        Assert.Equal(layout.PaperWidth - 2 * PdfPages.Margin, sheet.Width * layout.PointsPerUnit, 6);
+        Assert.Equal(layout.PaperHeight - 2 * PdfPages.Margin, sheet.Height * layout.PointsPerUnit, 6);
+    }
 }

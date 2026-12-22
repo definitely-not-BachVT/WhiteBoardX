@@ -455,9 +455,10 @@ public sealed partial class MainWindow : Window
     {
         var s = e.DrawingSession;
         s.Clear(Tok.Paper);
-        DrawDotGrid(s, (float)_committed.ActualWidth, (float)_committed.ActualHeight);
+        if (_board?.Ruled == true) DrawScreenRules(s, (float)_committed.ActualWidth, (float)_committed.ActualHeight);
+        else DrawDotGrid(s, (float)_committed.ActualWidth, (float)_committed.ActualHeight);
 
-        // Nét vẽ lên lớp trong suốt riêng: tẩy khoét lớp này (không tô màu giấy) → lưới chấm vẫn lộ ra.
+        // Nét vẽ lên lớp trong suốt riêng: tẩy khoét lớp này (không tô màu giấy) → lưới chấm, dòng kẻ vẫn lộ ra.
         float w = (float)_committed.ActualWidth, h = (float)_committed.ActualHeight;
         if (w < 1 || h < 1) return;
         if (_inkLayer is null || _inkLayer.Device != _committed.Device || _inkLayer.Dpi != _committed.Dpi ||
@@ -518,6 +519,17 @@ public sealed partial class MainWindow : Window
         for (float y = oy; y < h; y += (float)step)
             for (float x = ox; x < w; x += (float)step)
                 s.FillCircle(x, y, 1.2f, Tok.PaperDot);
+    }
+
+    private const double RuleStep = 48;
+
+    /// <summary>Dòng kẻ ngang đi theo pan/zoom, thưa dần khi thu nhỏ; nét luôn 1 DIP.</summary>
+    private void DrawScreenRules(CanvasDrawingSession s, float w, float h)
+    {
+        double step = RuleStep * _scale;
+        while (step < 24) step *= 2;
+        for (double y = ((_offsetY % step) + step) % step; y < h; y += step)
+            s.DrawLine(0, (float)y, w, (float)y, Tok.PaperRule, 1);
     }
 
     private void OnOverlayDraw(object sender, CanvasDrawEventArgs e)
@@ -846,7 +858,7 @@ public sealed partial class MainWindow : Window
     {
         var list = _store.List();
         var doc = list.Count > 0 ? _store.Get(list[0].Id) : null;
-        LoadBoard(doc ?? _store.Create(L.T("newBoard", DateTime.Now.ToString("dd/MM/yyyy"))), fit: true);
+        LoadBoard(doc ?? _store.Create(L.T("newBoard", DateTime.Now.ToString("dd/MM/yyyy")), Prefs.Current.Ruled), fit: true);
         WakeToolbar();
     }
 
@@ -884,15 +896,16 @@ public sealed partial class MainWindow : Window
     private void NewBoard()
     {
         FlushSave();
-        LoadBoard(_store.Create(L.T("newBoard", DateTime.Now.ToString("dd/MM/yyyy HH:mm"))), fit: true);
+        LoadBoard(_store.Create(L.T("newBoard", DateTime.Now.ToString("dd/MM/yyyy HH:mm")), Prefs.Current.Ruled), fit: true);
         if (_sidebar.Visibility == Visibility.Visible) RenderBoardList();
     }
 
     // ---------------- Xuất PNG ----------------
 
-    /// <summary>Ảnh của một vùng board trên nền đặc (nét tẩy tô màu nền), dùng cho xuất PNG và nhận diện.</summary>
+    /// <summary>Ảnh của một vùng board trên nền đặc (nét tẩy tô màu nền). Chỉ PNG, PDF kẻ dòng (<paramref name="ruled"/>): dòng kẻ làm sai nhận diện.
+    /// <paramref name="content"/>: chỉ vẽ nét và vật trong vùng này, dòng kẻ vẫn phủ hết ảnh.</summary>
     private CanvasRenderTarget RenderToImage(IReadOnlyList<Stroke> strokes, IReadOnlyList<ObjectJson> objects,
-        Rect2 bounds, double pad, double maxScale, Color background)
+        Rect2 bounds, double pad, double maxScale, Color background, bool ruled = false, Rect2? content = null)
     {
         var area = bounds.Inflate(pad);
         var device = _committed.Device;
@@ -901,9 +914,13 @@ public sealed partial class MainWindow : Window
         using var ds = image.CreateDrawingSession();
         ds.Clear(background);
         ds.Transform = Matrix3x2.CreateTranslation((float)-area.X0, (float)-area.Y0) * Matrix3x2.CreateScale(scale);
-        if (objects.Any(o => o.Type == ImageObject.Type))
+        if (ruled)
+            for (double y = Math.Ceiling(area.Y0 / RuleStep) * RuleStep; y < area.Y1; y += RuleStep)
+                ds.DrawLine((float)area.X0, (float)y, (float)area.X1, (float)y, Tok.PaperRule, 1);
+        using var clip = content is { } c ? ds.CreateLayer(1, new Rect(c.X0, c.Y0, c.Width, c.Height)) : null;
+        if (ruled || objects.Any(o => o.Type == ImageObject.Type))
         {
-            // Có ảnh dưới mực: nét tẩy phải khoét mực như trên màn hình, không tô màu nền lên ảnh.
+            // Có ảnh, dòng kẻ dưới mực: nét tẩy phải khoét mực như trên màn hình, không tô màu nền lên chúng.
             DrawImages(ds, objects);
             using var ink = new CanvasRenderTarget(device, (float)image.Size.Width, (float)image.Size.Height, 96);
             using (var layer = ink.CreateDrawingSession())
@@ -931,12 +948,12 @@ public sealed partial class MainWindow : Window
         if (ContentBounds() is not { } bounds) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
-            var (strokes, objects) = (_engine.Strokes.ToArray(), _engine.Objects.ToArray()); // có thể sang trang khác trong lúc chờ ảnh
+            var (strokes, objects, ruled) = (_engine.Strokes.ToArray(), _engine.Objects.ToArray(), _board?.Ruled == true); // có thể sang trang khác trong lúc chờ ảnh
             await WaitForImages(objects);
             // > nửa nét dày nhất (cỡ tới 48 → dạ quang 192)
             double pad = Math.Max(40,
                 strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);
-            using var rt = RenderToImage(strokes, objects, bounds, pad, 2.0, Tok.Paper);
+            using var rt = RenderToImage(strokes, objects, bounds, pad, 2.0, Tok.Paper, ruled);
             var file = ExportPath("png");
             await rt.SaveAsync(file, CanvasBitmapFileFormat.Png);
             ShowToast(L.T("exported"), ToastKind.Ok, L.T("openFolder"), () => ShowInFolder(file), TimeSpan.FromSeconds(4));

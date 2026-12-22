@@ -15,6 +15,10 @@ public sealed record PdfPages(bool Landscape, double PointsPerUnit, IReadOnlyLis
     public double PaperWidth => Landscape ? LongSide : ShortSide;
     public double PaperHeight => Landscape ? ShortSide : LongSide;
 
+    /// <summary>Cả phần in được của tờ giấy có góc trên trái là <paramref name="area"/>: dòng kẻ phủ kín tờ, nội dung thì không.</summary>
+    public Rect2 Sheet(Rect2 area) => new(area.X0, area.Y0,
+        area.X0 + (PaperWidth - 2 * Margin) / PointsPerUnit, area.Y0 + (PaperHeight - 2 * Margin) / PointsPerUnit);
+
     /// <summary>null nếu không có gì để xuất.</summary>
     public static PdfPages? Split(IReadOnlyList<Rect2> items)
     {

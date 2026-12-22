@@ -54,6 +54,22 @@ public class BoardJsonTests
     }
 
     [Fact]
+    public void Ruled_RoundTrips_AndUnknownPaperIsDots()
+    {
+        var doc = new BoardDocument { Ruled = true };
+        Assert.True(BoardJson.Deserialize(BoardJson.Serialize(doc))!.Ruled);
+        doc.Ruled = false;
+        Assert.Equal(BoardJson.Serialize(new BoardDocument()), BoardJson.Serialize(doc)); // file như trước khi có nền kẻ
+        foreach (var meta in new[] { "null", "{}", "{\"paper\":1}", "{\"paper\":\"grid\"}" })
+        {
+            var old = BoardJson.Deserialize($"{{\"Meta\":{meta}}}")!;
+            Assert.False(old.Ruled);
+            old.Ruled = true;
+            Assert.True(old.Ruled);
+        }
+    }
+
+    [Fact]
     public void BoardDocument_BadJson_ReturnsNull()
     {
         Assert.Null(BoardJson.Deserialize("{{{"));

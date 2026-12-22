@@ -155,3 +155,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 58 | Thêm khoảng: `sin x = 1/2, x \in [0; 2\pi]`, `x² − 5x + 6 = 0, x \in [0; 2]` | Đạt (tự động 22/12) |
 | 59 | **Viết tay** các phương trình trên rồi nhận diện (R) và bấm S | **Chưa thử** |
 | 60 | Đối chiếu 10–20 phương trình với đáp án trong sách giáo khoa hoặc đề thi | **Chưa thử** |
+
+## R. Nền kẻ dòng
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 61 | ☰ › Dòng kẻ: bật, tắt; phóng to, thu nhỏ; tẩy nét; trang 2; mở lại bảng | Đạt (tự động 22/12) |
+| 62 | Xuất PNG, PDF khi bật dòng kẻ | Đạt (tự động 22/12); chưa in ra giấy |
+| 63 | Viết tay trên dòng kẻ rồi nhận diện (R) | Ảnh gửi đi giống hệt khi tắt dòng kẻ (tự động 22/12); **chưa thử bút thật** |
+| 64 | Độ đậm và khoảng cách dòng khi viết bút, khi chiếu lên máy chiếu | **Chưa thử** |
