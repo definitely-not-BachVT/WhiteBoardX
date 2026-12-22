@@ -13,8 +13,9 @@
   {"v":1,"id":"r5","op":"table","latex":"y=x^3-3x"}
     -> {"v":1,"id":"r5","ok":true,"derivative":"3 x^{2} - 3","signs":["+","-","+"],
         "columns":[{"x":"-\\infty","y":"-\\infty"},{"x":"-1","d":"0","y":"2"},...,{"x":"+\\infty","y":"+\\infty"}]}
-       bảng biến thiên: cột hai mút có "y" (giới hạn); điểm y' = 0 có "d":"0","y"; điểm không xác định có
-       "d":"||","left","right" (giới hạn hai phía); signs: dấu y' trên từng khoảng giữa hai cột
+       bảng biến thiên: có "y" là giá trị (ở ±∞ là giới hạn), kèm "d":"0" khi y' = 0 hoặc "d":"||" khi y' không tồn tại;
+       điểm hàm không xác định có "d":"||" và "left", "right" (giới hạn, chỉ ở phía hàm xác định);
+       signs: dấu y' trên từng khoảng giữa hai cột, "/" là khoảng hàm không xác định; thêm ", x \\in [a; b]" để chọn khoảng
   Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
        code: bad_request, not_found, internal; riêng solve/graph/table thêm unsupported, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.

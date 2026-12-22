@@ -59,7 +59,7 @@ public sealed partial class MainWindow
     /// <summary>LaTeX của solver → chữ đọc được: \frac{a}{b} → a/b, \sqrt{a} → √a, \infty → ∞.</summary>
     private static string Plain(string latex)
     {
-        string s = latex.Replace(@"\infty", "∞").Replace(@"\approx", "≈").Replace(@"\left", "").Replace(@"\right", "");
+        string s = latex.Replace(@"\infty", "∞").Replace(@"\pi", "π").Replace(@"\approx", "≈").Replace(@"\left", "").Replace(@"\right", "");
         for (string last = ""; last != s;)
         {
             last = s;

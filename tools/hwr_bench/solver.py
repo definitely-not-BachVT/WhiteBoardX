@@ -123,6 +123,8 @@ class _Builder:
                 return sp.log(arg) / sp.log(base)
             if node[1] == "ln":
                 self.constraints.append((arg, ">0"))
+            if node[1] in ("tan", "cot"):
+                self.constraints.append(((sp.cos if node[1] == "tan" else sp.sin)(arg), "!="))
             return {"sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "cot": sp.cot, "ln": sp.log, "exp": sp.exp}[node[1]](arg)
         if kind == "abs":
             return sp.Abs(self.build(node[1]))
@@ -201,7 +203,7 @@ def _approx(value):
 
 def _is_plain(value):
     """Viết được chính xác và đủ ngắn để đọc."""
-    if value.has(sp.CRootOf, sp.I, sp.Float):
+    if value.has(sp.CRootOf, sp.I, sp.Float, sp.asin):
         return False
     if value.is_Rational:
         return abs(value.p) < LONG and value.q < LONG
@@ -667,7 +669,7 @@ def _inside(a, b):
 
 def _side_limit(expr, x, at, direction):
     """Giới hạn một phía. Mút gần đúng (Float, CRootOf) thì SymPy không tính được tin cậy → từ chối."""
-    if at.has(sp.Float, sp.CRootOf):
+    if at.has(sp.Float, sp.CRootOf, sp.asin):
         raise _Fail("unsupported", "limit at an approximate point")
     value = sp.limit(expr, x, at, "-" if direction < 0 else "+")
     if value.has(sp.Limit, sp.AccumBounds, sp.nan, sp.zoo, sp.I) or value.free_symbols:
@@ -687,7 +689,7 @@ def _polynomial_roots(g, x):
 def _algebraic_roots(g, x):
     """Khử lần lượt từng căn bằng kết thức: mọi nghiệm của g đều là nghiệm của đa thức cuối, rồi loại nghiệm ngoại lai."""
     for _ in range(4):
-        powers = [p for p in g.atoms(sp.Pow) if p.has(x) and p.exp.is_Rational and not p.exp.is_Integer]
+        powers = [p for p in g.atoms(sp.Pow) if p.exp.is_Rational and not p.exp.is_Integer]  # kể cả hằng số như √3
         if not powers:
             break
         base = min((p.base for p in powers), key=sp.count_ops)  # căn trong cùng trước
@@ -702,6 +704,52 @@ def _algebraic_roots(g, x):
     if sp.degree(g, x) > 24:
         raise _Fail("too_large", "degree too high")
     return _polynomial_roots(sp.Poly(g, x).sqf_part().as_expr(), x) if g.has(x) else []
+
+
+def _trig_roots(g, x, pieces):
+    """Nghiệm của g chỉ gồm sin, cos của các góc k·θ + c. Viết thành A(sin θ) + cos θ·B(sin θ); mọi nghiệm đều thoả
+    A² = (1 − sin²θ)·B², một phương trình đại số theo sin θ. None nếu g không thuộc dạng này."""
+    g = sp.fraction(sp.together(g.replace(sp.tan, lambda u: sp.sin(u) / sp.cos(u)).replace(sp.cot, lambda u: sp.cos(u) / sp.sin(u))))[0]
+    angles = {k.args[0] for k in g.atoms(sp.sin, sp.cos) if k.has(x)}
+    if not all(u.is_polynomial(x) and sp.degree(u, x) == 1 for u in angles):
+        return None
+    slopes = [u.coeff(x) for u in map(sp.expand, angles)]
+    ratios = [sp.simplify(k / slopes[0]) for k in slopes]
+    if not all(q.is_Rational for q in ratios):
+        return None
+    step = slopes[0] / math.lcm(*[int(q.q) for q in ratios])
+    theta, s, c = sp.Dummy("theta", real=True), sp.Dummy("s", real=True), sp.Dummy("c", real=True)
+    if max(abs(k / step) for k in slopes) > 12:
+        raise _Fail("too_large", "angle multiple")
+    def expand(k):
+        u = sp.expand(k.args[0])
+        turned = sp.simplify(u.coeff(x) / step) * theta + u.subs(x, 0)
+        return sp.expand_trig(k.func(turned)).subs({sp.sin(theta): s, sp.cos(theta): c})
+    g = sp.expand(g.replace(lambda e: isinstance(e, (sp.sin, sp.cos)) and e.has(x), expand))
+    if g.has(x, theta) or not g.is_polynomial(s, c):
+        return None
+    a, b = (sp.rem(g, c**2 + s**2 - 1, c).coeff(c, k) for k in (0, 1))
+    norm = sp.expand(a**2 - (1 - s**2) * b**2) if b != 0 else a
+    if not norm.has(s):
+        return [] if norm != 0 else None
+    sines = _polynomial_roots(norm, s)
+    if sines is None:
+        sines = _algebraic_roots(norm, s)
+    if sines is None:
+        return None
+    low, high = pieces[0][0], pieces[-1][1]
+    if low.is_infinite or high.is_infinite:
+        raise _Fail("unsupported", "trigonometric function on an unbounded interval")
+    found = []
+    for value in sines:
+        if abs(sp.N(value, 50)) > 1 + sp.Float("1e-40"):
+            continue
+        for start in {sp.asin(value), sp.pi - sp.asin(value)}:
+            first, last = sorted(sp.N((at * step - start) / (2 * sp.pi), 30) for at in (low, high))
+            if last - first > 50:
+                raise _Fail("too_large", "too many periods")
+            found += [sp.expand((start + 2 * sp.pi * k) / step) for k in range(int(sp.ceiling(first - 1)), int(sp.floor(last + 1)) + 1)]
+    return found
 
 
 def _zeros(h, x, pieces, depth=0):
@@ -721,7 +769,9 @@ def _zeros(h, x, pieces, depth=0):
         if not g.has(x) or isinstance(g, sp.exp) or g.is_Pow:
             continue  # hằng số, e^u, a^u, u^v (cơ số dương): không có nghiệm
         found = None
-        if g.is_polynomial(x):
+        if g.has(sp.sin, sp.cos, sp.tan, sp.cot):
+            found = _trig_roots(g, x, pieces)
+        elif g.is_polynomial(x):
             found = _polynomial_roots(g, x)
         elif g.is_algebraic_expr(x):
             found = _algebraic_roots(g, x)
@@ -760,6 +810,15 @@ def _split(pieces, cuts):
 
 def _rolle(g, x, pieces, depth):
     g = sp.expand(g)
+    waves = {k: sp.Dummy() for k in g.atoms(sp.sin, sp.cos, sp.tan, sp.cot) if k.has(x)}
+    if waves:
+        # x·A + B với A, B chỉ gồm sin, cos: nghiệm của A, và nghiệm của x + B/A (đạo hàm không còn x đứng ngoài sin, cos).
+        plain, back = g.subs(waves), {v: k for k, v in waves.items()}
+        if not plain.is_polynomial(x) or sp.degree(plain, x) != 1:
+            raise _Fail("unsupported", "cannot find every critical point")
+        a, b = (value.subs(back) for value in sp.Poly(plain, x).all_coeffs())
+        cuts = _zeros(a, x, pieces, depth + 1)
+        return cuts + _monotone(x + b / a, x, _split(pieces, cuts), depth)
     kernels = [k for k in g.atoms(sp.log, sp.exp) if k.has(x)]
     t = sp.Dummy("t")
     linear = g.subs(kernels[0], t) if len(kernels) == 1 else g
@@ -819,9 +878,9 @@ def _bisect(g, x, lo, hi, sign):
     return simple if abs(simple - middle) < sp.Float("1e-35") and sp.simplify(g.subs(x, simple)) == 0 else middle
 
 
-def _domain(constraints, x):
-    """Các khoảng mở mà mọi biểu thức con đều giải tích, tăng dần."""
-    pieces, every = [(-sp.oo, sp.oo)], []
+def _domain(constraints, x, span):
+    """Các khoảng mở mà mọi biểu thức con đều giải tích, tăng dần, trong khoảng span."""
+    pieces, every = [span], []
     for u, kind in constraints:  # điều kiện của biểu thức con đứng trước, nên u đã xác định trên pieces
         if not u.has(x):
             value = _at(u, x, 0)
@@ -841,7 +900,7 @@ def _domain(constraints, x):
         pieces = split
     if not pieces:
         raise _Fail("undefined", "empty domain")
-    if any(_defined(constraints, x, c) for c in every if not any(
+    if any(_defined(constraints, x, c) for c in every if span[0] < c < span[1] and not any(
             sp.N(a, 50) <= sp.N(c, 50) <= sp.N(b, 50) for a, b in pieces)):
         raise _Fail("unsupported", "isolated point in the domain")
     return pieces
@@ -863,8 +922,12 @@ def _tidy(d, x):
         q = power.exp.q
         t = roots.setdefault((power.base, q), sp.Dummy(f"r{len(roots)}", positive=True))
         return t ** power.exp.p
+    if d.has(sp.tan, sp.cot):  # tan² x + 1 thành 1/cos² x
+        d = sp.trigsimp(d.replace(sp.tan, lambda u: sp.sin(u) / sp.cos(u)).replace(sp.cot, lambda u: sp.cos(u) / sp.sin(u)))
     d = d.replace(lambda e: e.is_Pow and e.base.has(x) and e.exp.is_Rational and not e.exp.is_Integer, hide)
     numerator, denominator = sp.fraction(sp.together(d))
+    if numerator.has(sp.sin, sp.cos):  # gộp sin² + cos², 2·sin·cos
+        numerator = sp.trigsimp(numerator)
     for (base, q), t in roots.items():
         if numerator.is_polynomial(t):
             numerator = sp.rem(numerator, t**q - base, t)
@@ -879,8 +942,8 @@ def _tidy(d, x):
     return d.subs([(t, base ** sp.Rational(1, q)) for (base, q), t in reversed(roots.items())])
 
 
-# "\\ln{\\left(x \\right)}" -> "\\ln x" khi phía sau không có gì dễ đọc nhầm vào đối số.
-_LN = re.compile(r"\\ln\{\\left\((x|\d+) \\right\)\}(?:\^\{(\d+)\})?(?=\s*(?:$|[-+}&;]))")
+# "\\sin^{2}{\\left(2 x \\right)}" -> "\\sin^{2} 2x" khi phía sau không có gì dễ đọc nhầm vào đối số.
+_FN = re.compile(r"\\(ln|sin|cos|tan|cot)(\^\{\d+\})?\{\\left\((\d* ?x|\d+) \\right\)\}(\^\{\d+\})?(?=\s*(?:$|[-+}&;]|\\(?:ln|sin|cos|tan|cot|right)(?![a-z])))")
 _E_POWER = re.compile(r"e\^\{- ?(\d+)\}")
 
 
@@ -889,13 +952,38 @@ def _school(latex):
     if _E_POWER.fullmatch(latex):
         n = _E_POWER.fullmatch(latex)[1]
         return r"\frac{1}{e%s}" % ("" if n == "1" else "^{%s}" % n)
-    return _LN.sub(lambda m: r"\ln" + (f"^{{{m[2]}}}" if m[2] else "") + " " + m[1], latex)
+    return _FN.sub(lambda m: "\\" + m[1] + (m[2] or m[4] or "") + " " + m[3].replace(" ", ""), latex)
+
+
+# "…, x \\in [a; b]" ở cuối công thức: lập bảng trên khoảng hoặc đoạn đó.
+_SPAN = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![a-zA-Z])|,|;|\(|\\text\s*\{[^{}]*\}|\\(?:forall|left\()(?![a-zA-Z]))*x\s*(?:\\in(?![a-zA-Z])|∈)\s*(?:\\left)?\s*[\[(]"
+                   r"([^;\[\]]+)[;]([^;\[\]]+?)(?:\\right)?\s*[\])]\s*(\\\]|\$\$?)?\s*[.,]?\s*$")
+
+
+def _span(text):
+    """Một mút của khoảng: hằng số hoặc ±∞."""
+    infinite = re.fullmatch(r"\s*([+-]?)\s*(?:\\infty|∞)\s*", text)
+    if infinite:
+        return -sp.oo if infinite[1] == "-" else sp.oo
+    values = _read(text, _Builder(), funcs=True)
+    if len(values) != 1 or values[0] is None:
+        raise _Fail("unsupported", "interval")
+    value = values[0].subs(sp.Symbol("e", real=True), sp.E)
+    if value.free_symbols:
+        raise _Fail("unsupported", "interval")
+    return value
 
 
 def _table(latex):
     if len(latex) > MAX_INPUT:
         raise _Fail("unsupported", "too long")
     latex = fix(latex)
+    span, given = (-sp.oo, sp.oo), _SPAN.search(latex)
+    if given:
+        latex = latex[:given.start()] + (given[3] or "")
+        span = _span(given[1]), _span(given[2])
+        if not sp.N(span[0], 50) < sp.N(span[1], 50):
+            raise _Fail("undefined", "empty interval")
     if _SYSTEM.fullmatch(latex):
         raise _Fail("unsupported", "a variation table needs one function")
     builder = _Builder()
@@ -911,8 +999,11 @@ def _table(latex):
         raise _Fail("unsupported", "constant function")
     if f.free_symbols != {x}:
         raise _Fail("unsupported", "a function of x only, without parameters")
-    if f.atoms(sp.Function) - f.atoms(sp.log, sp.exp):
-        raise _Fail("unsupported", "trigonometric functions and absolute values")
+    waves = (sp.sin, sp.cos, sp.tan, sp.cot)
+    if f.atoms(sp.Function) - f.atoms(sp.log, sp.exp, *waves):
+        raise _Fail("unsupported", "absolute values")
+    if f.has(*waves) and not given:
+        span = sp.Integer(0), 2 * sp.pi  # đề khảo sát hàm lượng giác thường xét trên một đoạn
 
     rational = f.is_rational_function(x)
     # Miền xác định lấy từ công thức như đã viết: (x²−1)/(x−1) vẫn không xác định tại 1.
@@ -926,13 +1017,14 @@ def _table(latex):
     if rational and max(sp.degree(g, x) for g in (*sp.fraction(f), numerator, *(u for u, _ in constraints if u.is_polynomial(x)))
                         ) > MAX_TABLE_DEGREE:
         raise _Fail("too_large", "degree too high")
-    pieces = _domain(constraints, x)
+    pieces = _domain(constraints, x, span)
     zeros = _zeros(d, x, pieces)
 
     decimal = builder.decimal
 
     def value_at(at):
-        return _cell(_real(sp.simplify(f.subs(x, at))), decimal)
+        value = _real(f.subs(x, at))
+        return _cell(value if value.has(sp.asin) else _real(sp.simplify(value)), decimal)
 
     def limit_at(at, direction):
         if not rational:
@@ -1007,7 +1099,7 @@ def _verify(f, x, marks, signs):
 
 
 def table(latex):
-    """Bảng biến thiên của y = f(x) (đa thức, phân thức, căn, mũ, logarit): {"derivative", "columns", "signs"} hoặc {"error"}."""
+    """Bảng biến thiên của y = f(x) (đa thức, phân thức, căn, mũ, logarit, lượng giác), trên R hoặc trên "x \\in [a; b]": {"derivative", "columns", "signs"} hoặc {"error"}."""
     return _guarded(_table, latex)
 
 
@@ -1340,12 +1432,27 @@ TABLES = [
     (r"y=e^x-x^2", r"e^{x} - 2 x", [("-" + I, None, "-" + I), ("+" + I, None, "+" + I)], "+"),
     (r"y=x\ln x-x^2+x", r"\ln x - 2 x + 2",
      [("0", "||", (None, "0")), (r"\approx 0,2032", "0", r"\approx -0,1619"), ("1", "0", "0"), ("+" + I, None, "-" + I)], "-+-"),
+    # Lượng giác: mặc định [0; 2π]
+    (r"y=\sin x", r"\cos x", [("0", None, "0"), (r"\frac{\pi}{2}", "0", "1"), (r"\frac{3 \pi}{2}", "0", "-1"), (r"2 \pi", None, "0")], "+-+"),
+    (r"y=x+2\cos x, x\in\left[0;\pi\right]", r"1 - 2 \sin x",
+     [("0", None, "2"), (r"\frac{\pi}{6}", "0", r"\frac{\pi}{6} + \sqrt{3}"), (r"\frac{5 \pi}{6}", "0", r"- \sqrt{3} + \frac{5 \pi}{6}"),
+      (r"\pi", None, r"-2 + \pi")], "+-+"),
+    (r"y=\tan x,\ x\in(-\frac{\pi}{2};\frac{\pi}{2})", r"\frac{1}{\cos^{2} x}",
+     [(r"- \frac{\pi}{2}", "||", (None, "-" + I)), (r"\frac{\pi}{2}", "||", ("+" + I, None))], "+"),
+    (r"y=\frac{\sin x}{2+\cos x}", r"\frac{2 \cos x + 1}{\left(\cos x + 2\right)^{2}}",
+     [("0", None, "0"), (r"\frac{2 \pi}{3}", "0", r"\frac{\sqrt{3}}{3}"), (r"\frac{4 \pi}{3}", "0", r"- \frac{\sqrt{3}}{3}"), (r"2 \pi", None, "0")], "+-+"),
+    (r"y=x\sin x", r"x \cos x + \sin x",
+     [("0", "0", "0"), (r"\approx 2,0288", "0", r"\approx 1,8197"), (r"\approx 4,9132", "0", r"\approx -4,8145"), (r"2 \pi", None, "0")], "+-+"),
+    (r"\[y=x^3-3x, x\in[0;2]\]", "3 x^{2} - 3", [("0", None, "0"), ("1", "0", "-2"), ("2", None, "2")], "-+"),
+    (r"y=x^3-3x, x\in(0;+\infty)", "3 x^{2} - 3", [("0", None, "0"), ("1", "0", "-2"), ("+" + I, None, "+" + I)], "-+"),
 ]
 
 TABLE_ERRORS = [
-    (r"y=\sin x", "unsupported"), ("y=ax^2", "unsupported"), ("x+2=5", "unsupported"), ("y=5", "unsupported"),
+    (r"y=\sin x, x\in[0;+\infty)", "unsupported"), (r"y=\sin 4x", "too_large"), (r"y=e^x+\sin x", "unsupported"),
+    (r"y=x^2, x\in[2;1]", "undefined"), (r"y=x^2, x\in[0;a]", "unsupported"),
+    ("y=ax^2", "unsupported"), ("x+2=5", "unsupported"), ("y=5", "unsupported"),
     (r"y=\sqrt{x^2}", "unsupported"), (r"y=\sqrt[3]{x}", "unsupported"), (r"y=\sqrt{-1-x^2}", "undefined"),
-    (r"y=\ln(-x^2)", "undefined"), (r"y=\sqrt{(x^2-2x+1)(x-3)}", "unsupported"), (r"y=x+\sin x", "unsupported"),
+    (r"y=\ln(-x^2)", "undefined"), (r"y=\sqrt{(x^2-2x+1)(x-3)}", "unsupported"),
     ("y=x^9", "too_large"), (r"\begin{cases}y=x\\ y=1\end{cases}", "unsupported"),
     ("y=x+", "unsupported"), (r"y=\frac{1}{0}", "undefined"), ("y^2=x", "unsupported"),
     ("y=(x^2-1)(x^2-4)(x^2-9)(x^2-16)", "too_large"),

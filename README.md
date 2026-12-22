@@ -27,7 +27,7 @@ WhiteBoardX giữ thao tác viết bảng quen thuộc và đặt công cụ to�
 | **Nhận diện công thức** (`R`) | Khoanh chữ viết tay để đổi thành công thức; xem trước và sửa được trước khi nhận |
 | **Giải toán** (`S`) | Tính và rút gọn biểu thức, giải phương trình một ẩn, giải hệ 2–4 phương trình đa thức |
 | **Đồ thị** (`G`) | Hàm có tham số kéo được, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, tô miền và diện tích |
-| **Bảng biến thiên** (`B`) | Bảng kiểu sách giáo khoa cho hàm đa thức và phân thức |
+| **Bảng biến thiên** (`B`) | Bảng kiểu sách giáo khoa cho hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên cả tập xác định hoặc một khoảng tự chọn |
 | **Hình không gian** (`K`) | Chóp, tứ diện, lăng trụ, hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm và đoạn trên khối đa diện, dựng thiết diện qua ba điểm |
 | **Đứng lớp** | Trình chiếu (`F`), bút laser (`L`), đậy đáp án (`D`) |
 | **Bảng và tệp** | Nhiều bảng, mỗi bảng nhiều trang, tự lưu, xuất PNG và PDF |
@@ -129,7 +129,7 @@ Kết quả nằm ở `dist\WhiteBoardX-win-x64.zip`: giải nén rồi mở `Wh
 ## 7. Lộ trình
 
 - **Đã có:** bảng viết tay, nhận diện công thức, giải toán, đồ thị, bảng biến thiên, hình không gian, công cụ đứng lớp, bảng nhiều trang.
-- **Tiếp theo:** mở rộng bảng biến thiên cho nhiều loại hàm hơn, nâng độ đúng của nhận diện chữ viết tay, dựng hình không gian từ nét phác.
+- **Tiếp theo:** nâng độ đúng của nhận diện chữ viết tay, dựng hình không gian từ nét phác.
 - **Giai đoạn sau:** màn hình tương tác và Smart TV trong lớp học.
 
 Chi tiết ở mục 5 của [PROJECT.md](PROJECT.md).

@@ -135,3 +135,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 49 | Ctrl+P: đủ mọi trang, trang trống bỏ qua | Đạt (tự động 22/12) |
 | 50 | Màn hình phóng 125–150%, cửa sổ nhỏ nhất: thanh trên cùng không tràn | Đạt ở 125% (tự động 22/12); 150% chưa thử |
 | 51 | Trình chiếu bảng nhiều trang: nút `‹` `›` trên thanh công cụ, bấm bằng bút và ngón tay | Đạt phần bấm nút (tự động 22/12); chưa thử bút, cảm ứng thật |
+
+## P. Bảng biến thiên cho căn, mũ, logarit, lượng giác
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 52 | Bấm B với `y = √(4−x²)`, `√(x²−1)`, `ln x`, `(ln x)/x`, `x²e^{-x}`: mút hữu hạn, gạch chéo khoảng không xác định, vạch `||` | Đạt (tự động 22/12) |
+| 53 | Bấm B với `sin x`, `x + 2cos x`, `tan x`: mặc định `[0; 2π]`; gõ thêm `, x \in [0; \pi]` để đổi khoảng | Đạt (tự động 22/12) |
+| 54 | **Viết tay** các hàm trên rồi nhận diện (R) và bấm B | **Chưa thử** |
+| 55 | Đối chiếu 5–10 bảng với lời giải trong sách giáo khoa hoặc đề thi | **Chưa thử** |
