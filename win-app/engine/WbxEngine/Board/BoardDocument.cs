@@ -19,6 +19,19 @@ public sealed class BoardDocument
     public List<StrokeJson> Strokes { get; set; } = new();
     public List<ObjectJson> Objects { get; set; } = new();
 
+    /// <summary>Nền kẻ dòng (<c>Meta.paper = "ruled"</c>) cho mọi trang; thiếu hoặc giá trị lạ là lưới chấm.</summary>
+    [JsonIgnore]
+    public bool Ruled
+    {
+        get => Meta is not null && Meta.TryGetValue("paper", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() == "ruled";
+        set
+        {
+            Meta ??= new();
+            if (value) Meta["paper"] = JsonSerializer.SerializeToElement("ruled");
+            else Meta.Remove("paper");
+        }
+    }
+
     /// <summary>Trang 2 trở đi; trang 1 nằm ở <see cref="Strokes"/>, <see cref="Objects"/>. null: bảng một trang, file như trước.</summary>
     public List<PageJson?>? Pages { get; set; }
 

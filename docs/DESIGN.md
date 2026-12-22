@@ -125,6 +125,12 @@ Các khoá thêm trong `props.graph`, thiếu thì như bản cũ (bảng cũ m�
 - Xung đột phiên bản so tổng nội dung của mọi trang.
 - Web chưa có trang.
 
+### 2.6. Nền kẻ dòng — `Meta.paper` (WinUI, 2026-12-22)
+
+- `"Meta": { "paper": "ruled" }`: dòng kẻ ngang cách 48 đơn vị, chung cho mọi trang. Thiếu trường hoặc giá trị lạ: lưới chấm, file ghi ra như trước.
+- Dòng kẻ là nền, không phải nét: không tẩy, chọn hay hoàn tác được. PNG và PDF có dòng kẻ; ảnh gửi nhận diện, ảnh sao chép và hình thu nhỏ của trang thì không.
+- Bảng mới theo lựa chọn gần nhất (`settings.json`, `Ruled`). Web chưa vẽ dòng kẻ.
+
 ## 3. API contract (v1)
 
 | Method | Path | Body | 2xx | Lỗi |

@@ -155,6 +155,7 @@ public sealed partial class MainWindow
     private async void ExportPdf()
     {
         CommitGraph();
+        bool ruled = _board?.Ruled == true;
         // Chốt nội dung: người dùng có thể vẽ tiếp trong lúc nén từng tờ.
         var sheets = _pages.Select(p => (Strokes: p.Engine.Strokes.ToArray(), Objects: p.Engine.Objects.ToArray()))
             .Select(p => (p.Strokes, p.Objects, Layout: PdfPages.Split(p.Strokes.Where(s => s.Points.Count > 0 && s.Tool != InkTool.Eraser)
@@ -167,13 +168,14 @@ public sealed partial class MainWindow
             var pages = new List<PdfImage>();
             foreach (var (strokes, objects, layout, area) in sheets.SelectMany(p => p.Layout!.Areas.Select(a => (p.Strokes, p.Objects, p.Layout, a))))
             {
-                using var image = RenderToImage(strokes, objects, area, 0, 200 / 72.0 * layout.PointsPerUnit, Colors.White); // 200 dpi
+                var sheet = ruled ? layout.Sheet(area) : area;
+                using var image = RenderToImage(strokes, objects, sheet, 0, 200 / 72.0 * layout.PointsPerUnit, Colors.White, ruled, ruled ? area : null); // 200 dpi
                 using var jpeg = new InMemoryRandomAccessStream();
                 await image.SaveAsync(jpeg, CanvasBitmapFileFormat.Jpeg, 0.92f);
                 var bytes = new byte[jpeg.Size];
                 await jpeg.AsStreamForRead().ReadExactlyAsync(bytes);
                 pages.Add(new(bytes, (int)image.SizeInPixels.Width, (int)image.SizeInPixels.Height,
-                    area.Width * layout.PointsPerUnit, area.Height * layout.PointsPerUnit, layout.PaperWidth, layout.PaperHeight));
+                    sheet.Width * layout.PointsPerUnit, sheet.Height * layout.PointsPerUnit, layout.PaperWidth, layout.PaperHeight));
             }
             var file = ExportPath("pdf");
             using (var output = File.Create(file)) PdfWriter.Write(output, pages);

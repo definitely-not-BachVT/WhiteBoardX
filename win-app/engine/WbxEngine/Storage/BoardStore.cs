@@ -25,7 +25,7 @@ public sealed class BoardStore
     private static bool IsValidId(string id) =>
         Guid.TryParse(id, out _);
 
-    public BoardDocument Create(string name)
+    public BoardDocument Create(string name, bool ruled = false)
     {
         var doc = new BoardDocument
         {
@@ -34,6 +34,7 @@ public sealed class BoardStore
             CreatedAt = DateTimeOffset.UtcNow.ToString("o"),
             UpdatedAt = DateTimeOffset.UtcNow.ToString("o"),
             Revision = 1,
+            Ruled = ruled,
         };
         WriteAtomic(doc);
         return doc;

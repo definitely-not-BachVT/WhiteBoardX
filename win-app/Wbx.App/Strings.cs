@@ -264,6 +264,8 @@ public static class L
         ["coverTap"] = ("Chạm để xem", "Tap to show"),
         ["coverOpen"] = ("Mở đáp án", "Show answer"),
         ["coverClose"] = ("Đậy đáp án", "Cover answer"),
+        ["ruledIsOn"] = ("Dòng kẻ: đang bật", "Ruled lines: on"),
+        ["ruledIsOff"] = ("Dòng kẻ: đang tắt", "Ruled lines: off"),
         ["snapIsOn"] = ("Tự nắn hình: đang bật", "Straighten shapes: on"),
         ["snapIsOff"] = ("Tự nắn hình: đang tắt", "Straighten shapes: off"),
         ["snapOn"] = ("Nét giống đường thẳng, hình tròn sẽ được nắn lại", "Strokes that look like lines or circles are straightened"),

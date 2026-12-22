@@ -15,6 +15,7 @@ internal sealed class Prefs
 {
     public bool Snap { get; set; } = true;
     public bool CoverResults { get; set; }
+    public bool Ruled { get; set; } // nền của bảng tạo mới; bảng đang có giữ nền riêng
 
     private static string? _file;
     public static Prefs Current { get; private set; } = new();
@@ -126,6 +127,18 @@ public sealed partial class MainWindow
         using (var layout = new CanvasTextLayout(s, text, format, 0, 0))
             if (layout.LayoutBounds.Width > r.Width - size) text = "?"; // đáp án ngắn: tấm che hẹp
         s.DrawText(text, r, Tok.C(0xFF1D5BD6), format);
+    }
+
+    // ---------------- Dòng kẻ ----------------
+
+    /// <summary>Đổi nền của bảng đang mở (mọi trang); bảng tạo sau dùng theo.</summary>
+    private void ToggleRuled()
+    {
+        if (_board is null) return;
+        _board.Ruled = Prefs.Current.Ruled = !_board.Ruled;
+        Prefs.Current.Save();
+        ScheduleSave();
+        MarkFrame();
     }
 
     // ---------------- Tự nắn hình ----------------
