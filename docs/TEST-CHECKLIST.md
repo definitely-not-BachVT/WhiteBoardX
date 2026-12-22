@@ -145,3 +145,13 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 53b | Bấm G rồi B trên `y = x³ − 3x, x \in [0; 2]`: đồ thị chỉ vẽ trên đoạn, chấm đặc ở mút kín, chấm rỗng ở mút hở | Đạt (tự động 22/12) |
 | 54 | **Viết tay** các hàm trên rồi nhận diện (R) và bấm B | **Chưa thử** |
 | 55 | Đối chiếu 5–10 bảng với lời giải trong sách giáo khoa hoặc đề thi | **Chưa thử** |
+
+## Q. Phím S với mũ, logarit, lượng giác
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 56 | Bấm S với `2^x = 5`, `log₂(x−1) = 3`, `ln(x−3) = ln(1−x)`, `sin(π/6) + log 100` | Đạt (tự động 22/12) |
+| 57 | Bấm S với `sin x = 1/2`, `cos x = 1/3`, `sin 2x = sin x`: họ nghiệm kèm `k ∈ ℤ` | Đạt (tự động 22/12) |
+| 58 | Thêm khoảng: `sin x = 1/2, x \in [0; 2\pi]`, `x² − 5x + 6 = 0, x \in [0; 2]` | Đạt (tự động 22/12) |
+| 59 | **Viết tay** các phương trình trên rồi nhận diện (R) và bấm S | **Chưa thử** |
+| 60 | Đối chiếu 10–20 phương trình với đáp án trong sách giáo khoa hoặc đề thi | **Chưa thử** |

@@ -66,7 +66,7 @@
 | Hành động                    | Phím PC | Trạng thái v0.1 |
 | :--------------------------- | :------ | :-------------- |
 | Nhận diện công thức (region) | `R`     | có: kéo khung quanh chữ viết tay; `Enter` nhận gợi ý, `Esc` bỏ |
-| Giải công thức đang chọn     | `S`     | có (phương trình, hệ phương trình); kết quả hiện dưới công thức |
+| Giải công thức đang chọn     | `S`     | có (tính, rút gọn, phương trình một ẩn cả mũ, logarit, lượng giác, hệ phương trình); kết quả hiện dưới công thức. Thêm `, x \in [0; 2\pi]` để chỉ lấy nghiệm trong khoảng |
 | Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hàm từng khúc, hệ x, y; thanh kéo tham số); thêm `, x \in [0; 2]` để chỉ vẽ trên khoảng đó. Thanh nổi của đồ thị: Thêm hàm (tối đa 4 hàm), Tiếp tuyến tại x₀, Tô miền và diện tích, Bỏ phần thêm |
 | Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức, căn, mũ, logarit, lượng giác theo x). Chọn khoảng: thêm `, x \in [0; \pi]` vào công thức; lượng giác mặc định `[0; 2π]`; `Ctrl+B` vẫn là danh sách board |
 | Chèn khối 3D (preset)        | `K`     | có (menu khối có sẵn); khối đang chọn: `← → ↑ ↓` xoay 15°, kéo tay nắm xanh để xoay tự do |

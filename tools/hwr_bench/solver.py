@@ -5,7 +5,8 @@ graph(latex)  -> các đường cần vẽ dạng cây JSON (app tự tính khi 
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
-Hỗ trợ: số học (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương trình một ẩn trên tập số thực, và
+Hỗ trợ: số học, kể cả sin, cos, tan, cot, ln, log, π, e (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương
+trình một ẩn trên tập số thực (đa thức, phân thức, căn, mũ, logarit, lượng giác), có thể kèm khoảng ", x \\in [a; b]", và
 hệ 2–4 phương trình đa thức bậc ≤ 3 với 1–4 ẩn, viết trong môi trường cases (xem normalize.fix).
 Quy ước: '.' là nhân (trừ "0.5", xem normalize), ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi
 cả ba số đều nguyên dương.
@@ -250,7 +251,7 @@ def _real_roots(expr, x):
     raise _Fail("unsupported", f"solution set {type(found).__name__}")
 
 
-def _solve_equation(left, right, builder):
+def _solve_equation(left, right, builder, span=None, opens=None):
     name = next(iter(builder.names))
     x = sp.Symbol(name, real=True)
     excluded = set()  # giá trị làm mẫu bằng 0 (SymPy có thể đã rút gọn mất)
@@ -265,16 +266,26 @@ def _solve_equation(left, right, builder):
         excluded |= set(found.args[1])
         found = sp.S.Reals
     if found == sp.S.Reals:
-        if builder.radicands:
-            raise _Fail("unsupported", "identity with roots")
+        if builder.radicands or span:
+            raise _Fail("unsupported", "identity with roots or an interval")
         if not excluded:
             return name + r" \in \mathbb{R}"
         return r", \; ".join(rf"{name} \neq {_item(v, builder.decimal)}" for v in sorted(excluded, key=sp.default_sort_key))
     roots = [] if found is sp.S.EmptySet else [
         r for r in found
         if not any(sp.simplify(r - bad) == 0 for bad in excluded)
-        and not any(sp.re(sp.N(body.subs(x, r), 30)) < -sp.Float("1e-20") for body in builder.radicands)]
+        and not any(sp.re(sp.N(body.subs(x, r), 30)) < -sp.Float("1e-20") for body in builder.radicands)
+        and (not span or _in_span(r, span, opens))]
     return _solutions(name, roots, builder.decimal)
+
+
+def _in_span(value, span, opens):
+    for at, is_open, side in zip(span, opens, (1, -1)):
+        if at.is_finite:
+            gap = sp.N(value - at, 50) * side
+            if is_open if _is_zero(gap) else gap < 0:
+                return False
+    return True
 
 
 def _solutions(name, roots, decimal):
@@ -445,8 +456,8 @@ def _solve(latex):
         e = sp.Symbol("e", real=True)
         sides = [side.subs(e, sp.E) for side in sides]
         builder.constraints = [(u.subs(e, sp.E), kind) for u, kind in builder.constraints]
-    if span and not (len(sides) == 2 and builder.names == {"x"} and any(side.has(*_waves()) for side in sides)):
-        raise _Fail("unsupported", "an interval needs a trigonometric equation")
+    if span and not (len(sides) == 2 and builder.names == {"x"}):
+        raise _Fail("unsupported", "an interval needs an equation in x")
     if not builder.names:
         values = [_real(sp.simplify(side)) for side in sides]
         return _equals(values[0], builder.decimal) if len(values) == 1 else _compare(values, builder.decimal)
@@ -457,7 +468,7 @@ def _solve(latex):
     unknown = sp.Symbol(next(iter(builder.names)), real=True)
     if not functions and not any(p.exp.has(unknown) for side in sides for p in side.atoms(sp.Pow)):  # solveset rất chậm với a^x
         try:
-            return _solve_equation(sides[0], sides[1], builder)
+            return _solve_equation(sides[0], sides[1], builder, span, opens)
         except _Fail as error:
             if error.code != "unsupported":
                 raise
@@ -476,19 +487,19 @@ def _solve_functions(F, builder, span=None, opens=None):
         if F == 0 and not span and not any(u.has(x) for u, _ in builder.constraints):
             return name + r" \in \mathbb{R}"
         raise _Fail("unsupported", "identity")
+    wavy = any(k.has(x) for k in F.atoms(*_waves()))
     if span:  # liệt kê nghiệm trong khoảng, tính cả mút đóng
-        if not all(at.is_finite for at in span):
+        if wavy and not all(at.is_finite for at in span):
             raise _Fail("unsupported", "infinite interval")
-        if sp.N(span[1] - span[0]) > 40 * sp.pi:
+        if wavy and sp.N(span[1] - span[0]) > 40 * sp.pi:
             raise _Fail("too_large", "interval too long")
         roots = _roots_in_domain(F, builder.constraints, x, span)
         roots += [at for at, is_open in zip(span, opens)
-                  if not is_open and _defined(builder.constraints, x, at) and _is_zero(_at(F, x, at))]
+                  if at.is_finite and not is_open and _defined(builder.constraints, x, at) and _is_zero(_at(F, x, at))]
         return _solutions(name, roots, builder.decimal)
-    waves = _waves()
-    if not any(k.has(x) for k in F.atoms(*waves)):
+    if not wavy:
         return _solutions(name, _roots_in_domain(F, builder.constraints, x, (-sp.oo, sp.oo)), builder.decimal)
-    period = _period([F] + [u for u, _ in builder.constraints], x, waves)
+    period = _period([F] + [u for u, _ in builder.constraints], x, _waves())
     if period is None:
         raise _Fail("unsupported", "trigonometric equation that is not periodic")
     # Mọi nghiệm trong đúng một chu kỳ; mút cửa sổ phải không là nghiệm và không là điểm kỳ dị.
@@ -1607,6 +1618,8 @@ CASES = [
     (r"\sin x=0, x\in(0;2\pi]", r"x \in \left\{\pi; 2 \pi\right\}"),  # mút hở không tính, mút đóng tính
     (r"\sin x=\frac{1}{3}, x\in[0;\pi]", r"x \approx \left\{0,3398; 2,8018\right\}"),
     (r"\ln(\sin x-2)=\tan x", r"x \in \emptyset"),  # miền rỗng trước khi xét tan
+    (r"x^2-5x+6=0, x\in[0;2]", "x = 2"), (r"x^2-5x+6=0, x\in[0;2)", r"x \in \emptyset"), (r"x^2=4, x\in(0;+\infty)", "x = 2"),
+    (r"x^2=2^x, x\in[0;4]", r"x \in \left\{2; 4\right\}"), (r"\ln^2 x=1, x\in(1;+\infty)", r"x = e \approx 2,7183"),
     ("e+2=5", "e = 3"), ("e^2=", r"= e^{2} \approx 7,3891"),
 ]
 
@@ -1616,7 +1629,7 @@ ERRORS = [
     ("2x+3y=5", "unsupported"), (r"\begin{matrix}x=1\\y=2\end{matrix}", "unsupported"), (r"75 \\ 9", "unsupported"),
     (r"3 \quad 4", "unsupported"), (r"\int x dx", "unsupported"),
     (r"\sin x=x", "unsupported"), ("|x-1|=2", "unsupported"), (r"\tan\frac{\pi}{2}", "undefined"), (r"\ln x^2=2\ln x", "unsupported"),
-    (r"\sin x=\sin x, x\in[0;1]", "unsupported"), (r"\cos x=1, x\in[0;+\infty)", "unsupported"), (r"\sin x=1, x\in[2;1]", "undefined"),
+    (r"\sin x=\sin x, x\in[0;1]", "unsupported"), (r"x=x, x\in[0;1]", "unsupported"), (r"x^2, x\in[0;1]", "unsupported"), (r"\cos x=1, x\in[0;+\infty)", "unsupported"), (r"\sin x=1, x\in[2;1]", "undefined"),
     ("", "unsupported"), ("x+", "unsupported"),
     ("__import__('os')", "unsupported"), ("{" * 400, "unsupported"), ("1" * 600, "unsupported"),
     *((rf"\begin{{cases}}{body}\end{{cases}}", code) for body, code in (
