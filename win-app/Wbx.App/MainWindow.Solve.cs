@@ -99,7 +99,7 @@ public sealed partial class MainWindow
         {
             "unsupported" => op switch { AiOp.Graph => "graphUnsupported", AiOp.Table => "tableUnsupported", _ => "solveUnsupported" },
             "undefined" => "solveUndefined",
-            "too_large" => "solveTooLarge",
+            "too_large" => op == AiOp.Table ? "tableTooLarge" : "solveTooLarge",
             "timeout" => "solveTimeout",
             "unavailable" => "solveUnavailable",
             _ => "solveFailed",

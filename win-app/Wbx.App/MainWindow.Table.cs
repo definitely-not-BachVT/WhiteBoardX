@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         if (up.Count > 0) parts.Add(L.T("tableUp", Join(up)));
         if (down.Count > 0) parts.Add(L.T("tableDown", Join(down)));
         for (int i = 1; i < cols.Count - 1; i++)
-            if (cols[i].D == "0" && t.Signs[i - 1] != t.Signs[i])
+            if (cols[i].Y is not null && t.Sides(i) == (true, true) && t.Signs[i - 1] != t.Signs[i])
                 parts.Add(L.T(t.Signs[i - 1] == "+" ? "tableMax" : "tableMin", Plain(cols[i].X), Plain(cols[i].Y!)));
         return string.Join(" ", parts);
     }
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
     /// <summary>LaTeX của solver → chữ đọc được: \frac{a}{b} → a/b, \sqrt{a} → √a, \infty → ∞.</summary>
     private static string Plain(string latex)
     {
-        string s = latex.Replace(@"\infty", "∞").Replace(@"\approx", "≈").Replace(@"\left", "").Replace(@"\right", "");
+        string s = latex.Replace(@"\infty", "∞").Replace(@"\pi", "π").Replace(@"\approx", "≈").Replace(@"\left", "").Replace(@"\right", "");
         for (string last = ""; last != s;)
         {
             last = s;

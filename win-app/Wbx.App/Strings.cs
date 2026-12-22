@@ -274,8 +274,10 @@ public static class L
         // Bảng biến thiên
         ["table"] = ("Lập bảng biến thiên", "Variation table"),
         ["tableBtn"] = ("Lập BBT", "Make table"),
-        ["tableUnsupported"] = ("Chưa lập được bảng cho dạng này. Hỗ trợ: đa thức và phân thức theo x, không tham số.",
-                                "Can't build a table for this form yet. Supported: polynomials and rational functions of x, no parameters."),
+        ["tableUnsupported"] = ("Chưa lập được bảng cho dạng này. Hỗ trợ: đa thức, phân thức, căn, mũ, logarit, lượng giác theo x, không tham số.",
+                                "Can't build a table for this form yet. Supported: polynomials, fractions, roots, exponentials, logarithms and trig functions of x, no parameters."),
+        ["tableTooLarge"] = ("Bảng này quá nhiều cột hoặc bậc quá cao. Thử xét trên đoạn ngắn hơn, ví dụ: y = sin 4x, x ∈ [0; π].",
+                             "This table has too many columns or too high a degree. Try a shorter interval, for example: y = sin 4x, x ∈ [0; π]."),
         ["tableName"] = ("Bảng biến thiên, y' = {0}.", "Variation table, y' = {0}."),
         ["tableUp"] = ("Đồng biến trên {0}.", "Increasing on {0}."),
         ["tableDown"] = ("Nghịch biến trên {0}.", "Decreasing on {0}."),

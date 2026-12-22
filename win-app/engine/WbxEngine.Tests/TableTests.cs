@@ -76,6 +76,44 @@ public class TableTests
         Assert.Equal(3 + 2, Vertical(pole));
     }
 
+    // √(x² − 1): hai mút khoảng gạch chéo có giá trị nhưng không có y'.
+    private static TableData RootGap() => new()
+    {
+        Derivative = "1",
+        Columns = [End("-" + Inf, "7"), new() { X = "-1", D = "||", Y = "5" }, new() { X = "1", D = "||", Y = "6" }, End("+" + Inf, "8")],
+        Signs = ["-", "/", "+"],
+    };
+
+    // ln x: mút trái hữu hạn, không xác định tại đó.
+    private static TableData Log() => new()
+    {
+        Derivative = "1",
+        Columns = [new() { X = "0", D = "||", Right = "7" }, End("+" + Inf, "8")],
+        Signs = ["+"],
+    };
+
+    [Fact]
+    public void FiniteDomain_GapIsHatched_ValuesStayOnTheDefinedSide()
+    {
+        Assert.Equal([High, Low, Low, High], TableLayout.Levels(RootGap()));
+        Assert.Equal([Low, High], TableLayout.Levels(Log()));
+        // |x|: y' không tồn tại ở giữa mà y vẫn có giá trị.
+        var cusp = new TableData { Derivative = "1", Columns = [End("a", "b"), new() { X = "0", D = "||", Y = "5" }, End("c", "d")], Signs = ["-", "+"] };
+        Assert.Equal([High, Low, High], TableLayout.Levels(cusp));
+        Assert.NotNull(TableLayout.Layout(cusp, 100, new Fake()));
+
+        var box = TableLayout.Layout(RootGap(), 100, new Fake())!;
+        double X(string text) => box.Ops.OfType<TextOp>().Single(t => t.Text == text).X;
+        var hatch = box.Ops.OfType<LineOp>().Where(l => l.Thickness < 3 && l.X0 != l.X1 && l.Y0 != l.Y1).ToList();
+        Assert.True(hatch.Count > 5);
+        Assert.True(X("5") + 50 < hatch.Min(l => l.X0) && X("6") > hatch.Max(l => l.X1), "giá trị không nằm trên vùng gạch chéo");
+        Assert.True(hatch.All(l => l.Y0 <= box.Height && l.Y1 >= 0));
+
+        var log = TableLayout.Layout(Log(), 100, new Fake())!;
+        double bar = log.Ops.OfType<LineOp>().Where(l => l.X0 == l.X1).Select(l => l.X0).Order().ElementAt(3); // khung, tiêu đề, rồi "||"
+        Assert.True(log.Ops.OfType<TextOp>().Single(t => t.Text == "7").X > bar);
+    }
+
     [Fact]
     public void Validation_RejectsBrokenData()
     {
@@ -90,9 +128,13 @@ public class TableTests
             new() { Derivative = new string('x', 301), Columns = Cubic().Columns, Signs = Cubic().Signs },
             new() { Derivative = "1", Columns = [End("a", "b"), Pole("0", "1", "2")], Signs = ["+"] }, // mút là "||"
             new() { Derivative = "1", Columns = [End("a", "b"), new TableColumn { X = "0", D = "?", Y = "1" }, End("c", "d")], Signs = ["+", "+"] },
-            new() { Derivative = "1", Columns = [End("a", "b"), new TableColumn { X = "0", D = "||", Y = "1" }, End("c", "d")], Signs = ["+", "+"] },
+            new() { Derivative = "1", Columns = [End("a", "b"), new TableColumn { X = "0", D = "||", Y = "1", Left = "1", Right = "1" }, End("c", "d")], Signs = ["+", "+"] },
             new() { Derivative = "1", Columns = Enumerable.Repeat(End("a", "b"), 9).ToList(), Signs = Enumerable.Repeat("+", 8).ToList() },
             new() { Derivative = "1", Columns = [End("a", "b"), null!], Signs = ["+"] },
+            new() { Derivative = "1", Columns = [End("a", "b"), End("c", "d")], Signs = ["/"] },                  // không xác định ở đâu cả
+            new() { Derivative = "1", Columns = [End("a", "b"), End("0", "1"), End("c", "d")], Signs = ["+", "+"] }, // cột giữa thiếu y'
+            new() { Derivative = "1", Columns = [Pole("0", "1", "2"), End("c", "d")], Signs = ["+"] },             // giới hạn ở phía không có
+            new() { Derivative = "1", Columns = [new() { X = "0", D = "||" }, End("c", "d")], Signs = ["+"] },
         };
         foreach (var t in bad)
         {
