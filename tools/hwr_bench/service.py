@@ -3,6 +3,9 @@
   {"v":1,"id":"r1","op":"ping"}
   {"v":1,"id":"r2","op":"recognize","image":"C:/.../sel.png"}
     -> {"v":1,"id":"r2","ok":true,"latex":"...","latexCompute":"...","model":"texteller3-int8","ms":1100}
+  {"v":1,"id":"a1","op":"alternatives"}
+    -> {"v":1,"id":"a1","ok":true,"choices":[{"latex":"...","latexCompute":"..."}],"ms":400}
+       tối đa 2 cách đọc khác của ảnh nhận diện gần nhất, chắc nhất trước; có thể rỗng
   {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
     -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
   {"v":1,"id":"r4","op":"graph","latex":"y=ax^2"}
@@ -21,16 +24,22 @@
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json
+import os
 import sys
 import time
 
 from PIL import Image
 
-from normalize import fix, for_compute
+from normalize import choices, fix, for_compute
 from recognizer import Recognizer, flatten
 from solver import Worker
 
 MODEL_NAME = "texteller3-int8"
+
+
+def load_model():
+    # Chip lai (nhân nhanh và nhân tiết kiệm điện): dùng hết nhân thì nhân nhanh phải chờ nhân chậm, lâu gần gấp đôi.
+    return Recognizer("texteller", threads=min(4, os.cpu_count() or 4))
 
 
 def handle(req, model, solver):
@@ -59,6 +68,12 @@ def handle(req, model, solver):
         latex = fix(raw)
         return {"latex": latex, "latexCompute": for_compute(latex), "model": MODEL_NAME,
                 "ms": round((time.perf_counter() - started) * 1000)}
+    if op == "alternatives":
+        if not hasattr(model, "trace"):
+            return {"error": ("bad_request", "nothing recognized yet")}
+        started = time.perf_counter()
+        found = choices(fix(model.text), model.alternatives())
+        return {"choices": found, "ms": round((time.perf_counter() - started) * 1000)}
     return {"error": ("bad_request", f"unknown op: {op!r}")}
 
 
@@ -76,7 +91,7 @@ def main():
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     started = time.perf_counter()
-    model = Recognizer("texteller")
+    model = load_model()
     solver = Worker()
     solver.start()  # nạp SymPy ở nền, để lần giải đầu không phải chờ
     print(json.dumps({"v": 1, "ready": True, "ms": round((time.perf_counter() - started) * 1000)}), flush=True)

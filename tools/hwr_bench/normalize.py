@@ -7,7 +7,7 @@ for_compute() thêm quy ước tính toán: '.' là nhân, ',' là dấu thập 
 """
 import re
 
-from metric import parse
+from metric import parse, strict_norm
 
 # shortcut: ký hiệu chia hết "3 | 6" cũng thành phép chia; cần ngữ cảnh khi hỗ trợ số học chia hết.
 _BAR = re.compile(r"(?<=\d)\s*\|\s*(?=\d)")
@@ -51,6 +51,22 @@ def for_compute(latex):
     return _DOT.sub(r"\\cdot ", _ZERO_DOT.sub("0,", fix(latex)))
 
 
+def choices(first, others, count=2):
+    """Các cách đọc khác `first` khi tính; bỏ chuỗi không đọc được nếu `first` đọc được."""
+    def tree(latex):
+        return parse(for_compute(latex), funcs=True)
+    readable = tree(first) is not None
+    seen, out = [first], []
+    for latex in map(fix, others):
+        same = any(strict_norm(for_compute(latex)) == strict_norm(for_compute(s))
+                   or tree(latex) is not None and tree(latex) == tree(s) for s in seen)
+        if same or readable and tree(latex) is None:
+            continue
+        seen.append(latex)
+        out.append({"latex": latex, "latexCompute": for_compute(latex)})
+    return out[:count]
+
+
 if __name__ == "__main__":
     assert fix(r"\[176|8\]") == r"\[176/8\]"
     assert fix("1 7 6 | 8") == "1 7 6/8"
@@ -92,4 +108,10 @@ if __name__ == "__main__":
                  r"\left[\begin{matrix}x=1\\x=2\end{matrix}\right.", r"\begin{cases}\end{cases}",
                  r"\{\begin{matrix}\begin{matrix}1\end{matrix}\end{matrix}", r"\{1; 2\}"):
         assert fix(same) == same, (same, fix(same))
+    def others(first, *rest):
+        return [c["latex"] for c in choices(first, rest)]
+    assert others("3/6", "3 / 6", r"\frac{3}{6}", "316", "3.6", "5/6") == ["316", "3.6"]  # trùng nghĩa thì bỏ, tối đa 2
+    assert others("97-33.6", r"97-33 \cdot 6") == []  # app tính '.' là nhân: hai cách đọc như nhau
+    assert others("11y=3", r"11}\gamma=3") == [] and others(r"\sin t(a)-5", "sqrt(4)-5") == ["sqrt(4)-5"]
+    assert others(pair, pair.replace("75", "15")) == [pair.replace("75", "15")]
     print("normalize: OK")

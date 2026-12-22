@@ -1,5 +1,6 @@
 """Nạp model nhận diện công thức (ONNX, CPU) và giải mã một ảnh. Dùng chung cho bench.py và service.py."""
 import collections
+import time
 
 import numpy as np
 import onnxruntime as ort
@@ -94,17 +95,28 @@ class Recognizer:
 
     def __call__(self, im):
         """Giải mã tham lam. Trả (chuỗi LaTeX, số token)."""
-        hidden = self.encoder.run(None, {self.encoder.get_inputs()[0].name: self.pre(im)})[0]
-        ids, cache = [self.start], {}
-        ids_name = next(iter(self.inputs))  # "input_ids" (optimum) hoặc "ids" (ppf)
+        self.hidden = self.encoder.run(None, {self.encoder.get_inputs()[0].name: self.pre(im)})[0]
+        cache = {}
         for name in self.past:  # past rỗng cho bước đầu: chiều chưa biết = 0, trừ batch = 1
             shape = [d if isinstance(d, int) else (1 if i == 0 else 0)
                      for i, d in enumerate(self.inputs[name].shape)]
             cache[name] = np.zeros(shape, np.float32)
+        self.trace = []  # mỗi bước: (tổng log xác suất trước bước, [(token, log xác suất)] của 3 token cao nhất)
+        self.ids, self.cache, _ = self._greedy([self.start], cache, 0.0, self.trace)
+        self.text = self._text(self.ids)
+        return self.text, len(self.ids) - 1
+
+    def _text(self, ids):
+        return self.tokenizer.decode(ids[1:], skip_special_tokens=True)
+
+    def _greedy(self, ids, cache, score, trace=None):
+        """Đi tiếp từ `ids` tới hết công thức. Trả (ids, cache, tổng log xác suất)."""
+        ids, cache = list(ids), dict(cache)
+        ids_name = next(iter(self.inputs))  # "input_ids" (optimum) hoặc "ids" (ppf)
         while len(ids) <= MAX_TOKENS:
             step = len(ids) - 1
             feed = {ids_name: np.array([ids[-1:] if self.past else ids], np.int64)}
-            feed["enc" if "enc" in self.inputs else "encoder_hidden_states"] = hidden
+            feed["enc" if "enc" in self.inputs else "encoder_hidden_states"] = self.hidden
             if "use_cache_branch" in self.inputs:
                 feed["use_cache_branch"] = np.array([step > 0])
             feed.update(cache)
@@ -114,9 +126,36 @@ class Recognizer:
                 # nhánh dùng cache trả cross-attention rỗng: giữ bản của bước đầu
                 if step == 0 or ".encoder." not in name:
                     cache[name] = new
-            # ppf đã argmax sẵn trong graph (đầu ra "tok")
-            token = int(result["tok"].reshape(-1)[-1] if "tok" in result else result["logits"][0, -1].argmax())
+            if "tok" in result:  # ppf đã argmax sẵn trong graph
+                token = int(result["tok"].reshape(-1)[-1])
+            else:
+                logits = result["logits"][0, -1].astype(np.float64)
+                token = int(logits.argmax())
+                logits -= logits[token] + np.log(np.exp(logits - logits[token]).sum())
+                if trace is not None:
+                    trace.append((score, [(int(t), float(logits[t])) for t in np.argsort(-logits)[:3]]))
+                score += float(logits[token])
             if token == self.eos:
                 break
             ids.append(token)
-        return self.tokenizer.decode(ids[1:], skip_special_tokens=True), len(ids) - 1
+        return ids, cache, score
+
+    def alternatives(self, branches=4, seconds=1.5):
+        """Cách đọc khác của ảnh vừa nhận diện: ở những bước model phân vân nhất, lấy token hạng hai, ba rồi đọc tiếp.
+
+        Trả các chuỗi LaTeX, chắc nhất trước; có thể trùng nghĩa nhau. Hết `seconds` thì không mở nhánh mới.
+        """
+        started, found = time.perf_counter(), []
+        doubts = sorted(((logp - top[0][1], step, token, score + logp)
+                         for step, (score, top) in enumerate(self.trace) for token, logp in top[1:]
+                         if self._text([0, token]).strip() != self._text([0, top[0][0]]).strip()), reverse=True)
+        for _, step, token, score in doubts[:branches]:
+            if time.perf_counter() - started > seconds:
+                break
+            ids = self.ids[:step + 1]
+            if token != self.eos:
+                # Cache của bước này là phần đầu của cache cuối.
+                cache = {n: c if ".encoder." in n else c[:, :, :step + 1] for n, c in self.cache.items()}
+                ids, _, score = self._greedy([*ids, token], cache, score)
+            found.append((score, self._text(ids)))
+        return [text for _, text in sorted(found, reverse=True)]

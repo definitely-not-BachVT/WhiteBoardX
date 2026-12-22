@@ -37,6 +37,8 @@ public sealed partial class MainWindow
         /// <summary>Chuỗi hiện trên thẻ gợi ý: cách app sẽ tính (dấu nhân hiện ⋅), để thấy ca đọc sai trước khi nhận.</summary>
         public string? Preview => Latex is null || LatexCompute.Length == 0 ? Latex : LatexCompute;
         public string? Model { get; set; }
+        /// <summary>Cách đọc khác để chạm chọn; null = đang tìm.</summary>
+        public List<AiChoice>? Choices { get; set; }
     }
 
     private readonly AiService _ai = AiService.FromEnvironment();
@@ -54,6 +56,7 @@ public sealed partial class MainWindow
     private Grid _ghost = null!;                // khung xem trước gợi ý
     private StackPanel? _ghostHost;             // thẻ đang giữ _ghost
     private CanvasControl _ghostMath = null!;
+    private StackPanel? _choiceRow;             // hàng "cách đọc khác" của thẻ đang hiện
     private TextBox _editorBox = null!;
     private Rect2 _editorAnchor;
     private Action<string>? _editorSave;
@@ -83,6 +86,7 @@ public sealed partial class MainWindow
         };
         _ghost = new Grid
         {
+            HorizontalAlignment = HorizontalAlignment.Left,
             Children =
             {
                 new Microsoft.UI.Xaml.Shapes.Rectangle
@@ -179,6 +183,7 @@ public sealed partial class MainWindow
             rec.LatexCompute = LatexObject.StripDelimiters(reply.LatexCompute ?? "");
             rec.Model = reply.Model;
             RenderAiCard();
+            _ = LoadChoices(rec);
         }
         catch (Exception ex)
         {
@@ -192,6 +197,62 @@ public sealed partial class MainWindow
             try { File.Delete(png); }
             catch (IOException) { /* tiến trình AI còn đang đọc (vừa hủy) — để Windows dọn %TEMP% */ }
         }
+    }
+
+    /// <summary>Hỏi thêm sau khi thẻ đã hiện: kết quả đầu không phải chờ. Lỗi thì coi như không có cách đọc khác.</summary>
+    private async Task LoadChoices(Recognition rec)
+    {
+        var reply = await _ai.AlternativesAsync(rec.Cts.Token);
+        if (rec != _rec) return;
+        rec.Choices = (reply.Choices ?? [])
+            .Select(c => new AiChoice(LatexObject.StripDelimiters(c.Latex), LatexObject.StripDelimiters(c.LatexCompute)))
+            .Where(c => c.Latex.Length > 0).ToList();
+        ShowChoices();
+    }
+
+    /// <summary>Điền hàng cách đọc khác tại chỗ: thẻ giữ nguyên cỡ, nút Chấp nhận không chạy khỏi ngón tay.</summary>
+    private void ShowChoices()
+    {
+        if (_rec is not { } rec || _choiceRow is not { } row) return;
+        row.Children.Clear();
+        if (rec.Choices is not { Count: > 0 } choices)
+        {
+            row.Children.Add(Ui.Text(L.T(rec.Choices is null ? "choicesLoading" : "choicesNone"), 13, Tok.InkSoft));
+            return;
+        }
+        row.Children.Add(Ui.Text(L.T("choices"), 13, Tok.InkSoft));
+        for (int i = 0; i < choices.Count; i++)
+        {
+            int index = i;
+            row.Children.Add(ChoiceButton(choices[i], () =>
+            {
+                // Đổi chỗ: cách đọc đang hiện thành một lựa chọn, chạm lại là quay về.
+                var old = new AiChoice(rec.Latex!, rec.LatexCompute);
+                (rec.Latex, rec.LatexCompute) = choices[index];
+                choices[index] = old;
+                RenderAiCard();
+            }));
+        }
+    }
+
+    private Button ChoiceButton(AiChoice choice, Action act)
+    {
+        var latex = choice.LatexCompute.Length > 0 ? choice.LatexCompute : choice.Latex; // như Recognition.Preview
+        var box = MathRenderer.Box(latex);
+        const double high = 36, widest = 190;
+        double k = Math.Min(0.2, Math.Min(high / Math.Max(1, box.Height), widest / Math.Max(1, box.Width)));
+        double w = Math.Max(8, box.Width * k), h = Math.Max(8, box.Height * k);
+        // Ảnh vẽ một lần: CanvasControl tạo mới cho từng nút sẽ rò bộ nhớ nếu không tự gỡ.
+        var image = new CanvasImageSource(CanvasDevice.GetSharedDevice(), (float)w + 8, (float)h + 8,
+            (float)(96 * (_overlay.XamlRoot?.RasterizationScale ?? 1)));
+        using (var ds = image.CreateDrawingSession(Colors.Transparent))
+            MathRenderer.Draw(ds, box, new Rect(4, 4, w, h), Tok.Ink.Color);
+        var b = Ui.Btn(new Image { Source = image, Width = w + 8, Height = h + 8 }, 0, 48, 10, Tok.Subtle, Tok.LinePaper, Tok.Ink);
+        b.MinWidth = 48;
+        b.Padding = new Thickness(8, 0, 8, 0);
+        Tip(b, L.T("choiceTip", latex));
+        b.Click += (_, _) => act();
+        return b;
     }
 
     private void ShowAiError(AiError? error)
@@ -381,6 +442,8 @@ public sealed partial class MainWindow
             _ghostMath.Width = box.Width * k + 8; // chừa 4 mỗi bên cho nét chữ nghiêng
             _ghostMath.Height = box.Height * k + 8;
             _ghostMath.Invalidate();
+            _choiceRow = Row();
+            (_choiceRow.MinWidth, _choiceRow.MinHeight) = (492, 48); // đủ hai cách đọc: thẻ không nở ra, không nhảy chỗ
             _aiCard.Child = _ghostHost = new StackPanel
             {
                 Spacing = 8,
@@ -390,8 +453,10 @@ public sealed partial class MainWindow
                     Row(CardButton(L.T("accept") + "  ↵", () => AcceptRecognition(), primary: true, tip: L.T("accept") + " · Enter"),
                         CardButton(L.T("edit"), () => OpenEditor(latex, _rec.Selection.Bounds, AcceptRecognition)),
                         CardButton("✕", DismissAi, tip: L.T("dismiss"))),
+                    _choiceRow,
                 },
             };
+            ShowChoices();
             AutomationProperties.SetName(_aiCard, L.T("suggestion", _rec.Preview!));
         }
         _aiCard.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;

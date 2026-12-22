@@ -46,6 +46,13 @@ Nhận diện:
 {"v":1,"id":"r1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4","model":"texteller3-int8","ms":1100}
 ```
 
+Cách đọc khác của ảnh vừa nhận diện (app hỏi ngay sau khi hiện thẻ, để kết quả đầu không phải chờ). Tối đa 2, chắc nhất trước, có thể rỗng:
+
+```json
+{"v":1,"id":"a1","op":"alternatives"}
+{"v":1,"id":"a1","ok":true,"choices":[{"latex":"3/4","latexCompute":"3/4"}],"ms":400}
+```
+
 Giải / tính:
 
 ```json
@@ -142,7 +149,7 @@ Không còn cần: dịch vụ thật đã chạy theo đúng hợp đồng ở 
    - Xong khi: `metric.py`, `normalize.py` tự kiểm đạt và `report --split dev --norm` ra đúng số cũ (69/85).
 2. **Giấy phép TexTeller.** Mã nguồn và trọng số int8: Apache-2.0; gói cài đã kèm giấy phép và ghi nguồn (`tools/licenses/`). **Còn mở:** giấy phép của dữ liệu dùng để train model chưa rõ; cần làm rõ trước khi bán bản đóng mã nguồn.
 3. **Dịch vụ nhận diện** theo mục 3.1. **Đã làm** (`service.py`); mock không còn cần.
-4. **Đo lại** trên ảnh dựng từ nét của app. **Đã đo sơ bộ** (20 công thức, một người viết, mục 3.1); cần thêm người viết.
+4. **Đo lại** trên ảnh dựng từ nét của app. **Đã đo sơ bộ** (20 công thức, một người viết, mục 3.1); cần thêm người viết. Cách đo: chép `tools/hwr_bench/ink_samples.tsv` (50 công thức) lên một bảng trong app rồi chạy `ink.py`.
 5. **Thu dữ liệu:**
    - Khoảng 200 mẫu mới (ít nhất 25 mẫu mỗi kiểu), có cột **người viết**, thập phân dùng `,`.
    - Ưu tiên chia `:`, mũ `^`, nhân viết liền, nhân `.`. Nên lưu cả nét vẽ, không chỉ ảnh.
@@ -232,5 +239,5 @@ Cột "Hiện trạng" ghi code đang làm thế nào (2026-12-03), không phả
 - Chỉ sửa trong thư mục mình sở hữu. Cần sửa phần của người khác thì mở PR cho họ duyệt.
 - Đổi hợp đồng ở mục 3: cập nhật tài liệu này trong cùng PR, cả hai bên đồng ý.
 - Chạy test và build trước khi gộp; lỗi thì ghi rõ, không bỏ qua (`CLAUDE.md §3`).
-- Commit theo Conventional Commits. Không commit `data/user_samples/`, model, venv, khóa bí mật.
+- Commit theo Conventional Commits. Không commit `data/user_samples/`, `data/ink/`, model, venv, khóa bí mật.
 - Đổi quyết định thì cập nhật `README.md`, `PROJECT.md`, `docs/DESIGN.md` trong cùng PR.

@@ -173,3 +173,11 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 66 | Điền `0,25`, `-25`, `1/3`, chữ sai; đang gõ dở mà đổi trang, xoá khối | Đạt (tự động 22/12); chưa thử gõ bằng bàn phím thật |
 | 67 | G với hệ `y = mx + 1`, `y = x²` và `y = mx + n`, `x² + y² = 25`: giao điểm chạy theo tham số, có tiếp xúc | Đạt (tự động 22/12) |
 | 68 | Viết tay công thức có `m`, `n` rồi nhận diện (R) và bấm G; kéo thanh bằng bút, ngón tay | **Chưa thử** |
+
+## T. Chọn cách đọc khác khi nhận diện
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 69 | R rồi chờ thẻ hiện "Hay là:"; chạm một cách đọc khác, chạm lại để quay về; Chấp nhận; Ctrl+Z | Đạt (tự động 22/12, nét viết thật từ bảng cũ); chưa thử bằng bút, ngón tay |
+| 70 | Chấp nhận ngay khi thẻ còn báo "Đang tìm cách đọc khác…" rồi bấm S | Đạt (tự động 22/12) |
+| 71 | Viết 50 công thức trong `tools/hwr_bench/ink_samples.tsv` bằng bút rồi chạy `ink.py` | **Chưa thử, cần bút thật** |

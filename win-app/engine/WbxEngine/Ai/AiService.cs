@@ -15,6 +15,8 @@ public sealed class AiReply
     public bool Ok { get; init; }
     public string? Latex { get; init; }
     public string? LatexCompute { get; init; }
+    /// <summary>Op "alternatives": cách đọc khác của ảnh vừa nhận diện, chắc nhất trước.</summary>
+    public List<AiChoice>? Choices { get; init; }
     public string? Result { get; init; }
     /// <summary>Op "graph": các đường, tham số, giao điểm của hệ.</summary>
     public List<GraphCurve>? Curves { get; init; }
@@ -32,6 +34,8 @@ public sealed class AiReply
 
     internal static AiReply Fail(string code, string message) => new() { Error = new AiError { Code = code, Message = message } };
 }
+
+public sealed record AiChoice(string Latex, string LatexCompute);
 
 public sealed class AiError
 {
@@ -98,6 +102,10 @@ public sealed class AiService : IDisposable
 
     public Task<AiReply> RecognizeAsync(string pngPath, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "recognize", ["image"] = pngPath }, RequestTimeout, ct);
+
+    /// <summary>Cách đọc khác của ảnh nhận diện gần nhất; gọi ngay sau <see cref="RecognizeAsync"/>.</summary>
+    public Task<AiReply> AlternativesAsync(CancellationToken ct = default) =>
+        SendAsync(new JsonObject { ["op"] = "alternatives" }, RequestTimeout, ct);
 
     /// <summary>Nhận chuỗi tính hoặc chuỗi hiển thị: dịch vụ tự áp quy ước ('.' là nhân) lên cả hai.</summary>
     public Task<AiReply> SolveAsync(string latex, CancellationToken ct = default) =>
