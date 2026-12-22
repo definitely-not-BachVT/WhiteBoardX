@@ -14,7 +14,7 @@ _BAR = re.compile(r"(?<=\d)\s*\|\s*(?=\d)")
 # Số 0 đứng riêng: không thuộc số dài hơn ("10.5", "1 0.5", "3,0.5"); "\," là khoảng trắng, không phải dấu phẩy.
 _ZERO_DOT = re.compile(r"(?<!\d)(?<!\d\s)(?<!(?<!\\),)(?<!\{,\})0\s*\.\s*(?=\d)")
 # shortcut: dấu hàng nghìn "1.000" cũng thành phép nhân (đúng quy ước đã chốt).
-_DOT = re.compile(r"(?<=[\dA-Za-z)}\]])(?<!\\left)(?<!\\right)\s*\.\s*(?=[\dA-Za-z({]|\\(?:sqrt|frac))")
+_DOT = re.compile(r"(?<=[\dA-Za-z)}\]])(?<!\\left)(?<!\\right)\s*\.\s*(?=[\dA-Za-z({]|\\(?:sqrt|frac|sin|cos|tan|cot|ln|log|pi)(?![a-z]))")
 # Khối nhiều dòng, kèm ngoặc nhọn đứng trước và \right. đứng sau nếu có. Khối lồng nhau thì không đụng.
 _BLOCK = re.compile(r"(?P<open>(?P<left>\\left\s*)?(?<!\\)(?:\\\{|\\lbrace(?![a-zA-Z]))\s*)?"
                     r"\\begin\s*\{(?P<env>cases|matrix|aligned|array|gathered)\}(?:(?<=array\})\s*\{[lcr| ]*\})?"
@@ -60,6 +60,7 @@ if __name__ == "__main__":
                              ("(12+3).(16-3)", "(12+3)*(16-3)"), (r"\sqrt{49}.5", "sqrt(49)*5"),
                              ("2.3.4", "2*3*4"), (r"\[63.8\]", "63*8"), ("38,25+9,75", "38.25+9.75")):
         assert parse(for_compute(written)) == parse(meaning) is not None, (written, for_compute(written))
+    assert for_compute(r"3.\sin x") == r"3\cdot \sin x" and for_compute(r"2.\pi") == r"2\cdot \pi"
     for written, meaning in (("0.5x+1=4", "0.5x+1=4"), ("0 . 25", "0.25"), ("x=-0.5", "x=-0.5"),
                              (r"=\,0.5", "=0.5"), ("2.0.5", "2*0.5"), ("10.5", "10*5"), ("1 0.5", "10*5"),
                              ("3,0.5", "3.0*5"), ("3{,}0.5", "3.0*5"), ("0.x", "0*x")):
