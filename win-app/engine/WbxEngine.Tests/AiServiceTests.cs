@@ -27,6 +27,10 @@ public class AiServiceTests : IDisposable
                         else {"ok": True, "result": "= " + req["latex"]})
                 print(json.dumps({"v": 1, "id": req["id"], **body}), flush=True)
                 continue
+            if op == "alternatives":
+                body = {"choices": [{"latex": "3 . 4", "latexCompute": "3\\cdot 4"}, {"latex": "34", "latexCompute": "34"}]}
+                print(json.dumps({"v": 1, "id": req["id"], "ok": True, **body}), flush=True)
+                continue
             if op == "graph":
                 body = {"curves": [{"row": 0, "y": {"op": "mul", "args": [{"v": "a"}, {"v": "x"}]}}, {"row": 1, "x": 2.0}],
                         "params": ["a"], "points": [[2.0, 4.0]]}
@@ -85,6 +89,16 @@ public class AiServiceTests : IDisposable
         Assert.True(r.Ok, r.Error?.Message);
         Assert.Equal(@"= \frac{1}{2}", r.Result);
         Assert.Equal("unsupported", (await ai.SolveAsync("?")).Error!.Code);
+    }
+
+    [Fact]
+    public async Task Alternatives_ReturnsChoicesInOrder()
+    {
+        using var ai = Service();
+        var r = await ai.AlternativesAsync();
+        Assert.True(r.Ok, r.Error?.Message);
+        Assert.Equal([new AiChoice("3 . 4", @"3\cdot 4"), new AiChoice("34", "34")], r.Choices!);
+        Assert.Null((await ai.RecognizeAsync("a.png")).Choices);
     }
 
     [Fact]

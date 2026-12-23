@@ -1,0 +1,51 @@
+n	viết	label	split
+1	38,25 + 9,75	38,25+9,75	sửa
+2	961 − 169	961-169	giữ riêng
+3	143/11 (phân số)	\frac{143}{11}	sửa
+4	2/7 − 3/5 (phân số)	\frac{2}{7}-\frac{3}{5}	giữ riêng
+5	88/(15 − 4) (gạch chéo)	88/(15-4)	sửa
+6	3/6 + 1/2 (gạch chéo)	3/6+1/2	giữ riêng
+7	68 × 13	68\times 13	sửa
+8	97 − 33 . 6 (dấu chấm là nhân)	97-33\cdot 6	giữ riêng
+9	√49 − √16	\sqrt{49}-\sqrt{16}	sửa
+10	5² − 8	5^{2}-8	giữ riêng
+11	11x − 10 = 144	11x-10=144	sửa
+12	0,5x + 1 = 4	0,5x+1=4	giữ riêng
+13	x² − 5x + 6 = 0	x^{2}-5x+6=0	sửa
+14	2x² + 7x − 4 = 0	2x^{2}+7x-4=0	giữ riêng
+15	x³ − 3x + 2 = 0	x^{3}-3x+2=0	sửa
+16	√(x + 1) = x − 1	\sqrt{x+1}=x-1	giữ riêng
+17	(x + 1)/(x − 2) = 3 (phân số)	\frac{x+1}{x-2}=3	sửa
+18	2^x = 8 (x viết ở mũ)	2^{x}=8	giữ riêng
+19	3^(x+1) = 27 (x+1 viết ở mũ)	3^{x+1}=27	sửa
+20	log₂ x = 3	\log_{2}x=3	giữ riêng
+21	ln x = 1	\ln x=1	sửa
+22	sin x = 1/2 (phân số)	\sin x=\frac{1}{2}	giữ riêng
+23	2cos x − 1 = 0	2\cos x-1=0	sửa
+24	tan x = 1	\tan x=1	giữ riêng
+25	hệ: x + y = 5; x − y = 1	\begin{cases}x+y=5\\ x-y=1\end{cases}	sửa
+26	hệ: 2x + 3y = 7; 4x − y = 7	\begin{cases}2x+3y=7\\ 4x-y=7\end{cases}	giữ riêng
+27	hệ: y = x²; y = x + 2	\begin{cases}y=x^{2}\\ y=x+2\end{cases}	sửa
+28	hệ: y = mx + 1; y = x²	\begin{cases}y=mx+1\\ y=x^{2}\end{cases}	giữ riêng
+29	hệ: x² + y² = 25; x + y = 7	\begin{cases}x^{2}+y^{2}=25\\ x+y=7\end{cases}	sửa
+30	y = x³ − 3x + 1	y=x^{3}-3x+1	giữ riêng
+31	y = x⁴ − 2x² + 3	y=x^{4}-2x^{2}+3	sửa
+32	y = −x² + 4x − 3	y=-x^{2}+4x-3	giữ riêng
+33	y = (x + 1)/(x − 1) (phân số)	y=\frac{x+1}{x-1}	sửa
+34	y = (2x − 1)/(x + 3) (phân số)	y=\frac{2x-1}{x+3}	giữ riêng
+35	y = √(4 − x²)	y=\sqrt{4-x^{2}}	sửa
+36	y = e^x	y=e^{x}	giữ riêng
+37	y = ln x	y=\ln x	sửa
+38	y = sin x + cos x	y=\sin x+\cos x	giữ riêng
+39	y = sin 2x	y=\sin 2x	sửa
+40	y = |x − 1|	y=|x-1|	giữ riêng
+41	y = mx + n	y=mx+n	sửa
+42	y = x³ − 3mx + n	y=x^{3}-3mx+n	giữ riêng
+43	y = x² − 2mx + 1	y=x^{2}-2mx+1	sửa
+44	y = ax² + bx + c	y=ax^{2}+bx+c	giữ riêng
+45	y = (mx + 1)/(x − m) (phân số)	y=\frac{mx+1}{x-m}	sửa
+46	y = log₂ x	y=\log_{2}x	giữ riêng
+47	y² − 49 = 0	y^{2}-49=0	sửa
+48	4y² + 121 = 0	4y^{2}+121=0	giữ riêng
+49	2(x − 3) = 10	2(x-3)=10	sửa
+50	(12 + 3) . (16 − 3)	(12+3)\cdot (16-3)	giữ riêng
