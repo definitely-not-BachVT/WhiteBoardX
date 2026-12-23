@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace Wbx.App;
@@ -246,5 +247,48 @@ internal static class Ui
             uint.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var rgb))
             return Tok.C(0xFF000000 | rgb);
         return Tok.C(0xFF1F2328);
+    }
+}
+
+/// <summary>Xếp ngang như <see cref="StackPanel"/>, hết bề rộng thì xuống hàng.</summary>
+internal sealed partial class WrapRow : Panel
+{
+    public double Spacing { get; set; } = 8;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        foreach (var c in Children) c.Measure(new Size(available.Width, double.PositiveInfinity));
+        double width = 0, height = 0;
+        foreach (var (_, r, _) in Slots(available.Width)) (width, height) = (Math.Max(width, r.Right), Math.Max(height, r.Bottom));
+        return new Size(width, height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        foreach (var (c, r, line) in Slots(final.Width)) c.Arrange(new Rect(r.X, r.Y, r.Width, line)); // cao bằng hàng: VerticalAlignment canh giữa được
+        return final;
+    }
+
+    /// <summary>Chỗ của từng phần tử và chiều cao hàng chứa nó.</summary>
+    private List<(UIElement Item, Rect Slot, double Line)> Slots(double width)
+    {
+        var slots = new List<(UIElement, Rect, double)>();
+        double x = 0, y = 0, line = 0;
+        var row = new List<(UIElement Item, double X)>();
+        void Close()
+        {
+            foreach (var (item, left) in row) slots.Add((item, new Rect(left, y, item.DesiredSize.Width, item.DesiredSize.Height), line));
+            (x, y, line) = (0, y + line + Spacing, 0);
+            row.Clear();
+        }
+        foreach (var c in Children)
+        {
+            if (row.Count > 0 && x + c.DesiredSize.Width > width + 0.5) Close();
+            row.Add((c, x));
+            x += c.DesiredSize.Width + Spacing;
+            line = Math.Max(line, c.DesiredSize.Height);
+        }
+        if (row.Count > 0) Close();
+        return slots;
     }
 }

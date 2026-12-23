@@ -212,4 +212,54 @@ public class GraphTeachingTests
     [Theory]
     [InlineData(0, 10), InlineData(-10, 10), InlineData(10.5, 20), InlineData(-25, 50), InlineData(100, 100), InlineData(1e6, 1e6)]
     public void Slider_limit_fits_value(double value, double limit) => Assert.Equal(limit, GraphEdit.SliderLimit(value), 6);
+
+    // ---------------- Đường đứng theo tham số ----------------
+
+    /// <summary>x + my = 2: nhánh y = (2 − x)/m, và x = 2 khi m = 0.</summary>
+    private static List<GraphCurve> SlantOrVertical() =>
+    [
+        C("""{"op":"mul","args":[{"op":"pow","args":[{"v":"m"},{"n":-1.0}]},{"op":"add","args":[{"n":2.0},{"op":"mul","args":[{"n":-1.0},{"v":"x"}]}]}]}"""),
+        new GraphCurve { At = J("""{"n":2.0}"""), Zero = J("""{"v":"m"}""") },
+    ];
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0.1, false)]
+    [InlineData(-3, false)]
+    public void Line_turns_vertical_when_its_y_coefficient_vanishes(double m, bool vertical)
+    {
+        var g = new GraphData { Curves = [.. SlantOrVertical(), C(Square, 1)], Params = ["m"], Values = new() { ["m"] = m }, Cross = true };
+        var plot = GraphPlot.Build(g, 1.5)!;
+        Assert.Equal(vertical ? [(0, 2.0)] : [], plot.Verticals);
+        Assert.Equal(!vertical, plot.Lines[0].Pieces.Count > 0);
+        if (vertical) Assert.Equal(new Pt(2, 4), Assert.Single(plot.Points)); // giao điểm vẫn có khi đường đã đứng
+    }
+
+    [Fact]
+    public void Vertical_line_follows_parameter_and_is_not_a_function()
+    {
+        GraphData At(double m) => new()
+        {
+            Curves = [new() { At = J("""{"op":"pow","args":[{"v":"m"},{"n":-1.0}]}""") }, C(Square, 1)], Params = ["m"], Values = new() { ["m"] = m }, Cross = true,
+        };
+        Assert.Equal((0, 0.5), Assert.Single(GraphPlot.Build(At(2), 1.5)!.Verticals));
+        Assert.Empty(GraphPlot.Build(At(0), 1.5)!.Verticals); // x = 1/m khi m = 0
+        Assert.Equal([1], GraphEdit.FunctionRows(At(2)));
+        var saved = JsonSerializer.Deserialize<GraphData>(JsonSerializer.Serialize(At(2)))!;
+        Assert.Equal((0, 0.5), Assert.Single(GraphPlot.Build(saved, 1.5)!.Verticals));
+        saved.Curves[0].At = J("""{"op":"hack","args":[]}""");
+        Assert.Null(GraphPlot.Build(saved, 1.5)); // file sửa tay
+    }
+
+    [Fact]
+    public void Adding_and_removing_keeps_parameters_of_vertical_lines()
+    {
+        var line = new GraphData { Curves = [new() { At = J("""{"v":"m"}""") }], Params = ["m"] };
+        var g = GraphEdit.Add(new() { Curves = [C(Square)] }, line, "x=m")!;
+        g.Values["m"] = 3;
+        Assert.Equal((1, 3.0), Assert.Single(GraphPlot.Build(g, 1.5)!.Verticals));
+        Assert.Equal(["m"], GraphEdit.Redraw(g, new() { Curves = [C(X)] }).Params);
+        Assert.Empty(GraphEdit.Original(g).Params);
+        Assert.Equal(["m"], GraphEdit.Original(GraphEdit.Add(line, new() { Curves = [C(Square)] }, "y=x^2")!).Params);
+    }
 }

@@ -30,7 +30,7 @@ public static class GraphEdit
         int before = Own(old), after = Rows(own);
         int? Map(int row) => row >= before ? row - before + after : row < after ? row : null;
         var extra = old.Curves.Where(c => c.Row >= before).ToList();
-        var names = extra.SelectMany(c => Variables(GraphExpr.TryParse(c.Y))).Where(v => v != "x");
+        var names = extra.SelectMany(VariablesOf).Where(v => v != "x");
         var g = Copy(own);
         g.OwnRows = after;
         g.Curves = [.. own.Curves, .. extra.Select(c => Shift(c, after - before))];
@@ -51,7 +51,7 @@ public static class GraphEdit
         o.Curves = [.. g.Curves.Where(c => c.Row < own)];
         o.Names = [.. NamesOf(g, own)];
         (o.Tangents, o.Fills) = ([], []);
-        var used = o.Curves.SelectMany(c => Variables(GraphExpr.TryParse(c.Y))).ToHashSet();
+        var used = o.Curves.SelectMany(VariablesOf).ToHashSet();
         o.Params = [.. g.Params.Where(used.Contains)];
         o.Values = g.Values.Where(v => used.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
         return o;
@@ -64,7 +64,7 @@ public static class GraphEdit
     private static int Own(GraphData g) => g.OwnRows > 0 ? g.OwnRows : Rows(g);
 
     /// <summary>Dòng có đồ thị y = f(x): chọn được cho tiếp tuyến và tô miền.</summary>
-    public static List<int> FunctionRows(GraphData g) => [.. g.Curves.Where(c => c.X is null).Select(c => c.Row).Distinct().Order()];
+    public static List<int> FunctionRows(GraphData g) => [.. g.Curves.Where(c => c.Y is not null).Select(c => c.Row).Distinct().Order()];
 
     /// <summary>Khung nới ra cho thấy các điểm này, giữ tỉ lệ; đã nằm trong khung thì trả nguyên.</summary>
     public static Rect2 Including(Rect2 v, IEnumerable<Pt> points)
@@ -104,8 +104,11 @@ public static class GraphEdit
 
     private static GraphCurve Shift(GraphCurve c, int by) => new()
     {
-        Row = c.Row + by, Y = c.Y, X = c.X, From = c.From, To = c.To, FromOpen = c.FromOpen, ToOpen = c.ToOpen,
+        Row = c.Row + by, Y = c.Y, X = c.X, At = c.At, Zero = c.Zero, From = c.From, To = c.To, FromOpen = c.FromOpen, ToOpen = c.ToOpen,
     };
+
+    private static IEnumerable<string> VariablesOf(GraphCurve c) =>
+        new[] { c.Y, c.At, c.Zero }.SelectMany(e => Variables(GraphExpr.TryParse(e)));
 
     private static IEnumerable<string> Variables(Expr? e) => e switch
     {

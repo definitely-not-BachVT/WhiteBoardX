@@ -28,6 +28,8 @@ public sealed partial class MainWindow
     private string? _paramId; // khối đồ thị có giá trị tham số hoặc khung nhìn đang chờ ghi
     private string? _explore;  // khối đồ thị đang ở chế độ di chuyển trong khung
     private (Point From, Rect2 View)? _graphDrag;
+    private Size _graphBarSize; // cỡ thanh nổi khi hiện đủ nút
+    private bool _graphTools;   // người dùng đang mở đủ nút dù thanh che đồ thị
 
     private bool Exploring => _explore is not null && _explore == _selectedId && _dragInk is null;
 
@@ -212,32 +214,30 @@ public sealed partial class MainWindow
         bool exploring = Exploring;
         var tag = string.Join('|', "graph", _selectedId, exploring, L.Vi, string.Join(',', p.Graph.Params), p.Graph.Curves.Count,
             string.Join(';', p.Graph.Points.Select(q => string.Join(',', q))), ExtrasTag(p.Graph), _solving?.Id == _selectedId);
-        bool changed = _objectBar.Tag as string != tag;
+        tag += "|" + Math.Round(_overlay.ActualWidth);
+        string shown = _objectBar.Tag as string ?? "";
+        bool changed = !shown.StartsWith(tag + "|bar", StringComparison.Ordinal);
+        void Build(bool crowded)
+        {
+            _objectBar.Tag = $"{tag}|bar|{crowded}|{_graphTools}";
+            BuildGraphBar(p, exploring, compact: crowded && !_graphTools, toggle: crowded);
+        }
         if (changed)
         {
-            _objectBar.Tag = tag;
-            var stack = new StackPanel();
-            stack.Children.Add(Row(
-                exploring
-                    ? CardButton(L.T("exploreDone"), ExitExplore, primary: true, tip: L.T("exploreDone") + " · Esc")
-                    : CardButton(L.T("explore"), EnterExplore, tip: L.T("exploreTip")),
-                CardButton("+", () => ZoomGraph(1.25), tip: L.T("zoomIn")),
-                CardButton("−", () => ZoomGraph(0.8), tip: L.T("zoomOut")),
-                CardButton(L.T("resetView"), ResetGraphView),
-                CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
-            AddResizeButtons((StackPanel)stack.Children[0], "graphSize");
-            var teach = GraphTeachRow(p.Graph);
-            if (_solving?.Id == _selectedId)
-            {
-                foreach (var b in teach.Children.OfType<Button>()) b.IsEnabled = false;
-                teach.Children.Add(Ui.Text(L.T("solving"), 14, Tok.InkSoft));
-                ((FrameworkElement)teach.Children[^1]).VerticalAlignment = VerticalAlignment.Center;
-            }
-            stack.Spacing = 8;
-            stack.Children.Add(teach);
-            _showParams = null;
-            if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph.Params));
-            _objectBar.Child = stack;
+            if (!shown.StartsWith($"graph|{_selectedId}|", StringComparison.Ordinal)) _graphTools = false; // sang đồ thị khác
+            Build(crowded: false);
+            _objectBar.Visibility = Visibility.Visible;
+            _objectBar.MaxWidth = Math.Max(200, _overlay.ActualWidth - 16);
+            _objectBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _graphBarSize = _objectBar.DesiredSize;
+        }
+        // Quanh đồ thị hết chỗ (phóng gần kín màn hình) thì chỉ để thanh kéo và nút mở công cụ. Đang kéo hay gõ dở thì
+        // không dựng lại: núm kéo, ô số sẽ biến mất dưới tay.
+        if (changed || _paramId is null && _paramTyped is null)
+        {
+            bool crowded = SpotAround(_graphBarSize, ToScreen(GraphObject.Bounds(p))) is null;
+            if (!crowded) _graphTools = false;
+            if (_objectBar.Tag as string != $"{tag}|bar|{crowded}|{_graphTools}") Build(crowded);
         }
         _showParams?.Invoke();
         var plot = GraphRenderer.PlotFor(_selectedId!, p); // theo tham số đang kéo
@@ -245,6 +245,55 @@ public sealed partial class MainWindow
         _objectBar.Visibility = EditorOpen ? Visibility.Collapsed : Visibility.Visible;
         if (changed && FrameworkElementAutomationPeer.FromElement(_objectBar) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// <summary><paramref name="compact"/>: chỉ thanh kéo tham số; <paramref name="toggle"/>: có nút mở, thu gọn công cụ.</summary>
+    private void BuildGraphBar(GraphProps p, bool exploring, bool compact, bool toggle)
+    {
+        _showParams = null;
+        var switcher = CardButton(L.T(compact ? "graphTools" : "graphToolsHide"), () =>
+        {
+            CommitGraph();
+            _graphTools = compact;
+            MarkFrame();
+            _overlay.Focus(FocusState.Programmatic); // nút vừa bấm bị dựng lại
+        }, tip: L.T(compact ? "graphToolsTip" : "graphToolsHideTip"));
+        if (compact)
+        {
+            var line = Wrap();
+            if (p.Graph.Params.Count > 0)
+            {
+                var sliders = (FrameworkElement)ParamSliders(_selectedId!, p.Graph.Params);
+                sliders.VerticalAlignment = VerticalAlignment.Center;
+                line.Children.Add(sliders);
+            }
+            if (exploring) line.Children.Add(CardButton(L.T("exploreDone"), ExitExplore, primary: true, tip: L.T("exploreDone") + " · Esc"));
+            line.Children.Add(switcher);
+            _objectBar.Child = line;
+            return;
+        }
+        var stack = new StackPanel();
+        stack.Children.Add(Wrap(
+            exploring
+                ? CardButton(L.T("exploreDone"), ExitExplore, primary: true, tip: L.T("exploreDone") + " · Esc")
+                : CardButton(L.T("explore"), EnterExplore, tip: L.T("exploreTip")),
+            CardButton("+", () => ZoomGraph(1.25), tip: L.T("zoomIn")),
+            CardButton("−", () => ZoomGraph(0.8), tip: L.T("zoomOut")),
+            CardButton(L.T("resetView"), ResetGraphView),
+            CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del")));
+        AddResizeButtons((WrapRow)stack.Children[0], "graphSize");
+        if (toggle) ((WrapRow)stack.Children[0]).Children.Add(switcher);
+        var teach = GraphTeachRow(p.Graph);
+        if (_solving?.Id == _selectedId)
+        {
+            foreach (var b in teach.Children.OfType<Button>()) b.IsEnabled = false;
+            teach.Children.Add(Ui.Text(L.T("solving"), 14, Tok.InkSoft));
+            ((FrameworkElement)teach.Children[^1]).VerticalAlignment = VerticalAlignment.Center;
+        }
+        stack.Spacing = 8;
+        stack.Children.Add(teach);
+        if (p.Graph.Params.Count > 0) stack.Children.Add(ParamSliders(_selectedId!, p.Graph.Params));
+        _objectBar.Child = stack;
     }
 
     /// <summary>Giá trị tham số đang hiện của khối <paramref name="id"/> (kể cả phần chưa ghi); null nếu khối không còn.</summary>
