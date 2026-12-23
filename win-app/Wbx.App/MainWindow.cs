@@ -790,6 +790,7 @@ public sealed partial class MainWindow : Window
         SetSaveState(SaveState.Editing);
         // Bảng đổi sau khi xoá nội dung: nút Hoàn tác của toast giờ sẽ gỡ thay đổi mới, không phải lệnh xoá.
         if (_toastKind == ToastKind.Info && _toastText.Text == L.T("cleared")) HideToast();
+        if (_toastKind == ToastKind.Ok && _undoPdf is not null && _toastHandler == _undoPdf) HideToast(); // đã viết lên trang vừa nhập
         Restart(_saveTimer); // debounce 1.5 s sau nét cuối
     }
 
@@ -949,7 +950,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var (strokes, objects, ruled) = (_engine.Strokes.ToArray(), _engine.Objects.ToArray(), _board?.Ruled == true); // có thể sang trang khác trong lúc chờ ảnh
-            await WaitForImages(objects);
+            using var images = await WaitForImages(objects);
             // > nửa nét dày nhất (cỡ tới 48 → dạ quang 192)
             double pad = Math.Max(40,
                 strokes.Select(st => InkTools.Thickness(st.Tool, st.Width)).DefaultIfEmpty(0).Max() / 2 + 4);

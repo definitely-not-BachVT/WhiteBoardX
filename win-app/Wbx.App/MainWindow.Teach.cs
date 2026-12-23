@@ -94,6 +94,7 @@ public sealed partial class MainWindow
     private void ToggleCover()
     {
         Prefs.Current.CoverResults = !Prefs.Current.CoverResults;
+        foreach (var page in _pages) page.Thumb = null; // hình cũ có thể còn lộ đáp án
         Prefs.Current.Save();
         _revealed.Clear();
         ShowToast(L.T(Prefs.Current.CoverResults ? "coverOn" : "coverOff"), ToastKind.Info, duration: TimeSpan.FromSeconds(4));

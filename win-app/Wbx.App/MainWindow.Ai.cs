@@ -58,6 +58,7 @@ public sealed partial class MainWindow
     private CanvasControl _ghostMath = null!;
     private StackPanel? _choiceRow;             // hàng "cách đọc khác" của thẻ đang hiện
     private TextBox _editorBox = null!;
+    private Action? _editorClosed; // dọn dẹp khi thẻ đang mở đóng lại, bằng cách nào cũng vậy
     private Rect2 _editorAnchor;
     private Action<string>? _editorSave;
 
@@ -613,6 +614,8 @@ public sealed partial class MainWindow
         if (!EditorOpen) return;
         _editor.Visibility = Visibility.Collapsed;
         _editorSave = null;
+        _editorClosed?.Invoke();
+        _editorClosed = null;
         _overlay.Focus(FocusState.Programmatic);
         if (_rec is not null) _aiCard.Visibility = Visibility.Visible;
         MarkFrame();

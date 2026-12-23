@@ -23,7 +23,7 @@ WhiteBoardX giữ thao tác viết bảng quen thuộc và đặt công cụ to�
 | Nhóm | Làm được gì |
 | :-- | :-- |
 | **Viết và vẽ** | Bút có lực nhấn, bút dạ quang, tẩy, tự nắn hình, phóng to và thu nhỏ, hoàn tác, khoanh chọn, sao chép, đổi màu và cỡ nét đã vẽ |
-| **Nội dung trên bảng** | Hộp chữ, công thức gõ bằng LaTeX, ảnh dán hoặc kéo thả, dán đề bài từ ứng dụng khác |
+| **Nội dung trên bảng** | Hộp chữ, công thức gõ bằng LaTeX, ảnh dán hoặc kéo thả, nhập đề PDF để viết đè lên, dán đề bài từ ứng dụng khác |
 | **Nhận diện công thức** (`R`) | Khoanh chữ viết tay để đổi thành công thức; xem trước và sửa được trước khi nhận |
 | **Giải toán** (`S`) | Tính và rút gọn biểu thức, giải phương trình một ẩn (đa thức, căn, mũ, logarit, lượng giác) trên tập số thực hoặc một khoảng tự chọn, giải hệ 2–4 phương trình đa thức |
 | **Đồ thị** (`G`) | Hàm có tham số kéo được, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, tô miền và diện tích |
