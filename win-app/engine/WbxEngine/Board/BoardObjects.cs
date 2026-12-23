@@ -96,10 +96,12 @@ public static class BoardObjects
     /// Khung một vật lớn xuống từ <paramref name="before"/> thành <paramref name="after"/> (bảng biến thiên, kết quả):
     /// như chèn dòng, mọi nét và object nằm hẳn dưới đáy cũ, chồng theo chiều ngang với khung mới, cùng dời xuống
     /// vừa đủ để không còn cái nào bị đè. Nét chỉ nằm một phần dưới đáy cũ thì giữ nguyên. Không đè gì thì trả về rỗng.
+    /// Trên ảnh khoá làm nền (trang đề) cũng rỗng: dời nét khoanh, gạch chân sẽ lệch khỏi chữ in.
     /// </summary>
     public static (List<Stroke> Strokes, List<ObjectJson> Objects) MakeRoom(Rect2 before, Rect2 after,
         IEnumerable<Stroke> strokes, IEnumerable<ObjectJson> objects, IReadOnlySet<string> skipIds)
     {
+        if (objects.Any(o => IsBackground(o) && Bounds(o) is { } page && page.Intersects(after))) return ([], []);
         bool Below(Rect2 r) => r.Y0 >= before.Y1 && r.X0 <= after.X1 && after.X0 <= r.X1;
         var lowStrokes = strokes.Where(s => s.Points.Count > 0 && Below(Rect2.Of(s))).ToList();
         var lowObjects = objects.Where(o => !skipIds.Contains(o.Id) && Bounds(o) is { } r && Below(r)).ToList();

@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             await raw.WriteAsync(System.Text.Encoding.UTF8.GetBytes(clip.Serialize()).AsBuffer());
             raw.Seek(0);
             data.SetData(ClipFormat, raw);
-            await WaitForImages(clip.Objects);
+            using var images = await WaitForImages(clip.Objects);
             var bounds = clip.Strokes.Select(InkArea).Concat(clip.Objects.Select(BoardObjects.Bounds).OfType<Rect2>()).Aggregate((a, b) => a.Union(b));
             using var image = RenderToImage(clip.Strokes, clip.Objects, bounds, 12, 2, Colors.White);
             var png = new InMemoryRandomAccessStream(); // clipboard giữ tới khi có nội dung khác
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
     private async void ExportPdf()
     {
         CommitGraph();
-        bool ruled = _board?.Ruled == true;
+        var (boardId, ruled) = (_board?.Id, _board?.Ruled == true);
         // Chốt nội dung: người dùng có thể vẽ tiếp trong lúc nén từng tờ.
         var sheets = _pages.Select(p => (Strokes: p.Engine.Strokes.ToArray(), Objects: p.Engine.Objects.ToArray()))
             .Select(p => (p.Strokes, p.Objects, Layout: PdfPages.Split(p.Strokes.Where(s => s.Points.Count > 0 && s.Tool != InkTool.Eraser)
@@ -164,10 +164,12 @@ public sealed partial class MainWindow
         if (sheets.Count == 0) { ShowToast(L.T("exportEmpty"), ToastKind.Info, duration: TimeSpan.FromSeconds(4)); return; }
         try
         {
-            await WaitForImages(sheets.SelectMany(p => p.Objects));
             var pages = new List<PdfImage>();
             foreach (var (strokes, objects, layout, area) in sheets.SelectMany(p => p.Layout!.Areas.Select(a => (p.Strokes, p.Objects, p.Layout, a))))
             {
+                // Từng tờ một: nạp ảnh của mọi trang cùng lúc thì đề PDF dài tốn hàng trăm MB.
+                using var images = await WaitForImages(objects);
+                if (_board?.Id != boardId) { ShowToast(L.T("exportStopped"), ToastKind.Info, duration: TimeSpan.FromSeconds(6)); return; }
                 var sheet = ruled ? layout.Sheet(area) : area;
                 using var image = RenderToImage(strokes, objects, sheet, 0, 200 / 72.0 * layout.PointsPerUnit, Colors.White, ruled, ruled ? area : null); // 200 dpi
                 using var jpeg = new InMemoryRandomAccessStream();

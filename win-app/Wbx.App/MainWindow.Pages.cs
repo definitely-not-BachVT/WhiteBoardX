@@ -20,6 +20,7 @@ public sealed partial class MainWindow
     {
         public InkEngine Engine { get; } = new();
         public (double Scale, double X, double Y)? View; // null: chưa mở lần nào, vừa khung khi mở
+        public WriteableBitmap? Thumb; // hình thu nhỏ khi trang không mở (chỉ trang đang mở mới sửa được)
     }
 
     private List<BoardPage> _pages = [];
@@ -78,6 +79,8 @@ public sealed partial class MainWindow
     private void ShowPage(BoardPage page)
     {
         _page = page;
+        page.Thumb = null;
+        TrimImages();
         _engine.SnapEnabled = Prefs.Current.Snap;
         if (page.View is { } v) (_scale, _offsetX, _offsetY) = v;
         else ViewFit();
@@ -231,7 +234,33 @@ public sealed partial class MainWindow
         return _pagesFlyout;
     }
 
-    private async void TogglePageList()
+    private readonly Dictionary<BoardPage, Image> _thumbs = [];
+    private bool _fillingThumbs;
+
+    private bool ImagesReady(BoardPage page) => ImageFiles(page.Engine.Objects).All(f => _images.GetValueOrDefault(f) is not null);
+
+    /// <summary>Hình thu nhỏ của các trang có ảnh chưa nạp: nạp, vẽ rồi bỏ từng trang một, để đề PDF dài không chiếm hết bộ nhớ.</summary>
+    private async void FillThumbnails()
+    {
+        if (_fillingThumbs) return;
+        _fillingThumbs = true;
+        try
+        {
+            while (_pagesFlyout.Visibility == Visibility.Visible && _thumbs.FirstOrDefault(t => t.Value.Source is null && t.Key.Engine.Objects.Count > 0) is { Key: { } page })
+            {
+                using var images = await WaitForImages(page.Engine.Objects);
+                if (!_thumbs.TryGetValue(page, out var image)) continue; // trang đã bị xoá, danh sách đã dựng lại
+                var thumb = Thumbnail(page.Engine);
+                if (page != _page) page.Thumb = thumb;
+                if (thumb is null) _thumbs.Remove(page); // không có gì để vẽ
+                image.Source = thumb;
+            }
+        }
+        catch (Exception ex) { App.LogCrash(ex); }
+        finally { _fillingThumbs = false; }
+    }
+
+    private void TogglePageList()
     {
         if (_pagesFlyout.Visibility == Visibility.Visible) { CloseFlyouts(animate: true); return; }
         CloseFlyouts();
@@ -239,11 +268,6 @@ public sealed partial class MainWindow
         Anim.OnShow(_pagesFlyout, 180);
         _pagesFlyout.Visibility = Visibility.Visible;
         RenderPageList(_page);
-        // Ảnh của trang chưa mở lần nào còn chưa nạp: vẽ lại hình thu nhỏ khi nạp xong.
-        var objects = _pages.SelectMany(p => p.Engine.Objects).ToList();
-        if (objects.Select(ImageObject.Read).OfType<ImageProps>().All(p => _images.GetValueOrDefault(p.File) is not null)) return;
-        await WaitForImages(objects);
-        if (_pagesFlyout.Visibility == Visibility.Visible) RenderPageList(_page);
     }
 
     /// <summary><paramref name="focus"/>, <paramref name="action"/>: dòng và nút nhận focus sau khi dựng lại (0 = chính trang đó).</summary>
@@ -251,6 +275,7 @@ public sealed partial class MainWindow
     {
         double scrolled = (_pagesFlyout.Child as ScrollViewer)?.VerticalOffset ?? 0;
         var list = new StackPanel { Spacing = 4 };
+        _thumbs.Clear();
         Button? target = null;
         foreach (var page in _pages)
         {
@@ -264,6 +289,7 @@ public sealed partial class MainWindow
         _pagesFlyout.UpdateLayout();
         scroll.ChangeView(null, scrolled, null, disableAnimation: true);
         target?.Focus(FocusState.Programmatic);
+        FillThumbnails();
     }
 
     /// <summary>Một dòng: hình thu nhỏ (bấm để mở), lên, xuống, nhân bản, xoá.</summary>
@@ -274,6 +300,10 @@ public sealed partial class MainWindow
         var number = Ui.Text($"{index + 1}", 14, current ? Tok.Accent : Tok.InkSoft, FontWeights.SemiBold, Tok.Mono);
         number.Width = 24;
         number.VerticalAlignment = VerticalAlignment.Center;
+        // Ảnh chưa nạp: để trống, FillThumbnails vẽ sau.
+        var thumb = page.Thumb ?? (ImagesReady(page) ? Thumbnail(page.Engine) : null);
+        if (!current) page.Thumb = thumb;
+        var picture = _thumbs[page] = new Image { Source = thumb, Width = ThumbWidth, Height = ThumbHeight, Stretch = Stretch.Uniform };
         var open = Ui.Btn(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4,
@@ -284,7 +314,7 @@ public sealed partial class MainWindow
                 {
                     BorderBrush = current ? Tok.Accent : Tok.LinePaper, BorderThickness = new Thickness(2),
                     Background = Tok.PaperB,
-                    Child = new Image { Source = Thumbnail(page.Engine), Width = ThumbWidth, Height = ThumbHeight, Stretch = Stretch.Uniform },
+                    Child = picture,
                 },
             },
         }, 0, ThumbHeight + 12, 8, Tok.Transparent, Tok.Subtle, Tok.Ink);

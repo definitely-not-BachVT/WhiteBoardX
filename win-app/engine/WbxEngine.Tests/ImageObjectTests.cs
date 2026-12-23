@@ -107,4 +107,17 @@ public sealed class ImageObjectTests : IDisposable
         Assert.Null(reopened.ImagePath(b.Id, "../x.png"));
         Assert.Throws<ArgumentException>(() => reopened.SaveImage(b.Id, [1], ".exe"));
     }
+
+    [Theory]
+    [InlineData(-300)] // công thức nằm trên mép trang: chính ảnh nền cũng không được dời
+    [InlineData(100)]
+    public void GrowingResult_OnLockedPage_LeavesNotesOnThePrintedText(double y)
+    {
+        Stroke At(double top) => new() { Points = [new(50, top), new(200, top + 10)] };
+        var page = ImageObject.Create("p", new ImageProps { File = new string('a', 64) + ".png", Width = 700, Height = 990, Locked = true });
+        var (before, after) = (new Rect2(40, y, 240, y + 40), new Rect2(40, y, 240, 200));
+        var (strokes, objects) = BoardObjects.MakeRoom(before, after, [At(150), At(800)], [page], new HashSet<string>());
+        Assert.Empty(strokes);
+        Assert.Empty(objects);
+    }
 }

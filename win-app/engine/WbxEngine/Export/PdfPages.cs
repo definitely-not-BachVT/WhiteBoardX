@@ -19,6 +19,14 @@ public sealed record PdfPages(bool Landscape, double PointsPerUnit, IReadOnlyLis
     public Rect2 Sheet(Rect2 area) => new(area.X0, area.Y0,
         area.X0 + (PaperWidth - 2 * Margin) / PointsPerUnit, area.Y0 + (PaperHeight - 2 * Margin) / PointsPerUnit);
 
+    /// <summary>Cỡ trên bảng của một trang tài liệu nhập vào: xuất lại vẫn vừa một tờ, còn dư chút cho chữ viết lấn mép.</summary>
+    public static (double Width, double Height) FitSheet(double width, double height)
+    {
+        var (w, h) = width > height ? (1020, 700) : (700, 1020);
+        double scale = Math.Min(w / width, h / height);
+        return (width * scale, height * scale);
+    }
+
     /// <summary>null nếu không có gì để xuất.</summary>
     public static PdfPages? Split(IReadOnlyList<Rect2> items)
     {

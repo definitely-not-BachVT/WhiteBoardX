@@ -14,6 +14,7 @@
 | Gõ công thức     | `T`                            | menu Thêm › Gõ công thức | —              |           | thẻ LaTeX trống có xem trước; Lưu → công thức ở giữa màn, được chọn sẵn |
 | Dán chữ, công thức, ảnh | `Ctrl+V`                | menu Thêm › Dán chữ, công thức, ảnh | —             |           | LaTeX (`$…$`, `\(…\)`) hoặc kiểu `y=x^2+1`; chữ thường (đề bài, tối đa 5 000 ký tự) thành hộp chữ, `$…$` giữa câu giữ nguyên là chữ |
 | Thêm ảnh | `Ctrl+V`                                | kéo thả file từ Explorer | —             |           | ảnh chụp màn hình hoặc file PNG, JPG, BMP, GIF, WebP, TIFF; nằm dưới mực; kéo góc, Ảnh −/+ đổi cỡ; Khoá làm nền để khoanh chọn và kéo bỏ qua |
+| Nhập PDF | — | menu Thêm, hoặc kéo thả file từ Explorer | — |  | mỗi trang PDF thành một trang bảng, nằm dưới mực, khoá sẵn; tối đa 50 trang mỗi lần |
 | Chọn & di chuyển | `V`                            | kéo khung chỗ trống; kéo vùng đã chọn | chạm + kéo | | nét bút, dạ quang, công thức nằm ≥ ½ trong khung; chạm đúp công thức để sửa |
 | Xoá vùng chọn    | `Delete`                       | nút "Xoá"           | nút "Xoá"           |           | một bước hoàn tác; `Esc` bỏ chọn                                     |
 | Bàn tay (pan)    | `Q`                            | click icon, giữ LMB kéo | chạm + kéo      |           | không vẽ, không chọn công thức                                       |

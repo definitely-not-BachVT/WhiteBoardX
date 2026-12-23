@@ -21,8 +21,9 @@ public sealed partial class MainWindow
     private const long MaxImageBytes = 50L << 20, MaxDecodePixels = 100_000_000;
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff"];
 
-    /// <summary>Ảnh đã giải mã của bảng đang mở, theo tên file; null = đang nạp hoặc không đọc được.</summary>
+    /// <summary>Ảnh đã giải mã của trang đang mở, theo tên file; null = đang nạp hoặc không đọc được.</summary>
     private readonly Dictionary<string, CanvasBitmap?> _images = [];
+    private readonly List<string> _pinnedImages = []; // đang cần cho việc xuất, sao chép, hình thu nhỏ
 
     private static bool IsImageFile(IStorageItem item) =>
         item is StorageFile f && ImageExtensions.Contains(f.FileType.ToLowerInvariant());
@@ -132,10 +133,16 @@ public sealed partial class MainWindow
             var at = ToBoard(e.GetPosition(_overlay), _scale, _offsetX, _offsetY);
             var deferral = e.GetDeferral();
             List<IRandomAccessStreamReference> images = [];
-            try { images = await ImagesIn(e.DataView); }
+            List<StorageFile> pdfs = [];
+            try
+            {
+                pdfs = await PdfsIn(e.DataView);
+                if (pdfs.Count == 0) images = await ImagesIn(e.DataView);
+            }
             catch (Exception ex) { App.LogCrash(ex); }
             finally { deferral.Complete(); }
-            if (images.Count == 0) ShowToast(L.T("imageDropOther"), ToastKind.Info, duration: TimeSpan.FromSeconds(4));
+            if (pdfs.Count > 0) await OpenPdf(pdfs[0]);
+            else if (images.Count == 0) ShowToast(L.T("imageDropOther"), ToastKind.Info, duration: TimeSpan.FromSeconds(4));
             else await PlaceImages(images, at);
         };
     }
@@ -146,6 +153,20 @@ public sealed partial class MainWindow
     {
         foreach (var bitmap in _images.Values) bitmap?.Dispose();
         _images.Clear();
+    }
+
+    private static IEnumerable<string> ImageFiles(IEnumerable<ObjectJson> objects) =>
+        objects.Select(ImageObject.Read).OfType<ImageProps>().Select(p => p.File).Distinct();
+
+    /// <summary>Bỏ ảnh của các trang không mở (mỗi trang PDF gần 20 MB); quay lại trang đó thì nạp lại.</summary>
+    private void TrimImages()
+    {
+        var keep = ImageFiles(_engine.Objects).Concat(_pinnedImages).ToHashSet();
+        foreach (var file in _images.Keys.Where(f => !keep.Contains(f)).ToList())
+        {
+            _images[file]?.Dispose();
+            _images.Remove(file); // đang nạp dở: LoadImage thấy mất chỗ thì tự bỏ
+        }
     }
 
     private async Task LoadImage(string file)
@@ -196,14 +217,25 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Chờ mọi ảnh trong các object này nạp xong (xuất PNG, PDF không được ra khung xám).</summary>
-    private async Task WaitForImages(IEnumerable<ObjectJson> objects)
+    private sealed class ImagePin(Action act) : IDisposable { public void Dispose() => act(); }
+
+    /// <summary>
+    /// Chờ mọi ảnh trong các object này nạp xong (xuất PNG, PDF không được ra khung xám) và giữ chúng tới khi Dispose,
+    /// dù người dùng chuyển trang giữa chừng.
+    /// </summary>
+    private async Task<IDisposable> WaitForImages(IEnumerable<ObjectJson> objects)
     {
-        var files = objects.Select(ImageObject.Read).OfType<ImageProps>().Select(p => p.File).Distinct().ToList();
+        var files = ImageFiles(objects).ToList();
+        _pinnedImages.AddRange(files);
         foreach (var file in files) await LoadImage(file);
         // Ảnh do lượt vẽ nạp dở: LoadImage ở trên trả về ngay, nên chờ thêm (tối đa 5 s).
         for (int i = 0; i < 100 && files.Any(f => _images.GetValueOrDefault(f) is null && _board is { } b && _store.ImagePath(b.Id, f) is not null); i++)
             await Task.Delay(50);
+        return new ImagePin(() =>
+        {
+            foreach (var file in files) _pinnedImages.Remove(file);
+            TrimImages();
+        });
     }
 
     // ---------------- Thanh nổi ----------------

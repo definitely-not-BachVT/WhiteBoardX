@@ -181,3 +181,13 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 69 | R rồi chờ thẻ hiện "Hay là:"; chạm một cách đọc khác, chạm lại để quay về; Chấp nhận; Ctrl+Z | Đạt (tự động 22/12, nét viết thật từ bảng cũ); chưa thử bằng bút, ngón tay |
 | 70 | Chấp nhận ngay khi thẻ còn báo "Đang tìm cách đọc khác…" rồi bấm S | Đạt (tự động 22/12) |
 | 71 | Viết 50 công thức trong `tools/hwr_bench/ink_samples.tsv` bằng bút rồi chạy `ink.py` | **Chưa thử, cần bút thật** |
+
+## U. Nhập PDF
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 72 | Menu Thêm → Nhập PDF: trang dọc, ngang, 4:3, trang xoay; chọn `1-5, 8`, số sai, quá 50 trang; Hoàn tác | Đạt (tự động 24/12) |
+| 73 | File hỏng, trống, có mật khẩu, mã hoá AES-256 | Đạt (tự động 24/12): báo lỗi, bảng không đổi. PDF mã hoá AES-256 không nhập được dù mở không cần mật khẩu |
+| 74 | Huỷ, Esc, đổi bảng giữa chừng; lưu, mở lại; Ctrl+P trong lúc lật trang | Đạt (tự động 24/12): không thêm trang dở, mỗi trang PDF ra đúng một tờ |
+| 75 | Đề 30 trang: nhập, lật trang, mở danh sách trang, xuất PDF | Đạt (tự động 24/12): nhập khoảng 6 giây, bộ nhớ cao nhất 473 MB, mỗi lúc chỉ giữ 1–2 ảnh |
+| 76 | Kéo thả file PDF từ Explorer, chọn file bằng hộp thoại, viết đè bằng bút rồi nhận diện (R) | **Chưa thử tay** |

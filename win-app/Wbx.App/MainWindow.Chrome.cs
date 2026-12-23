@@ -667,6 +667,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Plus, L.T("newBoardCmd"), "Ctrl+N", Tok.Ink, NewBoard));
         p.Children.Add(MenuItem(Ico.Page, L.T("addPage"), "", Tok.Ink, AddPage));
         p.Children.Add(MenuItem(Ico.Ruled, L.T(_board?.Ruled == true ? "ruledIsOn" : "ruledIsOff"), "", Tok.Ink, ToggleRuled));
+        p.Children.Add(MenuItem(Ico.Import, L.T("importPdfCmd"), "", Tok.Ink, ImportPdf));
         p.Children.Add(MenuItem(Ico.Export, L.T("exportCmd"), "Ctrl+E", Tok.Ink, ExportPng));
         p.Children.Add(MenuItem(Ico.Pdf, L.T("exportPdfCmd"), "Ctrl+P", Tok.Ink, ExportPdf));
         p.Children.Add(MenuItem(Ico.Clear, L.T("clearCmd"), "", Tok.Danger, ClearBoard));
