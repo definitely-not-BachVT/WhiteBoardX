@@ -663,10 +663,25 @@ def _tree(expr, count):
 
 
 def _curves(F, x, y, row, count):
-    """Đường của F = 0: các nhánh y = g(x) (bậc theo y ≤ 2), hoặc các đường thẳng đứng x = c khi không có y."""
-    numerator = sp.together(F).as_numer_denom()[0]
+    """Đường của F = 0: các nhánh y = g(x) (bậc theo y ≤ 2), hoặc các đường thẳng đứng x = c khi không có y.
+    Đường đứng phụ thuộc tham số: "at" là cây của vị trí, "zero" (nếu có) là cây phải bằng 0 thì đường mới xuất hiện."""
+    numerator, denominator = sp.together(F).as_numer_denom()
+    def vertical(expr):
+        """x theo tham số từ expr = 0, bậc nhất theo x; None nếu không phải dạng đó."""
+        if not expr.is_polynomial(x) or sp.degree(expr, x) != 1:
+            return None
+        slope, constant = sp.Poly(expr, x).all_coeffs()
+        if not slope.free_symbols:
+            return _tree(-constant / slope, count)
+        # Không rút gọn: mx = m khi m = 0 phải ra 0/0 (không có đường), không phải x = 1.
+        return _tree(sp.Mul(-constant, sp.Pow(slope, -1, evaluate=False), evaluate=False), count)
+    if not numerator.has(y) and numerator.free_symbols - {x}:
+        at = vertical(numerator) if denominator.is_number else None  # x/m = 2 không xác định khi m = 0
+        if at is None:
+            raise _Fail("unsupported", "vertical lines with a parameter must be linear in x")
+        return [{"row": row, "at": at}]
     if not numerator.has(y):
-        if not numerator.is_polynomial(x) or numerator.free_symbols - {x}:
+        if not numerator.is_polynomial(x):
             raise _Fail("unsupported", "vertical lines need a polynomial in x")
         roots = sp.Poly(numerator, x).real_roots()
         if len(roots) > 8:
@@ -682,7 +697,12 @@ def _curves(F, x, y, row, count):
         branches = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
     else:
         raise _Fail("unsupported", "degree in y above 2")
-    return [{"row": row, "y": _tree(branch, count)} for branch in branches]
+    curves = [{"row": row, "y": _tree(branch, count)} for branch in branches]
+    if len(branches) == 1 and denominator.is_number:  # y = x/m không xác định khi m = 0, khác với x = my
+        a, b = coefficients
+        if a.free_symbols and not a.has(x) and (at := vertical(b)) is not None:  # x + my = 2 khi m = 0 là x = 2
+            curves.append({"row": row, "at": at, "zero": _tree(a, count)})
+    return curves
 
 
 # Hàm từng khúc: y = \begin{cases} biểu thức & điều kiện \\ … \end{cases}
@@ -821,10 +841,11 @@ def _graph(latex):
             F = sides[0] - sides[1]
         else:
             raise _Fail("unsupported", "every line must be one equation")
-        if single and not F.has(y):
+        if single and not F.has(y) and not (F.has(x) and F.free_symbols - {x}):  # x = m thì vẽ đường đứng
             raise _Fail("unsupported", "an equation in x only: solve it with S")
         curves += _curves(F, x, y, i, count)
     if span:
+        curves = [c for c in curves if "y" in c]
         if len(curves) != 1:  # đường tròn có hai nhánh, không phải hàm số
             raise _Fail("unsupported", "an interval needs one function")
         for key, at, is_open in zip(("from", "to"), span, opens):
@@ -1725,7 +1746,18 @@ GRAPH_SPANS = [  # (đầu vào, (from, to, from hở, to hở))
     (r"y=ax+1, x\in(0;+\infty)", (0, None, True, False)),
 ]
 
+PARAM_LINES = [  # (đầu vào, tham số, các đường đứng lúc đó)
+    ("x+my=2", {"m": 0}, [2]), ("x+my=2", {"m": 1}, []), ("my=x^2", {"m": 0}, []), ("(m-1)y=x-3", {"m": 1}, [3]),
+    ("mx+ny=1", {"m": 2, "n": 0}, [0.5]), ("mx+ny=1", {"m": 0, "n": 0}, []), ("mx+ny=1", {"m": 0, "n": 1}, []),
+    ("mx+ny=0", {"m": 0, "n": 0}, []), ("mx+ny=0", {"m": 2, "n": 0}, [0]), ("mx+my=m", {"m": 0}, []),
+    ("mx=m", {"m": 0}, []), ("mx=m", {"m": 2}, [1]), ("mx=0", {"m": 0}, []),
+    ("x=m", {"m": -3}, [-3]), ("mx=2", {"m": 4}, [0.5]), ("mx=2", {"m": 0}, []),
+    (r"\begin{cases}x=m\\ y=x^2\end{cases}", {"m": 2}, [2]), (r"\begin{cases}x+my=2\\ mx+y=1\end{cases}", {"m": 0}, [2]),
+    (r"y=\frac{x}{m}", {"m": 0}, []), ("y=mx+1", {"m": 0}, []), (r"x+my=2, x\in[0;1]", {"m": 0}, []),
+]
+
 GRAPH_ERRORS = [
+    (r"x=m, x\in[0;1]", "unsupported"), ("x^2=m", "unsupported"), ("m=2", "unsupported"), (r"\frac{x}{m}=2", "unsupported"),
     (r"x^2+y^2=1, x\in[0;1]", "unsupported"), (r"y=x, x\in[1;0]", "undefined"),
     (r"y=\begin{cases}x&x>0\\ 1&x\le 0\end{cases}, x\in[0;1]", "unsupported"),
     ("x+2=5", "unsupported"), ("5", "unsupported"), ("2+3=", "unsupported"), ("y^3=x", "unsupported"),
@@ -1843,6 +1875,12 @@ def _graph_check():
             math.isclose(a, b, abs_tol=1e-9) for p, q in zip(got["points"], points) for a, b in zip(p, q)), (latex, got)
     assert graph(r"\begin{cases}y=mx\\ y=x^2\end{cases}")["cross"] is True and "cross" not in graph("y=mx")
     vertical = graph(r"\begin{cases}x=2\\ y=x^2\end{cases}")
+    for latex, env, want in PARAM_LINES:
+        got = graph(latex)
+        assert "error" not in got, (latex, got)
+        lines = [_value(c["at"], env) for c in got["curves"] if "at" in c and ("zero" not in c or _value(c["zero"], env) == 0)]
+        lines = [v for v in lines if math.isfinite(v)]
+        assert len(lines) == len(want) and all(math.isclose(a, b, abs_tol=1e-9) for a, b in zip(lines, want)), (latex, env, lines)
     assert vertical["curves"][0] == {"row": 0, "x": 2.0} and vertical["points"] == [[2.0, 4.0]], vertical
     for latex, want in PIECEWISE:
         got = graph(latex)

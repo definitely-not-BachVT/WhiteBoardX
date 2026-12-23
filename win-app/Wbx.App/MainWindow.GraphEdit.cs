@@ -15,9 +15,9 @@ public sealed partial class MainWindow
     /// <summary>Phần của đồ thị quyết định thanh nút và mô tả; tham số và khung nhìn thì không (đang kéo không dựng lại).</summary>
     private static string ExtrasTag(GraphData g) => JsonSerializer.Serialize(new { g.Names, g.Tangents, g.Fills, n = GraphEdit.Rows(g) });
 
-    private StackPanel GraphTeachRow(GraphData g)
+    private WrapRow GraphTeachRow(GraphData g)
     {
-        var row = Row(
+        var row = Wrap(
             CardButton(L.T("graphAddBtn"), () => OpenAddFunction(""), tip: L.T("graphAdd")),
             CardButton(L.T("graphTangentBtn"), () => OpenGraphForm(fill: false), tip: L.T("graphTangent")),
             CardButton(L.T("graphFillBtn"), () => OpenGraphForm(fill: true), tip: L.T("graphFill")));

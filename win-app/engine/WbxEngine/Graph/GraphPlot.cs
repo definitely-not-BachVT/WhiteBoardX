@@ -4,12 +4,16 @@ using WbxEngine.Ink;
 
 namespace WbxEngine.Graph;
 
-/// <summary>Một đường từ op "graph": nhánh y = cây theo x, hoặc đường thẳng đứng x = X. Row: dòng của hệ.</summary>
+/// <summary>Một đường từ op "graph": nhánh y = cây theo x, đường thẳng đứng x = X, hoặc đường đứng theo tham số x = At. Row: dòng của hệ.</summary>
 public sealed class GraphCurve
 {
     public int Row { get; set; }
     public JsonElement? Y { get; set; }
     public double? X { get; set; }
+    /// <summary>Cây của vị trí đường đứng phụ thuộc tham số (x = m).</summary>
+    public JsonElement? At { get; set; }
+    /// <summary>Đường <see cref="At"/> chỉ xuất hiện khi cây này bằng 0: x + my = 2 thành x = 2 lúc m = 0.</summary>
+    public JsonElement? Zero { get; set; }
     /// <summary>Miền của một khúc (hàm từng khúc); null là vô cực. From = To là một điểm lẻ.</summary>
     public double? From { get; set; }
     public double? To { get; set; }
@@ -85,10 +89,15 @@ public static class GraphPlot
     {
         if (Branches(data) is not { } branches) return null;
         var verticals = new List<(int Row, double X)>();
+        var values = data.Params.ToDictionary(p => p, data.ValueOf);
         foreach (var c in data.Curves)
         {
             if (c.Row < 0) return null; // file board sửa tay: row âm làm lệch chỉ số màu/kiểu nét
             if (c.X is { } vx) verticals.Add((c.Row, vx));
+            if (c.At is null) continue;
+            if (GraphExpr.TryParse(c.At) is not { } at || c.Zero is not null && GraphExpr.TryParse(c.Zero) is null) return null;
+            bool shows = GraphExpr.TryParse(c.Zero) is not { } zero || Math.Abs(GraphExpr.Eval(zero, double.NaN, values)) < 1e-12;
+            if (shows && GraphExpr.Eval(at, double.NaN, values) is var line && double.IsFinite(line)) verticals.Add((c.Row, line));
         }
         var marks = Marks(data, branches);
         var points = data.Points.Where(p => p is [var px, var py] && double.IsFinite(px) && double.IsFinite(py))
@@ -128,6 +137,7 @@ public static class GraphPlot
         foreach (var c in data.Curves)
         {
             if (c.X is { } x0) { if (double.IsFinite(x0)) continue; return null; }
+            if (c.At is not null) continue;
             if (GraphExpr.TryParse(c.Y) is not { } expr) return null;
             double raw(double x) => GraphExpr.Eval(expr, x, values);
             double lo = c.From ?? double.NegativeInfinity, hi = c.To ?? double.PositiveInfinity;

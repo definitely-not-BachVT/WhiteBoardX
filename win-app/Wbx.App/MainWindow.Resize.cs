@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         if (LatexObject.Read(next) is { } p ? UpdateFormula(id, p) : _engine.UpdateObject(next)) ScheduleSave();
     }
 
-    private void AddResizeButtons(StackPanel row, string nameKey)
+    private void AddResizeButtons(Panel row, string nameKey)
     {
         string name = L.T(nameKey);
         row.Children.Add(CardButton(name + " −", () => ResizeSelected(1 / ResizeStep), tip: L.T("shrink", name) + " · Shift+←"));

@@ -416,6 +416,13 @@ public sealed partial class MainWindow
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    private static WrapRow Wrap(params UIElement[] items)
+    {
+        var row = new WrapRow();
+        foreach (var item in items) row.Children.Add(item);
+        return row;
+    }
+
     private static StackPanel Row(params UIElement[] items)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -628,6 +635,7 @@ public sealed partial class MainWindow
         if (_aiCard.Visibility == Visibility.Visible && _rec is not null) PlaceBeside(_aiCard, _rec.Selection.Bounds);
         if (_objectBar.Visibility == Visibility.Visible)
         {
+            _objectBar.MaxWidth = Math.Max(200, _overlay.ActualWidth - 16); // hàng nút của đồ thị xuống hàng theo số này
             if (SelectedBounds() is { } b) PlaceAbove(_objectBar, b);
             else if (_pick is { } pick) PlaceAbove(_objectBar, pick.Bounds);
             ClearOfResizeHandle(_objectBar);
@@ -681,6 +689,26 @@ public sealed partial class MainWindow
     {
         var r = ToScreen(board);
         var size = SizeOf(card);
+        var spot = SpotAround(size, r) ?? (SelectedGraph() is null ? null : LeastCovering(size, r));
+        if (spot is not { } at) { Place(card, r.X, r.Y - size.Height - 8, size, r); return; }
+        Canvas.SetLeft(card, at.X);
+        Canvas.SetTop(card, at.Y);
+    }
+
+    /// <summary>Góc màn hình che vật ít nhất. Góc trên trái xét sau cùng: chú thích của đồ thị ở đó.</summary>
+    private Point? LeastCovering(Size size, Rect r)
+    {
+        double right = Math.Max(8, _overlay.ActualWidth - size.Width - 8), bottom = _overlay.ActualHeight - size.Height - 8;
+        var blockers = Blockers();
+        double Covered(Point p) { var c = new Rect(p.X, p.Y, size.Width, size.Height); c.Intersect(r); return c.IsEmpty ? 0 : c.Width * c.Height; }
+        return new Point[] { new(right, 8), new(8, bottom), new(right, bottom), new(8, 8) }
+            .Where(p => p.Y >= 8 && !blockers.Any(b => Overlaps(new Rect(p.X, p.Y, size.Width, size.Height), b)))
+            .Select(p => (Point?)p).MinBy(p => Math.Round(Covered(p!.Value)));
+    }
+
+    /// <summary>Chỗ quanh vật không đè vật và các thanh cố định; null nếu không còn.</summary>
+    private Point? SpotAround(Size size, Rect r)
+    {
         var blockers = Blockers();
         (double X, double Y)[] spots =
             [(r.X, r.Y - size.Height - 8), (r.X, r.Bottom + 8), (r.Right + 8, r.Y), (r.X - size.Width - 8, r.Y)];
@@ -689,12 +717,9 @@ public sealed partial class MainWindow
             double x = Math.Clamp(sx, 8, Math.Max(8, _overlay.ActualWidth - size.Width - 8));
             double y = Math.Clamp(sy, 8, Math.Max(8, _overlay.ActualHeight - size.Height - 8));
             var spot = new Rect(x, y, size.Width, size.Height);
-            if (blockers.Append(r).Any(b => Overlaps(spot, b))) continue;
-            Canvas.SetLeft(card, x);
-            Canvas.SetTop(card, y);
-            return;
+            if (!blockers.Append(r).Any(b => Overlaps(spot, b))) return new Point(x, y);
         }
-        Place(card, r.X, r.Y - size.Height - 8, size, r);
+        return null;
     }
 
     private static bool Overlaps(Rect a, Rect b)

@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         host.Children.Add(BuildEmptyHint()); // dưới lớp nét đang vẽ: nét đầu tiên đè lên gợi ý
         host.Children.Add(_overlay);
         host.Children.Add(BuildAiLayer());
-        host.SizeChanged += (_, _) => { PositionAiLayer(); PlaceDock(); };
+        host.SizeChanged += (_, _) => { RenderObjectBar(); PositionAiLayer(); PlaceDock(); };
         host.Children.Add(BuildZoomSlider());
         host.Children.Add(BuildSidebar());
         host.Children.Add(BuildPageList());
