@@ -1,7 +1,7 @@
-# WhiteBoardX — System Design
+# WhiteBoardX: thiết kế kỹ thuật
 
 > **Phạm vi:** định dạng tệp bảng dùng chung (mục 2), bản web `server/` (mục 1, 3–6, 9) và phần AI của app Windows (mục 8). App Windows (`win-app/`) không gọi server: lưu bảng qua `BoardStore` trong `WbxEngine`.
-> **Trạng thái:** cập nhật 2026-12-22. Các mục ghi "WinUI" chỉ có trong app Windows; bản web giữ nguyên dữ liệu đó khi lưu nhưng chưa vẽ.
+> **Trạng thái:** cập nhật 2026-12-24. Các mục ghi "WinUI" chỉ có trong app Windows; bản web giữ nguyên dữ liệu đó khi lưu nhưng chưa vẽ.
 
 ---
 
@@ -27,7 +27,7 @@
 └─────────────────────────────────────────────┘
 ```
 
-Nguyên tắc chọn (PC-first, khớp [[wbx-build-order]]):
+Nguyên tắc chọn:
 - **Zero npm dependencies**: Node core (`http`, `fs`, `crypto`) — cài 1 lệnh `node src/server.js`, không build. Giữ "luôn dùng được" kể cả khi thiếu tooling.
 - **Frontend cũng zero-dependency** (HTML + vanilla JS + Canvas 2D): render vector ink thuần, kiểm soát được p95 latency của nét vẽ (RESEARCH §4.1).
 - **Engine ink là module thuần JS** (`public/engine/`) → sau này có thể đóng gói lại native (WinUI) khi lên TV/Win app thật, khớp nguyên tắc "engine dùng chung" (RESEARCH §5.1).
@@ -178,7 +178,7 @@ Mọi hành động dùng được bằng **bàn phím + chuột**; stylus (khi 
 
 ## 8. AI trong app Windows
 
-- App gọi **một tiến trình Python cục bộ** (`tools/hwr_bench/service.py`) qua stdin/stdout, mỗi dòng một JSON; không cloud, không mở cổng mạng. Hợp đồng đầy đủ: [KE-HOACH-NHOM.md](KE-HOACH-NHOM.md) mục 3.
+- App gọi **một tiến trình Python cục bộ** (`tools/hwr_bench/service.py`) qua stdin/stdout, mỗi dòng một JSON; không cloud, không mở cổng mạng. Hợp đồng đầy đủ: [AI-SERVICE.md](AI-SERVICE.md).
 - Lệnh: `recognize` (TexTeller, phím `R`), `solve` (`S`), `steps` (`Shift+S`), `graph` (`G`), `table` (`B`). Bốn lệnh sau dùng SymPy trong tiến trình con, dừng sau 5 s.
 - Phía C#: `WbxEngine/Ai/AiService.cs` giữ tiến trình chạy sẵn, khởi động lại khi nó chết. AI hỏng thì bảng vẽ vẫn dùng bình thường.
 - Kết quả lưu trong `objects` (`latex`, `graph2d`); khối 3D `geometry3d` không cần AI.
@@ -193,7 +193,7 @@ server/
 │   ├── server.js         # HTTP + routing /api/v1 + static serve
 │   ├── storage.js        # BoardStore (atomic JSON, revision)
 │   └── validate.js       # schema validation + LIMITS
-├── test/store.test.js    # node:test (5 tests)
+├── test/                # node:test: store.test.js, engine.test.js
 ├── public/              # Frontend (bước 3)
 │   ├── index.html
 │   ├── styles.css
