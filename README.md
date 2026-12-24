@@ -41,7 +41,7 @@ Dự án theo ba nguyên tắc:
 | :------------------ | :-------------------------------------------------------------------------------------------------------------------------------- |
 | Nhận diện công thức | Chuyển vùng chữ viết tay được khoanh thành công thức, có gợi ý cách đọc khác và cho sửa trước khi nhận                            |
 | Giải toán           | Tính và rút gọn biểu thức; phương trình và bất phương trình một ẩn; hệ từ 2 đến 4 phương trình đa thức                            |
-| Lời giải từng bước  | Phương trình bậc nhất, bậc hai, dạng tích, dạng phân thức; bất phương trình bậc nhất và bậc hai                                   |
+| Lời giải từng bước  | Phương trình và bất phương trình bậc nhất, bậc hai, dạng tích và dạng phân thức                                                   |
 | Đồ thị              | Hàm số có tham số thay đổi bằng thanh kéo, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, miền tô và diện tích |
 | Bảng biến thiên     | Hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên tập xác định hoặc trên một khoảng cho trước                          |
 | Bảng xét dấu        | Bất phương trình bậc nhất, bậc hai, dạng tích và dạng phân thức                                                                   |

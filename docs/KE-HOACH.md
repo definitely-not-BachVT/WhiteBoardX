@@ -20,7 +20,7 @@
 | Nhận diện | Khoanh vùng, xem trước, cách đọc khác, sửa tay | Đạt mục tiêu độ đúng (xem mục 3) |
 | Giải toán | Biểu thức, phương trình và bất phương trình một ẩn, hệ 2–4 phương trình đa thức | Giá trị tuyệt đối, bất phương trình kép, hệ bất phương trình |
 | Bảng xét dấu | Bất phương trình bậc nhất, bậc hai, tích, phân thức | Xét trên một khoảng; hệ số vô tỉ; căn, mũ, logarit, lượng giác |
-| Lời giải từng bước | Phương trình bậc nhất, bậc hai, tích, phân thức; bất phương trình bậc nhất, bậc hai | Bất phương trình tích, phân thức; phương trình căn, mũ, logarit, lượng giác |
+| Lời giải từng bước | Phương trình, bất phương trình bậc nhất, bậc hai, tích, phân thức | Phương trình căn, mũ, logarit, lượng giác |
 | Đồ thị | Tham số, nhiều hàm, hàm từng khúc, giao điểm, tiếp tuyến, tô miền | Đường ẩn F(x, y) = 0 bậc y lớn hơn 2; hệ 3–4 ẩn |
 | Bảng biến thiên | Đa thức, phân thức, căn, mũ, logarit, lượng giác | Giá trị tuyệt đối, hàm có tham số, tiệm cận xiên |
 | Hình không gian | 18 khối có sẵn, xoay, điểm, đoạn, thiết diện | Đổi tên đỉnh, xoá riêng từng điểm, kéo để đổi kích thước, dựng trên khối tròn xoay, tính khoảng cách, góc và thể tích |
@@ -33,12 +33,11 @@ Làm lần lượt từ trên xuống. Mỗi việc có kế hoạch riêng trư
 
 | # | Việc | Xong khi |
 | :-- | :-- | :-- |
-| 1 | Đóng gói lại từ `develop` | Gói mới có bất phương trình, lời giải từng bước, bảng xét dấu và chạy được |
-| 2 | Lời giải từng bước cho bất phương trình tích, phân thức (bảng xét dấu đã có) | `Shift+S` làm được các dạng mà bảng xét dấu nhận |
-| 3 | Đo lại nhận diện trên nét viết trong ứng dụng | Có 50 công thức viết theo `tools/hwr_bench/ink_samples.tsv`, đo bằng `ink.py` |
-| 4 | Nâng độ đúng nhận diện | Từ 90% trên một tập `test` mới (hiện tại 83,3%) |
-| 5 | Ghi bài giảng | Chốt phạm vi khi lập kế hoạch |
-| 6 | Dựng khối không gian từ nét phác | Chốt phạm vi khi lập kế hoạch |
+| 1 | Đóng gói lại từ `develop` | Gói mới có đậy bảng (`D`), lời giải bất phương trình tích, phân thức và chạy được |
+| 2 | Đo lại nhận diện trên nét viết trong ứng dụng | Có 50 công thức viết theo `tools/hwr_bench/ink_samples.tsv`, đo bằng `ink.py` |
+| 3 | Nâng độ đúng nhận diện | Từ 90% trên một tập `test` mới (hiện tại 83,3%) |
+| 4 | Ghi bài giảng | Chốt phạm vi khi lập kế hoạch |
+| 5 | Dựng khối không gian từ nét phác | Chốt phạm vi khi lập kế hoạch |
 
 Việc làm xen kẽ, không cần viết mã:
 
