@@ -24,7 +24,7 @@
 | Bút laser        | `L`                            | giữ LMB kéo        | chạm + kéo          | —         | app PC: vệt đỏ mờ dần trong 1 giây, không lưu vào bảng               |
 | Tẩy tạm          | —                              | —                  | đầu tẩy hoặc nút thân bút | —   | app PC: nhấc bút là về công cụ đang chọn                             |
 | Tự nắn hình      | `N` / menu Thêm                | menu Thêm          | menu Thêm           | —         | app PC: bật/tắt, nhớ ở `Documents\WhiteBoardX\settings.json`         |
-| Đậy đáp án       | `D` / menu Thêm                | click tấm che      | chạm tấm che        | —         | app PC: kết quả của `S` bị che, chạm hoặc `S` để mở; PNG cũng bị che |
+| Đậy đáp án       | `D` / menu Thêm                | click tấm che      | chạm tấm che        | —         | app PC: kết quả của `S` và bảng của `B` có tấm che riêng; chạm tấm nào mở phần đó, hoặc `S` mở đáp án, `B` mở bảng; nút trên thanh nổi mở, đậy cả hai; PNG, PDF cũng bị che |
 
 ## 2. Lịch sử (undo/redo)
 

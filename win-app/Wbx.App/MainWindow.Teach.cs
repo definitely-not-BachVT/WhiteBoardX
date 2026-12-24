@@ -6,6 +6,7 @@ using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.UI.Xaml.Media;
 using WbxEngine.Board;
+using WbxEngine.Ink;
 using Windows.Foundation;
 
 namespace Wbx.App;
@@ -86,10 +87,16 @@ public sealed partial class MainWindow
 
     // ---------------- Đậy đáp án ----------------
 
-    private readonly HashSet<string> _revealed = new(); // công thức đã mở; không lưu, mở lại bảng thì đậy lại
+    private readonly HashSet<string> _revealed = new(); // đáp án (id) và bảng (TableKey) đã mở; không lưu, mở lại bảng thì đậy lại
+
+    private static string TableKey(string id) => id + "|table";
 
     private bool Covered(string id, LatexProps p) =>
         Prefs.Current.CoverResults && !_revealed.Contains(id) && LatexObject.ResultArea(p) is not null;
+
+    /// <summary>Bảng biến thiên, bảng xét dấu có tấm che riêng: mở bảng để giảng mà chưa lộ đáp án.</summary>
+    private bool TableCovered(string id, LatexProps p) =>
+        Prefs.Current.CoverResults && !_revealed.Contains(TableKey(id)) && LatexObject.TableArea(p) is not null;
 
     private void ToggleCover()
     {
@@ -101,22 +108,25 @@ public sealed partial class MainWindow
         MarkFrame();
     }
 
-    private void Reveal(string id, bool open)
+    private void Reveal(bool open, params string[] keys)
     {
-        if (open) _revealed.Add(id); else _revealed.Remove(id);
+        foreach (var key in keys)
+            if (open) _revealed.Add(key); else _revealed.Remove(key);
         MarkFrame();
     }
 
-    /// <summary>Chạm đúng tấm che thì mở đáp án của công thức đó.</summary>
+    /// <summary>Chạm tấm che nào thì mở đúng phần đó (đáp án hoặc bảng) của công thức.</summary>
     private void RevealAt(string id, double x, double y)
     {
-        if (_engine.Objects.FirstOrDefault(o => o.Id == id) is { } obj && LatexObject.Read(obj) is { } p
-            && Covered(id, p) && LatexObject.ResultArea(p)!.Value.Contains(x, y)) Reveal(id, open: true);
+        if (_engine.Objects.FirstOrDefault(o => o.Id == id) is not { } obj || LatexObject.Read(obj) is not { } p) return;
+        if (Covered(id, p) && LatexObject.ResultArea(p)!.Value.Contains(x, y)) Reveal(true, id);
+        else if (TableCovered(id, p) && LatexObject.TableArea(p)!.Value.Contains(x, y)) Reveal(true, TableKey(id));
     }
 
-    private static void DrawCover(CanvasDrawingSession s, Rect r)
+    private static void DrawCover(CanvasDrawingSession s, Rect2 area, double maxText = 200)
     {
-        float radius = (float)Math.Min(10, r.Height / 4), size = (float)Math.Clamp(r.Height * 0.4, 8, 200);
+        var r = new Rect(area.X0, area.Y0, area.Width, area.Height);
+        float radius = (float)Math.Min(10, r.Height / 4), size = (float)Math.Max(8, Math.Min(r.Height * 0.4, maxText));
         s.FillRoundedRectangle(r, radius, radius, Tok.C(0xFFE9EEF9));
         s.DrawRoundedRectangle(r, radius, radius, Tok.C(0xFF1D5BD6), Math.Max(1, size / 14));
         using var format = new CanvasTextFormat

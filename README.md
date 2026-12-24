@@ -133,7 +133,7 @@ Nếu không viết tay, bấm `T` để gõ công thức, hoặc `Ctrl+V` để
 
 - Nhập đề PDF từ menu Thêm, hoặc kéo tệp vào bảng. Mỗi trang PDF trở thành một trang bảng để viết đè lên.
 - Bấm `F` để trình chiếu và `L` để dùng bút laser.
-- Bấm `D` để đậy các đáp án. Chạm vào tấm che khi muốn mở.
+- Bấm `D` để đậy các đáp án, bảng biến thiên và bảng xét dấu. Chạm vào tấm che nào thì mở phần đó.
 
 ### Phím tắt thường dùng
 
