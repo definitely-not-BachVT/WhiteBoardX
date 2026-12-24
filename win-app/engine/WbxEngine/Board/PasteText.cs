@@ -15,10 +15,10 @@ public static partial class PasteText
 {
     public const int MaxLength = 500;
 
-    [GeneratedRegex(@"^[0-9A-Za-z\s.,+\-*/=()<>|!]+$")] private static partial Regex Plain();
+    [GeneratedRegex(@"^[0-9A-Za-z\s.,+\-*/=()<>≤≥|!]+$")] private static partial Regex Plain();
     [GeneratedRegex(@"\\(?:text|mathrm|mbox)\s*\{[^{}]*\}")] private static partial Regex TextGroup();
     [GeneratedRegex(@"[A-Za-z]{3,}")] private static partial Regex Word();
-    [GeneratedRegex(@"[=+\-*/<>]")] private static partial Regex Operator();
+    [GeneratedRegex(@"[=+\-*/<>≤≥]")] private static partial Regex Operator();
 
     public static PasteResult Classify(string? text)
     {
@@ -44,8 +44,8 @@ public static partial class PasteText
             // Chữ trong \text{…} của hàm từng khúc ("nếu x > 0") không tính là câu văn.
             return !IsProse(s.Contains(@"\begin{cases}", StringComparison.Ordinal) ? TextGroup().Replace(s, " ") : s) && (!lines || s.Contains(@"\begin", StringComparison.Ordinal));
         if (lines || !Plain().IsMatch(s) || Word().IsMatch(s) || !Operator().IsMatch(s)) return false;
-        // Chữ gõ thường sang LaTeX để dựng đẹp: * là dấu nhân, <= >= là so sánh.
-        s = s.Replace("<=", @"\le ").Replace(">=", @"\ge ").Replace("*", @"\cdot ");
+        // Chữ gõ thường sang LaTeX để dựng đẹp: * là dấu nhân, <= >= ≤ ≥ là so sánh.
+        s = s.Replace("<=", @"\le ").Replace(">=", @"\ge ").Replace("≤", @"\le ").Replace("≥", @"\ge ").Replace("*", @"\cdot ");
         latex = Regex.Replace(s, @"\s+", " ").Trim();
         return true;
     }

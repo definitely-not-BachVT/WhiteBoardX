@@ -6,8 +6,8 @@ graph(latex)  -> các đường cần vẽ dạng cây JSON (app tự tính khi 
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
 
 Hỗ trợ: số học, kể cả sin, cos, tan, cot, ln, log, π, e (ra giá trị hoặc so hai vế), biểu thức có chữ (rút gọn), phương
-trình một ẩn trên tập số thực (đa thức, phân thức, căn, mũ, logarit, lượng giác), có thể kèm khoảng ", x \\in [a; b]", và
-hệ 2–4 phương trình đa thức bậc ≤ 3 với 1–4 ẩn, viết trong môi trường cases (xem normalize.fix).
+trình một ẩn trên tập số thực (đa thức, phân thức, căn, mũ, logarit, lượng giác), có thể kèm khoảng ", x \\in [a; b]", bất
+phương trình một ẩn cùng các loại đó (lượng giác thì phải kèm khoảng hữu hạn), và hệ 2–4 phương trình đa thức bậc ≤ 3 với 1–4 ẩn, viết trong môi trường cases (xem normalize.fix).
 Quy ước: '.' là nhân (trừ "0.5", xem normalize), ',' là dấu thập phân; "số + phân số" viết liền là hỗn số khi
 cả ba số đều nguyên dương.
 """
@@ -20,7 +20,7 @@ import sys
 import threading
 
 from metric import parse
-from normalize import fix, for_compute
+from normalize import INEQUALITY, fix, for_compute, relation
 
 MAX_INPUT = 500
 MAX_EXPONENT = 1000
@@ -439,14 +439,25 @@ def _solve(latex):
     bare, span, opens = _take_span(fix(latex))
     if span:
         latex = bare
+    parts = INEQUALITY.split(latex)
+    if len(parts) > 3:
+        raise _Fail("unsupported", "only one inequality sign")
+    sign = relation(parts[1]) if len(parts) == 3 else None
+
+    def read(builder, funcs=False):
+        sides = [_read(part, builder, funcs) for part in parts[::2]]
+        if sign and any(len(side) != 1 for side in sides):
+            raise _Fail("unsupported", "an equality inside an inequality")
+        return [value for side in sides for value in side]
+
     builder, functions = _Builder(), False
     try:
-        sides = _read(latex, builder)
+        sides = read(builder)
     except _Fail as error:
         if error.code != "unsupported":
             raise
         builder, functions = _Builder(), True  # có thể là sin, ln, π…
-        sides = _read(latex, builder, funcs=True)
+        sides = read(builder, funcs=True)
     sides = [side for side in sides if side is not None]
     if any(side.has(sp.Abs) for side in sides) and functions:
         raise _Fail("unsupported", "absolute values")
@@ -460,11 +471,16 @@ def _solve(latex):
         raise _Fail("unsupported", "an interval needs an equation in x")
     if not builder.names:
         values = [_real(sp.simplify(side)) for side in sides]
+        if sign:  # như "2+2=5" ra "4 ≠ 5": ghi dấu đúng giữa hai giá trị
+            gap = sp.N(values[0] - values[1], 50)
+            return _item(values[0], builder.decimal) + (" = " if _is_zero(gap) else " > " if gap > 0 else " < ") + _item(values[1], builder.decimal)
         return _equals(values[0], builder.decimal) if len(values) == 1 else _compare(values, builder.decimal)
     if len(sides) == 1:
         return "= " + _latex(_real(sp.simplify(sides[0])))
     if len(sides) != 2 or len(builder.names) != 1:
         raise _Fail("unsupported", "only one equation with one unknown")
+    if sign:
+        return _solve_inequality(sides[0] - sides[1] if sign[0] == ">" else sides[1] - sides[0], len(sign) == 1, builder, span, opens)
     unknown = sp.Symbol(next(iter(builder.names)), real=True)
     if not functions and not any(p.exp.has(unknown) for side in sides for p in side.atoms(sp.Pow)):  # solveset rất chậm với a^x
         try:
@@ -513,6 +529,81 @@ def _solve_functions(F, builder, span=None, opens=None):
     return _families(name, _roots_in_domain(F, builder.constraints, x, (start, start + period)), period)
 
 
+def _solve_inequality(F, strict, builder, span, opens):
+    """F > 0 (strict) hoặc F ≥ 0: xét dấu trên từng khoảng giữa các nghiệm và mút của tập xác định, rồi xét riêng từng mốc."""
+    name = next(iter(builder.names))
+    x = sp.Symbol(name, real=True)
+    constraints = builder.constraints
+    if span is None:
+        span, opens = (-sp.oo, sp.oo), (True, True)
+    if any(k.has(x) for u in (F, *(u for u, _ in constraints)) for k in u.atoms(*_waves())):
+        if not all(at.is_finite for at in span):
+            raise _Fail("unsupported", "a trigonometric inequality needs a finite interval")
+        if sp.N(span[1] - span[0]) > 40 * sp.pi:
+            raise _Fail("too_large", "interval too long")
+
+    def holds(at):
+        if not _defined(constraints, x, at):
+            return False
+        value = _at(F, x, at)
+        if value is None:
+            raise _Fail("unsupported", "cannot evaluate")
+        return not strict if _is_zero(value) else value > 0
+
+    pieces = _domain(constraints, x, span)
+    marks = []
+    for at in sorted((p for p in (*span, *(p for piece in pieces for p in piece), *(_zeros(F, x, pieces) if pieces else [])) if p.is_finite),
+                     key=lambda p: sp.N(p, 50)):
+        if not marks or not _is_zero(sp.N(at - marks[-1], 50)):
+            marks.append(at)
+    ends = [-sp.oo] * (span[0] == -sp.oo) + marks + [sp.oo] * (span[1] == sp.oo)
+    good = [False]
+    for a, b in zip(ends, ends[1:]):
+        middle = _inside(a, b)
+        good.append(holds(middle))
+        # Chốt chặn: mọi điểm thử trong khoảng phải cho cùng kết luận, sót nghiệm hay sót mút thì từ chối.
+        left = [middle - 2**k for k in range(6)] if a == -sp.oo else [a + (middle - a) * sp.Rational(k, 6) for k in range(1, 6)]
+        right = [middle + 2**k for k in range(6)] if b == sp.oo else [middle + (b - middle) * sp.Rational(k, 6) for k in range(1, 6)]
+        if any(holds(sp.N(p, 50)) != good[-1] for p in left + right):
+            raise _Fail("unsupported", "inequality check failed")
+    good.append(False)
+
+    found = []  # [mút trái, mút phải, trái đóng, phải đóng]; hai mút bằng nhau là một điểm
+    for at, before, after in zip(ends, good, good[1:]):
+        inside = at.is_finite and not (at == span[0] and opens[0] or at == span[1] and opens[1]) and holds(at)
+        if before and after and inside:
+            continue
+        if before:
+            found[-1][1], found[-1][3] = at, inside
+        if after:
+            found.append([at, None, inside, False])
+        elif inside and not before:
+            found.append([at, at, True, True])
+    return _intervals(name, found, builder.decimal)
+
+
+def _intervals(name, found, decimal):
+    if all(a == b for a, b, _, _ in found):
+        return _solutions(name, [a for a, *_ in found], decimal)
+    if len(found) > 8:
+        raise _Fail("too_large", "too many intervals")
+    found = [(a if a.is_infinite else _neat(a), b if b.is_infinite else _neat(b), *closed) for a, b, *closed in found]
+    exact = all(_is_plain(at) for a, b, *_ in found for at in (a, b) if at.is_finite)
+    if found[0][0] == -sp.oo and found[-1][1] == sp.oo and all(p[1] == q[0] for p, q in zip(found, found[1:])):
+        if len(found) == 1:
+            return name + r" \in \mathbb{R}"
+        if exact:  # chỉ bỏ vài điểm
+            return _short(r", \; ".join(rf"{name} \neq {_item(b, decimal)}" for _, b, *_ in found[:-1]))
+
+    def text(at):
+        return {sp.oo: r"+\infty", -sp.oo: r"-\infty"}.get(at) or _item(at, decimal)
+
+    return _short(rf"{name} {chr(92)}{'in' if exact else 'approx'} " + r" \cup ".join(
+        rf"\left\{{{text(a)}\right\}}" if a == b else
+        rf"\left{'[' if from_closed else '('}{text(a)}; {text(b)}\right{']' if to_closed else ')'}"
+        for a, b, from_closed, to_closed in found))
+
+
 def _roots_in_domain(F, constraints, x, span):
     pieces = _domain(constraints, x, span)
     for a, b in pieces:  # đồng nhất thức (ln x² = 2 ln x): không phải tập nghiệm hữu hạn
@@ -529,7 +620,7 @@ def _roots_in_domain(F, constraints, x, span):
 def _neat(value):
     """Nghiệm có logarit: ln 3/(ln 2 − ln 3) thành ln 3/ln(2/3), rút gọn ln 8/ln 2 thành 3."""
     if not value.has(sp.log):
-        return sp.powsimp(value) if value.has(sp.exp) else value
+        return sp.powsimp(sp.expand(value)) if value.has(sp.exp) else value  # (e − 1)(e + 1) thành e² − 1
     parts = [sp.logcombine(part, force=True) for part in sp.fraction(sp.cancel(sp.expand_log(value, force=True)))]
     return parts[0] / parts[1]
 
@@ -711,8 +802,6 @@ _PIECEWISE = re.compile(r"\s*(?:\\\[|\$\$?)?\s*(?:y|[a-zA-Z]\s*(?:\\left\s*)?\(\
 _BRACED_ARRAY = re.compile(r"\\left\s*\\(?:\{|lbrace)\s*\\begin\{(array|matrix|aligned)\}(?:\s*\{[lcr| ]*\})?(.*?)\\end\{\1\}\s*\\right\s*\.", re.S)
 _WHEN = re.compile(r"\\(?:text|mathrm|mbox)\s*\{\s*(?:khi|nếu|với|if|for|when)?\s*\}|\b(?:khi|nếu|với|if|for|when)\b")
 _RELATION = re.compile(r"(\\(?:leqslant|geqslant|leq|geq|neq|le|ge|ne|lt|gt)(?![a-zA-Z])|[<>=≤≥≠])")
-_RELATIONS = {"leqslant": "<=", "leq": "<=", "le": "<=", "≤": "<=", "geqslant": ">=", "geq": ">=", "ge": ">=",
-              "≥": ">=", "neq": "!=", "ne": "!=", "≠": "!=", "lt": "<", "gt": ">"}
 
 
 def _domains(condition):
@@ -729,7 +818,7 @@ def _domains(condition):
         sides.append(value[0])
     lo, hi, lo_open, hi_open = None, None, False, False
     for left, sign, right in zip(sides, parts[1::2], sides[1:]):
-        sign = _RELATIONS.get(sign.lstrip("\\"), sign)
+        sign = relation(sign)
         if (left == x) == (right == x):
             raise _Fail("unsupported", "piecewise condition")
         if right == x:  # a < x -> x > a
@@ -1644,7 +1733,27 @@ CASES = [
     (r"\ln(\sin x-2)=\tan x", r"x \in \emptyset"),  # miền rỗng trước khi xét tan
     (r"x^2-5x+6=0, x\in[0;2]", "x = 2"), (r"x^2-5x+6=0, x\in[0;2)", r"x \in \emptyset"), (r"x^2=4, x\in(0;+\infty)", "x = 2"),
     (r"x^2=2^x, x\in[0;4]", r"x \in \left\{2; 4\right\}"), (r"\ln^2 x=1, x\in(1;+\infty)", r"x = e \approx 2,7183"),
-    ("e+2=5", "e = 3"), ("e^2=", r"= e^{2} \approx 7,3891"),
+    # Bất phương trình
+    ("x^2-3x+2>0", r"x \in \left(-\infty; 1\right) \cup \left(2; +\infty\right)"), (r"\[x^2-3x+2 \leqslant 0\]", r"x \in \left[1; 2\right]"),
+    ("2x-6<0", r"x \in \left(-\infty; 3\right)"), ("-2x≥3", r"x \in \left(-\infty; - \frac{3}{2}\right]"), ("0,5x>1,25", r"x \in \left(2,5; +\infty\right)"),
+    (r"(x-1)^2\le 0", "x = 1"), ("(x-1)^2>0", r"x \neq 1"), ("x^2+1>0", r"x \in \mathbb{R}"), ("x^2+1<0", r"x \in \emptyset"),
+    (r"x^2(x-3)\ge 0", r"x \in \left\{0\right\} \cup \left[3; +\infty\right)"), (r"(x-1)^2(x-2)^2\le 0", r"x \in \left\{1; 2\right\}"),
+    ("x+1>x", r"x \in \mathbb{R}"), ("x+1<x", r"x \in \emptyset"), (r"x+1\ge x+1", r"x \in \mathbb{R}"), ("x+1>x+1", r"x \in \emptyset"),
+    (r"\frac{x-1}{x-2}\ge 0", r"x \in \left(-\infty; 1\right] \cup \left(2; +\infty\right)"), (r"\frac{x}{x}>0", r"x \neq 0"),
+    (r"\frac{1}{x}<1", r"x \in \left(-\infty; 0\right) \cup \left(1; +\infty\right)"), (r"\frac{x^2-1}{x-1}>2", r"x \in \left(1; +\infty\right)"),
+    (r"\sqrt{x}<3", r"x \in \left[0; 9\right)"), (r"\sqrt{x-1}\ge x-3", r"x \in \left[1; 5\right]"), (r"\sqrt{x-2}\le 0", "x = 2"),
+    (r"\frac{1}{\sqrt{x}}>1", r"x \in \left(0; 1\right)"), (r"\sqrt{x}>-1", r"x \in \left[0; +\infty\right)"),
+    ("2^x>8", r"x \in \left(3; +\infty\right)"), (r"\left(\frac12\right)^x>4", r"x \in \left(-\infty; -2\right)"), ("e^x<2", r"x \in \left(-\infty; \ln 2\right)"),
+    (r"4^x-5.2^x+4\le 0", r"x \in \left[0; 2\right]"), (r"\log_2 x\le 3", r"x \in \left(0; 8\right]"),
+    (r"\log_{\frac12}(x-1)>2", r"x \in \left(1; \frac{5}{4}\right)"), (r"\ln^2 x-3\ln x+2<0", r"x \in \left(e; e^{2}\right)"),
+    (r"\ln(2x+1)\le 4", r"x \in \left(- \frac{1}{2}; - \frac{1}{2} + \frac{e^{4}}{2}\right]"),
+    ("x^3-3x+1>0", r"x \approx \left(-1,8794; 0,3473\right) \cup \left(1,5321; +\infty\right)"),
+    (r"x^2-2<0", r"x \in \left(- \sqrt{2}; \sqrt{2}\right)"), ("y^2>4", r"y \in \left(-\infty; -2\right) \cup \left(2; +\infty\right)"),
+    (r"x^2-3x+2>0, x\in[0;3]", r"x \in \left[0; 1\right) \cup \left(2; 3\right]"), (r"x^2-3x+2>0, x\in(0;3)", r"x \in \left(0; 1\right) \cup \left(2; 3\right)"),
+    (r"\sqrt{x-2}\ge 0, x\in[0;2]", "x = 2"), (r"x>5, x\in[0;5]", r"x \in \emptyset"), (r"x\ge 5, x\in[0;5]", "x = 5"),
+    (r"\sin x>\frac12, x\in[0;2\pi]", r"x \in \left(\frac{\pi}{6}; \frac{5 \pi}{6}\right)"), (r"\tan x\ge 1, x\in[0;\pi]", r"x \in \left[\frac{\pi}{4}; \frac{\pi}{2}\right)"),
+    ("2+2>5", "4 < 5"), (r"2^{10}\ge 10^3", "1024 > 1000"), (r"\begin{cases}x>1\end{cases}", r"x \in \left(1; +\infty\right)"),
+    (r"\ln(2x+1)=4", r"x = - \frac{1}{2} + \frac{e^{4}}{2} \approx 26,7991"), ("e+2=5", "e = 3"), ("e^2=", r"= e^{2} \approx 7,3891"),
 ]
 
 ERRORS = [
@@ -1655,6 +1764,8 @@ ERRORS = [
     (r"\sin x=x", "unsupported"), ("|x-1|=2", "unsupported"), (r"\tan\frac{\pi}{2}", "undefined"), (r"\ln x^2=2\ln x", "unsupported"),
     (r"\sin x=\sin x, x\in[0;1]", "unsupported"), (r"x=x, x\in[0;1]", "unsupported"), (r"x^2, x\in[0;1]", "unsupported"), (r"\cos x=1, x\in[0;+\infty)", "unsupported"), (r"\sin x=1, x\in[2;1]", "undefined"),
     ("", "unsupported"), ("x+", "unsupported"),
+    ("1<x<3", "unsupported"), ("x>", "unsupported"), ("x=2>1", "unsupported"), ("x+y>1", "unsupported"), ("|x|<3", "unsupported"),
+    (r"\sin x>0", "unsupported"), (r"\sqrt{-1-x^2}>0>1", "unsupported"), (r"\frac{x}{x-x}>1", "undefined"), (r"mx>1", "unsupported"),
     ("__import__('os')", "unsupported"), ("{" * 400, "unsupported"), ("1" * 600, "unsupported"),
     *((rf"\begin{{cases}}{body}\end{{cases}}", code) for body, code in (
         ("", "unsupported"),

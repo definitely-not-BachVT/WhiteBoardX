@@ -36,6 +36,8 @@ public class FormulaTests
     [InlineData(@"x = \frac{2}{3} \approx 0,6667")]
     [InlineData(@"y \in \left\{- \frac{7 \sqrt{3}}{3}; \frac{7 \sqrt{3}}{3}\right\}")]
     [InlineData(@"x \in \mathbb{R}")]
+    [InlineData(@"x \in \left\{0\right\} \cup \left[3; +\infty\right) \cup \left(-\infty; - \frac{3}{2}\right]")]
+    [InlineData(@"x \leqslant 1 \lt 2 \geqslant 0 \gt -1")]
     [InlineData(@"x \neq 0, \; x \neq 1")]
     [InlineData(@"= \left|{x}\right| + \sqrt[3]{x} + \operatorname{sign}{\left(x \right)} \approx 1,2 \cdot 10^{954}")]
     [InlineData("")]

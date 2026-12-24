@@ -24,6 +24,15 @@ _END = re.compile(r"\s*(?:\\\]|\$\$?)?\s*[.,]?\s*")  # không còn gì ngoài d�
 # Chỉ '&' căn lề (đầu dòng hoặc sát '='); chỗ khác là ngăn cột, bỏ đi sẽ dính số: "x=1 & 2" -> "x=12".
 _ALIGN = re.compile(r"^(?:&\s*)+|(?<!\\)&\s*(?==)|(?<==)\s*&")
 
+# Dấu so sánh -> ký hiệu chung; solver tách hai vế ở INEQUALITY vì metric.parse() chỉ hiểu dấu "=".
+RELATIONS = {"leqslant": "<=", "leq": "<=", "le": "<=", "≤": "<=", "geqslant": ">=", "geq": ">=", "ge": ">=",
+             "≥": ">=", "neq": "!=", "ne": "!=", "≠": "!=", "lt": "<", "gt": ">"}
+INEQUALITY = re.compile(r"(\\(?:leqslant|geqslant|leq|geq|le|ge|lt|gt)(?![a-zA-Z])|[<>≤≥])")
+
+
+def relation(token):
+    return RELATIONS.get(token.lstrip("\\"), token)
+
 
 def _as_cases(m):
     if m["left"]:
@@ -54,7 +63,9 @@ def for_compute(latex):
 def choices(first, others, count=2):
     """Các cách đọc khác `first` khi tính; bỏ chuỗi không đọc được nếu `first` đọc được."""
     def tree(latex):
-        return parse(for_compute(latex), funcs=True)
+        parts = INEQUALITY.split(for_compute(latex))
+        sides = [parse(part, funcs=True) for part in parts[::2]]
+        return None if None in sides else (sides, [relation(sign) for sign in parts[1::2]])
     readable = tree(first) is not None
     seen, out = [first], []
     for latex in map(fix, others):
@@ -113,5 +124,6 @@ if __name__ == "__main__":
     assert others("3/6", "3 / 6", r"\frac{3}{6}", "316", "3.6", "5/6") == ["316", "3.6"]  # trùng nghĩa thì bỏ, tối đa 2
     assert others("97-33.6", r"97-33 \cdot 6") == []  # app tính '.' là nhân: hai cách đọc như nhau
     assert others("11y=3", r"11}\gamma=3") == [] and others(r"\sin t(a)-5", "sqrt(4)-5") == ["sqrt(4)-5"]
+    assert others("x>3", r"x \gt 3", r"x \geq 3", "x>") == [r"x \geq 3"] and others("x=3", "x<3") == ["x<3"]
     assert others(pair, pair.replace("75", "15")) == [pair.replace("75", "15")]
     print("normalize: OK")
