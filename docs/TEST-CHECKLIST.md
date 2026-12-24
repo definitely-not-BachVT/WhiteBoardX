@@ -213,3 +213,5 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 |:-|:-|:-|
 | 82 | B hoặc nút "Xét dấu" với bất phương trình bậc hai, tích, phân thức; S rồi B; Ctrl+Z; cửa sổ 800 px; hàm số vẫn ra bảng biến thiên | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026): 6 đề, cả tiếng Anh, 8 và 9 nút ở 800 px. Gọi thẳng lệnh, chưa bấm phím B thật |
 | 83 | Viết tay bất phương trình rồi R, B; bấm phím B thật; in PDF và chiếu lên máy chiếu xem vạch mảnh có rõ không | **Chưa thử** |
+| 84 | Đậy đáp án (D) che cả bảng biến thiên và bảng xét dấu: chạm tấm nào mở phần đó, S mở đáp án, B mở bảng, nút trên thanh nổi mở và đậy cả hai; lập lại, đổi cỡ, Ctrl+Z vẫn che | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026), cả tiếng Anh và ảnh xuất ra. Gọi thẳng lệnh |
+| 85 | Đậy đáp án rồi chạm tấm che của bảng bằng bút, bấm phím B và D thật, xuất PDF | **Chưa thử** |

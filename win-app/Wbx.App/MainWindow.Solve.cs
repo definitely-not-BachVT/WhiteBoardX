@@ -24,21 +24,24 @@ public sealed partial class MainWindow
     private void SolveSelected()
     {
         // Đáp án đã có mà đang đậy: S mở ra, không tính lại.
-        if (_selectedId is { } id && SelectedProps() is { } p && Covered(id, p)) Reveal(id, open: true);
+        if (_selectedId is { } id && SelectedProps() is { } p && Covered(id, p)) Reveal(true, id);
         else RunOnSelected(AiOp.Solve);
     }
 
     /// <summary>Shift+S: thay kết quả bằng lời giải từng bước; bấm S để về đáp án ngắn.</summary>
     private void StepsSelected()
     {
-        if (_selectedId is { } id && SelectedProps() is { } p && Covered(id, p) && p.Result!.StartsWith(@"\begin{aligned}", StringComparison.Ordinal)) Reveal(id, open: true);
+        if (_selectedId is { } id && SelectedProps() is { } p && Covered(id, p) && p.Result!.StartsWith(@"\begin{aligned}", StringComparison.Ordinal)) Reveal(true, id);
         else RunOnSelected(AiOp.Steps);
     }
 
     private void GraphSelected() => RunOnSelected(AiOp.Graph);
 
-    private void TableSelected() =>
-        RunOnSelected(SelectedProps() is { } p && LatexObject.IsInequality(p.Latex) ? AiOp.Signs : AiOp.Table);
+    private void TableSelected()
+    {
+        if (_selectedId is { } id && SelectedProps() is { } covered && TableCovered(id, covered)) Reveal(true, TableKey(id));
+        else RunOnSelected(SelectedProps() is { } p && LatexObject.IsInequality(p.Latex) ? AiOp.Signs : AiOp.Table);
+    }
 
     private async void RunOnSelected(AiOp op)
     {

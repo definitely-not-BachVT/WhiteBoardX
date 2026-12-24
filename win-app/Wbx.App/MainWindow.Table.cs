@@ -20,6 +20,7 @@ public sealed partial class MainWindow
     {
         var data = new TableData { Derivative = reply.Derivative ?? "", Columns = reply.Columns ?? [], Signs = reply.Signs ?? [], Rows = reply.Rows, Variable = reply.Variable };
         if (MathRenderer.Box(data) is not { } box) { ShowSolveError(null, AiOp.Table); return; }
+        _revealed.Remove(TableKey(id)); // bảng mới: đậy lại nếu đang bật
         // Cùng tỉ lệ board/cỡ chuẩn với công thức, để chữ trong bảng to tương ứng với chữ đã viết.
         double k = p.Height / MathRenderer.Box(p.Latex).Height * TableScale * (p.TableZoom ?? 1), pad = 2 * TablePad * 100 * k;
         (p.Table, p.TableWidth, p.TableHeight) = (data, box.Width * k + pad, box.Height * k + pad);
