@@ -63,7 +63,7 @@ public sealed partial class MainWindow : Window
 
     private BoardDocument? _board;
     private int _revision;
-    private bool _saveInFlight, _dirty;
+    private bool _saveInFlight, _dirty, _closed;
     private int _saveFailures;
     private readonly DispatcherQueueTimer _saveTimer;
 
@@ -101,7 +101,16 @@ public sealed partial class MainWindow : Window
         ((UIElement)Content).KeyUp += (_, e) => { if (e.Key == VirtualKey.Space) _spaceDown = false; };
 
         // Đóng cửa sổ trong lúc autosave còn chờ (1.5 s) → lưu ngay, không mất nét.
-        Closed += (_, _) => { FlushSave(); _ai.Dispose(); };
+        Closed += (_, _) =>
+        {
+            FlushSave();
+            // Hàng đợi của luồng giao diện còn chạy tới khi app thoát: hẹn giờ, kết quả AI về lúc này không được chạm vào cửa sổ đã huỷ.
+            _closed = true;
+            _rec?.Cts.Cancel();
+            _rec = null;
+            CancelSolve();
+            _ai.Dispose();
+        };
 
         ((FrameworkElement)Content).Loaded += (_, _) =>
         {
@@ -116,7 +125,13 @@ public sealed partial class MainWindow : Window
         var t = DispatcherQueue.CreateTimer();
         t.Interval = interval;
         t.IsRepeating = false;
-        t.Tick += (_, _) => { t.Stop(); tick(); };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            if (_closed) return;
+            try { tick(); }
+            catch (Exception ex) { App.LogCrash(ex); throw; } // không qua Application.UnhandledException
+        };
         return t;
     }
 
@@ -658,6 +673,7 @@ public sealed partial class MainWindow : Window
 
     private void MarkFrame()
     {
+        if (_closed) return; // phép tính vừa huỷ khi đóng cửa sổ
         // shortcut: committed vẽ lại toàn bộ nét mỗi lần commit/pan/zoom — cache CanvasRenderTarget khi board > vài nghìn nét làm pan giật.
         _committed.Invalidate();
         _overlay.Invalidate();
