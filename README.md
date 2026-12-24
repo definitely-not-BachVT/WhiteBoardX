@@ -1,165 +1,240 @@
 # WhiteBoardX
 
-**Bảng trắng thông minh cho người dạy Toán trên Windows: viết tay tự nhiên, nhận diện công thức, giải, vẽ đồ thị, lập bảng biến thiên và dựng hình không gian ngay trên bảng. Mọi thứ chạy trên máy, không cần mạng.**
+WhiteBoardX là ứng dụng bảng trắng trên Windows dành cho người dạy Toán. Bạn viết bảng bằng bút hoặc chuột, sau đó chuyển chữ viết tay thành công thức, giải bài, vẽ đồ thị, lập bảng biến thiên và dựng hình không gian ngay trên bảng đang giảng.
 
-> **Trạng thái:** ứng dụng Windows đã chạy được và đang được phát triển trên nhánh `develop`. Định vị sản phẩm và lộ trình nằm ở [PROJECT.md](PROJECT.md).
+Ứng dụng xử lý mọi thứ trên máy của bạn. Khi dùng không cần kết nối mạng, và nội dung bảng không được gửi đi nơi khác.
 
----
+## Mục lục
 
-## 1. Vì sao có WhiteBoardX
+1. [Giới thiệu](#giới-thiệu)
+2. [Tính năng](#tính-năng)
+3. [Cài đặt và chạy](#cài-đặt-và-chạy)
+4. [Hướng dẫn sử dụng](#hướng-dẫn-sử-dụng)
+5. [Cấu trúc dự án](#cấu-trúc-dự-án)
+6. [Phát triển](#phát-triển)
+7. [Lộ trình](#lộ-trình)
+8. [Tài liệu](#tài-liệu)
 
-Người dạy Toán thường gặp ba điểm nghẽn khi viết bảng:
+## Giới thiệu
 
-1. **Hình không gian** vẽ trên bảng là hình phẳng, học sinh khó hình dung khối, góc và mặt cắt.
-2. **Đồ thị** trên bảng là hình tĩnh, không kéo được tham số để thấy hàm số thay đổi ra sao.
-3. **Công thức viết tay** không thành công thức đẹp, không giải ngay được, không mang sang tài liệu khác được.
+Một tiết Toán cần nhiều thứ cùng lúc: chỗ viết, hình vẽ, đồ thị, bảng biến thiên và đáp án để đối chiếu. WhiteBoardX đặt tất cả trên một mặt bảng, để người dạy không phải rời bảng giữa bài giảng.
 
-WhiteBoardX giữ thao tác viết bảng quen thuộc và đặt công cụ toán ngay cạnh nét bút. Nguyên tắc: **whiteboard là chính, AI là trợ lý**. Bảng vẽ luôn dùng được, và đáp số đến từ động cơ toán ký hiệu, không phải từ mô hình ngôn ngữ.
+Dự án theo ba nguyên tắc:
 
----
+- **Bảng viết là trung tâm.** Viết và vẽ luôn dùng được, kể cả khi phần nhận diện hoặc giải toán chưa được cài.
+- **Người dạy quyết định.** Kết quả nhận diện chỉ được đưa vào bảng sau khi bạn xem và chấp nhận.
+- **Đáp án có căn cứ.** Phần giải toán dùng thư viện đại số SymPy. Gặp dạng bài chưa hỗ trợ, ứng dụng báo rõ và không đưa ra đáp án phỏng đoán.
 
-## 2. Tính năng (ứng dụng Windows)
+## Tính năng
 
-| Nhóm | Làm được gì |
+### Viết và trình bày
+
+- Bút có lực nhấn, bút dạ quang, tẩy và tự nắn hình.
+- Chọn, di chuyển, sao chép, đổi màu và đổi cỡ nét đã vẽ; hoàn tác và làm lại.
+- Hộp chữ, công thức gõ bằng LaTeX, ảnh và đề bài từ tệp PDF.
+- Nền lưới chấm hoặc dòng kẻ, phóng to và thu nhỏ.
+- Chế độ trình chiếu, bút laser và chức năng đậy đáp án.
+
+### Công cụ Toán
+
+| Công cụ | Nội dung hỗ trợ |
 | :-- | :-- |
-| **Viết và vẽ** | Bút có lực nhấn, bút dạ quang, tẩy, tự nắn hình, phóng to và thu nhỏ, hoàn tác, khoanh chọn, sao chép, đổi màu và cỡ nét đã vẽ |
-| **Nội dung trên bảng** | Hộp chữ, công thức gõ bằng LaTeX, ảnh dán hoặc kéo thả, nhập đề PDF để viết đè lên, dán đề bài từ ứng dụng khác |
-| **Nhận diện công thức** (`R`) | Khoanh chữ viết tay để đổi thành công thức; xem trước và sửa được trước khi nhận |
-| **Giải toán** (`S`) | Tính và rút gọn biểu thức, giải phương trình một ẩn (đa thức, căn, mũ, logarit, lượng giác) trên tập số thực hoặc một khoảng tự chọn, giải bất phương trình một ẩn, giải hệ 2–4 phương trình đa thức |
-| **Lời giải từng bước** (`Shift+S`) | Trình bày các bước cho phương trình bậc nhất, bậc hai, tích, phân thức và bất phương trình bậc nhất, bậc hai |
-| **Đồ thị** (`G`) | Hàm có tham số kéo được, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, tô miền và diện tích |
-| **Bảng biến thiên** (`B`) | Bảng kiểu sách giáo khoa cho hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên cả tập xác định hoặc một khoảng tự chọn |
-| **Hình không gian** (`K`) | Chóp, tứ diện, lăng trụ, hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm và đoạn trên khối đa diện, dựng thiết diện qua ba điểm |
-| **Đứng lớp** | Trình chiếu (`F`), bút laser (`L`), đậy đáp án (`D`) |
-| **Bảng và tệp** | Nhiều bảng, mỗi bảng nhiều trang, tự lưu, xuất PNG và PDF |
-| **Ngôn ngữ** | Giao diện tiếng Việt và tiếng Anh |
+| Nhận diện công thức | Chuyển vùng chữ viết tay được khoanh thành công thức, có gợi ý cách đọc khác và cho sửa trước khi nhận |
+| Giải toán | Tính và rút gọn biểu thức; phương trình và bất phương trình một ẩn; hệ từ 2 đến 4 phương trình đa thức |
+| Lời giải từng bước | Phương trình bậc nhất, bậc hai, dạng tích, dạng phân thức; bất phương trình bậc nhất và bậc hai |
+| Đồ thị | Hàm số có tham số thay đổi bằng thanh kéo, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, miền tô và diện tích |
+| Bảng biến thiên | Hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên tập xác định hoặc trên một khoảng cho trước |
+| Hình không gian | Chóp, tứ diện, lăng trụ, hình hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm, nối đoạn và dựng thiết diện trên khối đa diện |
 
-Danh sách phím tắt đầy đủ: [docs/input-map.md](docs/input-map.md), hoặc bấm `F1` trong ứng dụng.
+### Quản lý bảng
 
-Repo còn có một bản web gọn hơn (`server/`) để viết, vẽ và lưu bảng trong trình duyệt.
+- Nhiều bảng, mỗi bảng có nhiều trang và được tự động lưu.
+- Xuất trang đang mở ra ảnh PNG, hoặc xuất toàn bộ bảng ra PDF khổ A4.
+- Giao diện tiếng Việt và tiếng Anh.
 
----
+Thư mục `server/` có thêm một bản web gồm các chức năng viết, vẽ và lưu bảng. Các công cụ Toán hiện chỉ có trong ứng dụng Windows.
 
-## 3. Công nghệ
+## Cài đặt và chạy
 
-| Phần | Dùng gì |
+### Yêu cầu
+
+| Thành phần | Dùng cho |
 | :-- | :-- |
-| Giao diện Windows | WinUI 3 (C#, .NET 10); Win2D vẽ nét, công thức, đồ thị và khối 3D |
-| Engine | Thư viện C# `WbxEngine`: nét vẽ, bố cục công thức, đồ thị, bảng biến thiên, hình không gian, lưu và xuất tệp |
-| Nhận diện chữ viết tay | TexTeller 3 (ONNX, int8), chạy bằng CPU |
-| Động cơ toán | SymPy, chạy trong tiến trình Python riêng |
-| Nối ứng dụng với Python | Mỗi dòng một JSON qua stdin/stdout, không mở cổng mạng |
-| Bản web | Node.js, JavaScript thuần và Canvas, không cần gói npm |
+| Windows 10 hoặc 11, 64-bit | Ứng dụng Windows |
+| .NET 10 SDK và Windows SDK 10.0.26100 | Build ứng dụng |
+| Python 3.13 | Nhận diện, giải toán, đồ thị và bảng biến thiên |
+| Node.js 20 trở lên | Bản web, không bắt buộc |
 
-Bảng lưu thành tệp JSON trong `Documents\WhiteBoardX`; ảnh lưu cạnh đó. Nội dung bảng không rời khỏi máy.
+### Bước 1. Tải mã nguồn
 
----
-
-## 4. Cấu trúc repo
-
-```text
-WhiteBoardX/
-├── win-app/
-│   ├── Wbx.App/               # Ứng dụng Windows (WinUI 3)
-│   └── engine/
-│       ├── WbxEngine/         # Engine C#
-│       └── WbxEngine.Tests/   # Test của engine (xUnit)
-├── server/                    # Bản web: máy chủ Node.js và giao diện
-├── tools/
-│   ├── hwr_bench/             # Dịch vụ nhận diện và giải toán, công cụ đo độ đúng
-│   └── package.ps1            # Đóng gói bản chạy trên máy khác
-└── docs/                      # Tài liệu kỹ thuật
+```powershell
+git clone -b develop https://github.com/definitely-not-BachVT/WhiteBoardX.git
+cd WhiteBoardX
 ```
 
----
+Phiên bản đang phát triển nằm ở nhánh `develop`.
 
-## 5. Chạy từ mã nguồn
+### Bước 2. Cài công cụ Toán
 
-**Cần có:** Windows 10 hoặc 11 (x64), .NET 10 SDK, Windows SDK 10.0.26100. Phần nhận diện và giải toán cần thêm Python 3.13. Bản web cần Node.js 20 trở lên.
+Bước này chỉ làm một lần và cần mạng để tải thư viện cùng mô hình nhận diện (khoảng 300 MB).
 
-**Ứng dụng Windows:**
+```powershell
+cd tools\hwr_bench
+py -3.13 -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python download.py texteller
+cd ..\..
+```
+
+Bạn có thể bỏ qua bước này nếu chỉ cần viết, vẽ và dựng hình không gian.
+
+### Bước 3. Chạy ứng dụng
 
 ```powershell
 dotnet run --project win-app\Wbx.App
 ```
 
-**Bật nhận diện, giải toán, đồ thị và bảng biến thiên** (làm một lần, có tải mô hình về máy):
-
-```powershell
-cd tools\hwr_bench
-python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python download.py texteller
-```
-
-Chưa làm bước này thì ứng dụng vẫn mở và viết vẽ bình thường.
-
-**Bản web:** mở `http://127.0.0.1:8377` sau khi chạy
+### Chạy bản web
 
 ```powershell
 cd server
 npm start
 ```
 
----
+Sau đó mở `http://127.0.0.1:8377` trong trình duyệt.
 
-## 6. Kiểm tra và đóng gói
+## Hướng dẫn sử dụng
 
-```powershell
-# Engine C#
-dotnet test win-app\engine\WbxEngine.Tests
+### Giải một bài từ chữ viết tay
 
-# Bộ giải toán và bộ chuẩn hoá công thức
-tools\hwr_bench\.venv\Scripts\python tools\hwr_bench\solver.py
-tools\hwr_bench\.venv\Scripts\python tools\hwr_bench\normalize.py
+1. Chọn bút (`P`) và viết công thức lên bảng, ví dụ x² − 3x + 2 = 0.
+2. Bấm `R`, rồi kéo khung quanh công thức vừa viết.
+3. Xem kết quả nhận diện. Bấm `Enter` để chấp nhận, chọn một cách đọc khác, hoặc sửa lại nếu chưa đúng.
+4. Khi công thức đang được chọn, bấm `S` để xem đáp án hoặc `Shift+S` để xem lời giải từng bước.
 
-# Bản web
-cd server; npm test
+Nếu không viết tay, bấm `T` để gõ công thức, hoặc `Ctrl+V` để dán công thức từ ứng dụng khác.
+
+### Vẽ đồ thị và lập bảng biến thiên
+
+1. Tạo công thức hàm số, ví dụ y = x³ − 3x, rồi chọn công thức đó bằng công cụ Chọn (`V`).
+2. Bấm `G` để vẽ đồ thị, hoặc `B` để lập bảng biến thiên.
+3. Nếu hàm có tham số, ví dụ y = ax², dùng thanh kéo bên dưới đồ thị để thay đổi giá trị.
+
+Để xét trên một khoảng, thêm khoảng đó vào cuối công thức, ví dụ `y = \sin x, x \in [0; \pi]`.
+
+### Dựng hình không gian
+
+1. Bấm `K` và chọn một khối.
+2. Xoay khối bằng tay nắm trên hình hoặc bằng các phím mũi tên.
+3. Với khối đa diện, dùng các nút Thêm điểm, Nối đoạn và Dựng thiết diện trên thanh công cụ của khối.
+
+### Giảng bài
+
+- Nhập đề PDF từ menu Thêm, hoặc kéo tệp vào bảng. Mỗi trang PDF trở thành một trang bảng để viết đè lên.
+- Bấm `F` để trình chiếu và `L` để dùng bút laser.
+- Bấm `D` để đậy các đáp án. Chạm vào tấm che khi muốn mở.
+
+### Phím tắt thường dùng
+
+| Phím | Chức năng | Phím | Chức năng |
+| :-- | :-- | :-- | :-- |
+| `P` | Bút | `R` | Nhận diện công thức |
+| `H` | Bút dạ quang | `T` | Gõ công thức |
+| `E` | Tẩy | `S` | Giải |
+| `V` | Chọn và di chuyển | `Shift+S` | Lời giải từng bước |
+| `X` | Thêm chữ | `G` | Vẽ đồ thị |
+| `Ctrl+Z` | Hoàn tác | `B` | Lập bảng biến thiên |
+| `Ctrl+E` | Xuất PNG | `K` | Chèn khối không gian |
+| `Ctrl+P` | Xuất PDF | `F1` | Xem tất cả phím tắt |
+
+### Nơi lưu dữ liệu
+
+| Dữ liệu | Vị trí |
+| :-- | :-- |
+| Bảng và ảnh trong bảng | `Documents\WhiteBoardX\boards` |
+| Tệp PNG và PDF đã xuất | `Pictures\WhiteBoardX` |
+
+Khi sao lưu hoặc chuyển sang máy khác, hãy chép cả thư mục `boards` để giữ đủ ảnh.
+
+## Cấu trúc dự án
+
+```text
+WhiteBoardX/
+├── win-app/
+│   ├── Wbx.App/               Ứng dụng Windows: giao diện và thao tác trên bảng
+│   └── engine/
+│       ├── WbxEngine/         Thư viện lõi
+│       │   ├── Ai/            Kết nối với dịch vụ nhận diện và giải toán
+│       │   ├── Board/         Nội dung bảng: công thức, đồ thị, ảnh, chữ, khối
+│       │   ├── Export/        Xuất PDF
+│       │   ├── Formula/       Đọc và dàn trang công thức LaTeX
+│       │   ├── Graph/         Tính toán và lấy điểm đồ thị
+│       │   ├── Ink/           Nét bút, tẩy, chọn và nắn hình
+│       │   ├── Solid/         Hình không gian
+│       │   ├── Storage/       Lưu và mở bảng
+│       │   └── Table/         Bảng biến thiên
+│       └── WbxEngine.Tests/   Kiểm thử thư viện lõi
+├── tools/
+│   ├── hwr_bench/             Dịch vụ nhận diện, giải toán và công cụ đo độ đúng
+│   ├── licenses/              Giấy phép của mô hình nhận diện
+│   └── package.ps1            Đóng gói ứng dụng
+├── server/                    Bản web: máy chủ và giao diện
+├── data/sample_data/          Mẫu định dạng dữ liệu chữ viết tay
+└── docs/                      Tài liệu kỹ thuật
 ```
 
-Đóng gói bản chạy trên máy không cài Python và .NET:
+Ứng dụng Windows gọi một tiến trình Python chạy trên cùng máy để nhận diện và giải toán. Hai bên trao đổi dữ liệu JSON qua luồng vào ra chuẩn và không mở cổng mạng.
+
+| Phần | Công nghệ |
+| :-- | :-- |
+| Ứng dụng Windows | C#, .NET 10, WinUI 3, Win2D |
+| Nhận diện chữ viết tay | TexTeller 3, ONNX Runtime, chạy bằng CPU |
+| Giải toán | Python, SymPy |
+| Bản web | Node.js, JavaScript, Canvas |
+
+## Phát triển
+
+### Kiểm thử
+
+Chạy từ thư mục gốc của dự án:
+
+```powershell
+dotnet test win-app\engine\WbxEngine.Tests
+tools\hwr_bench\.venv\Scripts\python tools\hwr_bench\solver.py
+tools\hwr_bench\.venv\Scripts\python tools\hwr_bench\normalize.py
+npm test --prefix server
+```
+
+### Đóng gói
+
+Sau khi hoàn thành bước 2 ở phần cài đặt, chạy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
 ```
 
-Kết quả nằm ở `dist\WhiteBoardX-win-x64.zip`: giải nén rồi mở `WhiteBoardX.exe`.
+Lệnh này xóa thư mục `dist` cũ rồi tạo `dist\WhiteBoardX-win-x64.zip`. Gói đã kèm .NET, Python và mô hình nhận diện, nên máy nhận chỉ cần giải nén và mở `WhiteBoardX.exe`.
 
----
+Nếu Python không nằm ở `C:\Program Files\Python313`, thêm tham số `-PythonHome` cùng đường dẫn đến thư mục Python.
 
-## 7. Lộ trình
+## Lộ trình
 
-- **Đã có:** bảng viết tay, nhận diện công thức, giải toán, đồ thị, bảng biến thiên, hình không gian, công cụ đứng lớp, bảng nhiều trang.
-- **Tiếp theo:** nâng độ đúng của nhận diện chữ viết tay, dựng hình không gian từ nét phác.
-- **Giai đoạn sau:** màn hình tương tác và Smart TV trong lớp học.
+- **Đã có:** bảng viết tay nhiều trang, nhận diện công thức, giải toán, lời giải từng bước, đồ thị, bảng biến thiên, hình không gian, nhập và xuất PDF.
+- **Đang thực hiện:** nâng độ đúng của nhận diện chữ viết tay, mở rộng lời giải từng bước.
+- **Dự kiến:** ghi lại bài giảng, dựng hình không gian từ nét phác, hỗ trợ màn hình tương tác trong lớp học.
 
-Chi tiết ở mục 5 của [PROJECT.md](PROJECT.md).
-
----
-
-## 8. Đội ngũ
-
-Nhóm ba người, chia theo mảng (xem [docs/KE-HOACH-NHOM.md](docs/KE-HOACH-NHOM.md)):
-
-| Vai trò | Phụ trách |
-| :-- | :-- |
-| **AI** | Dữ liệu, mô hình nhận diện, đo đạc |
-| **Backend và tính năng** | Engine, lưu bảng, giải toán, đóng gói |
-| **Frontend** | Giao diện Windows và web, trải nghiệm viết, hiển thị công thức và đồ thị |
-
----
-
-## 9. Tài liệu
+## Tài liệu
 
 | Tài liệu | Nội dung |
 | :-- | :-- |
-| [PROJECT.md](PROJECT.md) | Định vị, thị trường, lộ trình |
-| [docs/DESIGN.md](docs/DESIGN.md) | Thiết kế kỹ thuật và định dạng tệp bảng |
+| [PROJECT.md](PROJECT.md) | Định hướng sản phẩm, người dùng và lộ trình |
+| [docs/KE-HOACH.md](docs/KE-HOACH.md) | Công việc hiện tại và quy trình làm việc |
+| [docs/DESIGN.md](docs/DESIGN.md) | Kiến trúc và định dạng tệp bảng |
+| [docs/AI-SERVICE.md](docs/AI-SERVICE.md) | Dịch vụ nhận diện và giải toán |
 | [docs/input-map.md](docs/input-map.md) | Phím tắt và thao tác |
-| [docs/KE-HOACH-NHOM.md](docs/KE-HOACH-NHOM.md) | Chia việc, giao tiếp giữa ứng dụng và dịch vụ AI |
-| [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) | Danh sách thử tay |
-| [RESEARCH.md](RESEARCH.md) | Nghiên cứu ban đầu, giữ để tham khảo |
+| [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) | Danh sách kiểm thử bằng tay |
+| [RESEARCH.md](RESEARCH.md) | Nghiên cứu ban đầu, lưu để tham khảo |
 
----
+## Tác giả
 
-**WhiteBoardX** là công cụ hỗ trợ giảng dạy theo nguyên tắc "AI im lặng, người dùng làm chủ": gợi ý nhận diện chỉ vào bảng khi người dạy xác nhận.
+Vương Trí Bách thiết kế và phát triển WhiteBoardX.

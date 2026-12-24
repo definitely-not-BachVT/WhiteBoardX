@@ -6,7 +6,7 @@ using WbxEngine.Table;
 
 namespace WbxEngine.Board;
 
-/// <summary>props của object <c>type:"latex"</c> (docs/KE-HOACH-NHOM.md §3.2), khóa camelCase, tọa độ board.</summary>
+/// <summary>props của object <c>type:"latex"</c> (docs/AI-SERVICE.md mục 2), khóa camelCase, tọa độ board.</summary>
 public sealed class LatexProps
 {
     /// <summary>Chuỗi hiển thị, giữ kiểu viết của người dùng.</summary>
