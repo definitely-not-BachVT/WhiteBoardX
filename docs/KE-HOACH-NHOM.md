@@ -60,6 +60,13 @@ Giải / tính:
 {"v":1,"id":"r2","ok":true,"result":"x = 3","ms":40}
 ```
 
+Lời giải từng bước (phím `Shift+S`), dòng cuối là đáp án của `solve`:
+
+```json
+{"v":1,"id":"s1","op":"steps","latex":"2x+1=5"}
+{"v":1,"id":"s1","ok":true,"result":"\\begin{aligned}\\Leftrightarrow 2 x = 4\\\\ \\Leftrightarrow x = 2\\end{aligned}","ms":40}
+```
+
 Đồ thị (phím `G`):
 
 ```json
@@ -97,9 +104,11 @@ Lỗi:
 | `derivative`   | LaTeX của y' (đã rút gọn; phân thức giữ mẫu dạng nhân tử).                                                 |
 | `columns`      | Các cột của bảng, trái sang phải, mọi giá trị là LaTeX. Mút: `{"x","y"}` (giới hạn nếu ở ±∞). Điểm y' = 0: thêm `"d":"0"`. Hàm xác định mà y' không tồn tại (√x tại 0): thêm `"d":"\|\|"`. Hàm không xác định: `{"x","d":"\|\|","left","right"}`, không có `y`; `left`, `right` là giới hạn và chỉ có ở phía mà hàm xác định (điểm bị bỏ như `(x²−1)/(x−1)` tại 1 có giới hạn hữu hạn). Số không viết gọn được thì có `\approx`. |
 | `signs`        | Dấu y' (`+`/`-`) trên từng khoảng giữa hai cột liên tiếp; `/` là khoảng hàm không xác định (app gạch chéo).                                                  |
-| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`graph`/`table` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
+| `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`steps`/`graph`/`table` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
 
 `solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực (đa thức, phân thức, căn, mũ, logarit, lượng giác) và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. Đọc `\sin \cos \tan \cot \ln \log \pi`; `e` là số Euler, trừ khi là ẩn duy nhất của phương trình (`e+2=5`). Phương trình lượng giác ra họ nghiệm (`x = \frac{\pi}{6} + k2\pi \; \vee \; … \left(k \in \mathbb{Z}\right)`, radian). Thêm `, x \in [a; b]` vào phương trình ẩn `x` thì liệt kê nghiệm trong khoảng; mút có thể là `\infty`, trừ phương trình lượng giác. Bất phương trình một ẩn (một dấu `<`, `>`, `\le`, `\ge`, cùng các loại hàm trên) ra hợp các khoảng: `x \in \left(-\infty; 1\right) \cup \left[2; +\infty\right)`, hoặc `x \neq 1` khi chỉ bỏ vài điểm; có lượng giác thì phải kèm khoảng hữu hạn. Không chứng minh được là đủ nghiệm thì báo `unsupported`. Chưa hỗ trợ: bất phương trình kép (`1 < x < 3`), hệ bất phương trình, giá trị tuyệt đối, hệ có hàm siêu việt, phương trình có `√(sin x)` hoặc `2^{x²}` cùng số hạng khác, đồng nhất thức có điều kiện (`ln x² = 2ln x`). `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
+
+`steps` viết lời giải theo mẫu SGK, chỉ gồm ký hiệu toán: phương trình bậc nhất, bậc hai (Δ), tích và đa thức phân tích được thành nhân tử bậc ≤ 2, phân thức (dòng `D:` là điều kiện, `\notin D` là nghiệm bị loại); bất phương trình bậc nhất, bậc hai. Hệ số phải hữu tỉ. Dạng khác báo `unsupported` dù `solve` giải được.
 
 `graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Thêm `, x \in [a; b]` thì chỉ vẽ hàm trên khoảng đó (`from`, `to` như một khúc; mút hở vẽ chấm rỗng); chưa dùng được cho hệ, hàm từng khúc và đường tròn. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
 
@@ -115,7 +124,7 @@ Lưu trong `objects[]` (định dạng ở `docs/DESIGN.md §2`). Giới hạn h
           "sourceStrokeIds":["s1","s2"],"edited":false,"model":"texteller3-int8"}}
 ```
 
-API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)`, `GraphAsync(latex, ct)` và `TableAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`.
+API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)`, `StepsAsync(latex, ct)`, `GraphAsync(latex, ct)` và `TableAsync(latex, ct)` trả về kết quả hoặc lỗi có mã, không ném lỗi thô lên giao diện. Giải xong, object có thêm `result`, `resultWidth`, `resultHeight`; lời giải từng bước cũng nằm trong `result`, dạng nhiều dòng `\begin{aligned}…\end{aligned}`.
 
 Vẽ đồ thị xong (phím `G`), đồ thị là **object riêng** `{"type":"graph2d","props":{"graph":…,"x","y","width","height","sourceId"}}`: `graph` gồm `curves`, `params`, `points` như 3.1, cộng `values` (vị trí thanh kéo, mặc định 1) và `view` (khung `[x0,y0,x1,y1]` chốt lúc vẽ); `sourceId` là công thức đã vẽ ra nó. Khối mới đặt bên phải cả khối công thức (cách 24), kéo, xoá và hoàn tác độc lập; sửa hay xoá công thức không đụng tới đồ thị, bấm `G` lần nữa trên công thức thì cập nhật khối cũ (giữ chỗ và giá trị tham số). File cũ có `graph`, `graphWidth`, `graphHeight` trong object `latex` được tách thành `graph2d` khi mở (`GraphObject.Split`). App đọc lại cây bằng `WbxEngine/Graph/GraphExpr.cs` và từ chối cây ngoài ngữ pháp (file board có thể bị sửa tay). Web chưa vẽ đồ thị nhưng giữ nguyên object khi lưu.
 

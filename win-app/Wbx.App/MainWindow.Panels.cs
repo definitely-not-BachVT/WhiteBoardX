@@ -524,7 +524,7 @@ public sealed partial class MainWindow
             ("AI", false, new[] {
                 (L.T("typeFormula"), new[] { "T" }), (L.T("addText"), new[] { "X" }), (L.T("pasteCmd"), new[] { "Ctrl+V" }),
                 (L.T("recognize"), new[] { "R" }), (L.T("rAccept"), new[] { "Enter" }),
-                (L.T("rSolve"), new[] { "S" }), (L.T("rGraph"), new[] { "G" }),
+                (L.T("rSolve"), new[] { "S" }), (L.T("steps"), new[] { "Shift+S" }), (L.T("rGraph"), new[] { "G" }),
                 (L.T("rTable"), new[] { "B" }), (L.T("rSolid"), new[] { "K" }),
                 (L.T("rSolidTurn"), new[] { "← → ↑ ↓" }), (L.T("rResize"), new[] { "Shift+← →" }) }),
             (L.T("gSystem"), false, new[] {

@@ -179,7 +179,7 @@ Mọi hành động dùng được bằng **bàn phím + chuột**; stylus (khi 
 ## 8. AI trong app Windows
 
 - App gọi **một tiến trình Python cục bộ** (`tools/hwr_bench/service.py`) qua stdin/stdout, mỗi dòng một JSON; không cloud, không mở cổng mạng. Hợp đồng đầy đủ: [KE-HOACH-NHOM.md](KE-HOACH-NHOM.md) mục 3.
-- Lệnh: `recognize` (TexTeller, phím `R`), `solve` (`S`), `graph` (`G`), `table` (`B`). Ba lệnh sau dùng SymPy trong tiến trình con, dừng sau 5 s.
+- Lệnh: `recognize` (TexTeller, phím `R`), `solve` (`S`), `steps` (`Shift+S`), `graph` (`G`), `table` (`B`). Bốn lệnh sau dùng SymPy trong tiến trình con, dừng sau 5 s.
 - Phía C#: `WbxEngine/Ai/AiService.cs` giữ tiến trình chạy sẵn, khởi động lại khi nó chết. AI hỏng thì bảng vẽ vẫn dùng bình thường.
 - Kết quả lưu trong `objects` (`latex`, `graph2d`); khối 3D `geometry3d` không cần AI.
 - Bản web chưa có AI.

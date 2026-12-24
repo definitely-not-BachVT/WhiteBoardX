@@ -50,7 +50,7 @@ public static class LatexParser
         ["le"] = ("≤", Atom.Relation), ["leq"] = ("≤", Atom.Relation), ["ge"] = ("≥", Atom.Relation), ["geq"] = ("≥", Atom.Relation),
         ["leqslant"] = ("≤", Atom.Relation), ["geqslant"] = ("≥", Atom.Relation), ["lt"] = ("<", Atom.Relation), ["gt"] = (">", Atom.Relation),
         ["ne"] = ("≠", Atom.Relation), ["neq"] = ("≠", Atom.Relation), ["approx"] = ("≈", Atom.Relation), ["equiv"] = ("≡", Atom.Relation),
-        ["in"] = ("∈", Atom.Relation), ["subset"] = ("⊂", Atom.Relation), ["perp"] = ("⊥", Atom.Relation),
+        ["in"] = ("∈", Atom.Relation), ["notin"] = ("∉", Atom.Relation), ["subset"] = ("⊂", Atom.Relation), ["perp"] = ("⊥", Atom.Relation),
         ["parallel"] = ("∥", Atom.Relation), ["to"] = ("→", Atom.Relation), ["rightarrow"] = ("→", Atom.Relation),
         ["Rightarrow"] = ("⇒", Atom.Relation), ["Leftrightarrow"] = ("⇔", Atom.Relation), ["mid"] = ("∣", Atom.Relation),
         ["infty"] = ("∞", Atom.Ordinary), ["partial"] = ("∂", Atom.Ordinary), ["prime"] = ("′", Atom.Ordinary),
@@ -213,7 +213,8 @@ public static class LatexParser
                     _i += right.Length;
                     return new Fenced(left, body, Delimiter());
                 case "begin":
-                    if (RawGroup() != "cases") throw new Unsupported();
+                    var env = RawGroup(); // aligned, gathered: các dòng không có ngoặc (biến đổi nhiều dòng, lời giải từng bước)
+                    if (env is not ("cases" or "aligned" or "gathered")) throw new Unsupported();
                     _cases++;
                     var rows = new List<Node>();
                     while (true)
@@ -224,13 +225,14 @@ public static class LatexParser
                         _i += sep.Length;
                         if (sep.Name == "end")
                         {
-                            if (RawGroup() != "cases") throw new Unsupported();
+                            if (RawGroup() != env) throw new Unsupported();
                             break;
                         }
                         if (sep.Name != "\\") throw new Unsupported();
                     }
                     _cases--;
-                    return rows.Count == 0 ? throw new Unsupported() : new Fenced("{", new Lines(rows), "");
+                    if (rows.Count == 0) throw new Unsupported();
+                    return env == "cases" ? new Fenced("{", new Lines(rows), "") : new Lines(rows);
                 case "mathbb": // tập số, vd \mathbb{R} trong kết quả giải
                     var set = RawGroup() switch
                     {

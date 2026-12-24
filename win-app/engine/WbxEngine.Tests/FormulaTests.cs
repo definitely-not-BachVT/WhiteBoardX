@@ -36,6 +36,9 @@ public class FormulaTests
     [InlineData(@"x = \frac{2}{3} \approx 0,6667")]
     [InlineData(@"y \in \left\{- \frac{7 \sqrt{3}}{3}; \frac{7 \sqrt{3}}{3}\right\}")]
     [InlineData(@"x \in \mathbb{R}")]
+    [InlineData(@"\begin{aligned}D: \; x \neq 1\\ \Rightarrow x^{2} - 1 = 2 x - 2\\ \Delta = \left(-2\right)^{2} - 4 \cdot 1 \cdot 1 = 0\\ x_{1} = x_{2} = \frac{2}{2 \cdot 1} = 1\\ x = 1 \notin D\\ \Rightarrow x \in \emptyset\end{aligned}")]
+    [InlineData(@"\left\{\begin{aligned} & 8x+y=75\end{aligned}\right.")]
+    [InlineData(@"\begin{gathered}a=b\\ c=d\end{gathered}")]
     [InlineData(@"x \in \left\{0\right\} \cup \left[3; +\infty\right) \cup \left(-\infty; - \frac{3}{2}\right]")]
     [InlineData(@"x \leqslant 1 \lt 2 \geqslant 0 \gt -1")]
     [InlineData(@"x \neq 0, \; x \neq 1")]
@@ -60,7 +63,7 @@ public class FormulaTests
 
     [Theory]
     [InlineData(@"\begin{matrix}a\\ b\end{matrix}")]
-    [InlineData(@"\left\{\begin{aligned} & 8x+y=75\end{aligned}\right.")]
+    [InlineData(@"\begin{aligned}x=1\end{cases}")]
     [InlineData(@"\begin{cases}x=1\\ y=2")]
     [InlineData(@"\begin{cases}x=1 & y & z\end{cases}")]
     [InlineData(@"\begin{cases}\frac{x & y}{2}\end{cases}")]

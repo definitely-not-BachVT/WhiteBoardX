@@ -199,3 +199,10 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 77 | S với `x²−3x+2>0`, `(x−1)/(x−2) ≥ 0`, `√x < 3`, `log` cơ số 1/2, có và không kèm khoảng | Đạt phần tính (tự động 24/12, hơn 600 đề ngẫu nhiên đối chiếu bằng cách tính khác; vẽ, hoàn tác và báo lỗi thử trên bản sao app) |
 | 78 | Viết tay 10 bất phương trình có `<`, `>`, `≤`, `≥` rồi nhận diện (R) và bấm S | **Chưa thử, cần bút thật** |
 | 79 | Dán (Ctrl+V) `2x − 1 ≤ 5` chép từ Word | **Chưa thử với clipboard thật** |
+
+## W. Lời giải từng bước
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 80 | Shift+S hoặc nút "Lời giải" với phương trình bậc nhất, bậc hai, tích, phân thức có nghiệm bị loại, bất phương trình; bấm S để về đáp án; Ctrl+Z; đậy đáp án (D) | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026): 6 đề, đẩy nét bên dưới xuống, Ctrl+Z và làm lại, đậy và mở đáp án, cửa sổ 800 px. Gọi thẳng lệnh, chưa bấm phím Shift+S thật |
+| 81 | Cỡ chữ, khoảng cách dòng khi chiếu lên máy chiếu; cách viết có đúng ý người dạy không | **Chưa thử** |

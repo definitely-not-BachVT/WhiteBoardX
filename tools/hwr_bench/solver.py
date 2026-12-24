@@ -1,6 +1,7 @@
 """Tính biểu thức LaTeX bằng SymPy (lệnh "solve" và "graph" của service.py). Chạy trực tiếp file này để tự kiểm tra.
 
 solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: unsupported, undefined, too_large.
+steps(latex)  -> {"result": lời giải nhiều dòng trong môi trường aligned}, dòng cuối là đáp án của solve().
 graph(latex)  -> các đường cần vẽ dạng cây JSON (app tự tính khi kéo tham số), tham số, giao điểm của hệ.
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
@@ -427,6 +428,17 @@ def _read(latex, builder, funcs=False):
     return [None if node is None else _real(builder.build(node)) for node in tree]
 
 
+def _sides(latex, builder, funcs=False):
+    """(giá trị từng vế, dấu so sánh); dấu là None với phương trình và biểu thức."""
+    parts = INEQUALITY.split(latex)
+    if len(parts) > 3:
+        raise _Fail("unsupported", "only one inequality sign")
+    sides = [_read(part, builder, funcs) for part in parts[::2]]
+    if len(parts) == 3 and any(len(side) != 1 for side in sides):
+        raise _Fail("unsupported", "an equality inside an inequality")
+    return [value for side in sides for value in side], relation(parts[1]) if len(parts) == 3 else None
+
+
 def _solve(latex):
     if len(latex) > MAX_INPUT:
         raise _Fail("unsupported", "too long")
@@ -439,25 +451,14 @@ def _solve(latex):
     bare, span, opens = _take_span(fix(latex))
     if span:
         latex = bare
-    parts = INEQUALITY.split(latex)
-    if len(parts) > 3:
-        raise _Fail("unsupported", "only one inequality sign")
-    sign = relation(parts[1]) if len(parts) == 3 else None
-
-    def read(builder, funcs=False):
-        sides = [_read(part, builder, funcs) for part in parts[::2]]
-        if sign and any(len(side) != 1 for side in sides):
-            raise _Fail("unsupported", "an equality inside an inequality")
-        return [value for side in sides for value in side]
-
     builder, functions = _Builder(), False
     try:
-        sides = read(builder)
+        sides, sign = _sides(latex, builder)
     except _Fail as error:
         if error.code != "unsupported":
             raise
         builder, functions = _Builder(), True  # có thể là sin, ln, π…
-        sides = read(builder, funcs=True)
+        sides, sign = _sides(latex, builder, funcs=True)
     sides = [side for side in sides if side is not None]
     if any(side.has(sp.Abs) for side in sides) and functions:
         raise _Fail("unsupported", "absolute values")
@@ -602,6 +603,172 @@ def _intervals(name, found, decimal):
         rf"\left\{{{text(a)}\right\}}" if a == b else
         rf"\left{'[' if from_closed else '('}{text(a)}; {text(b)}\right{']' if to_closed else ')'}"
         for a, b, from_closed, to_closed in found))
+
+
+MAX_STEPS = 1900  # ký tự; app chỉ dựng chuỗi tới 2000 (LatexParser)
+_SIGNS = {None: "=", ">": ">", "<": "<", ">=": r"\geq", "<=": r"\leq"}
+_FLIP = {None: None, ">": "<", "<": ">", ">=": "<=", "<=": ">="}
+
+
+class _Steps:
+    """Lời giải theo mẫu SGK cho phương trình, bất phương trình đa thức hệ số hữu tỉ. Chỉ gồm ký hiệu toán, không có câu chữ."""
+
+    def __init__(self, x, decimal):
+        self.x, self.decimal = x, decimal
+        self.lines = []  # (có phải phép biến đổi cả đề không, LaTeX)
+
+    def number(self, value):
+        return _item(value, self.decimal)
+
+    def factor(self, value):
+        """Số đứng trong một tích: số âm phải có ngoặc."""
+        return self.number(value) if value >= 0 else rf"\left({self.number(value)}\right)"
+
+    def polynomial(self, value):
+        out = ""
+        for (k,), c in sp.Poly(value, self.x).terms():
+            power = "" if k == 0 else f"{self.x}" if k == 1 else f"{self.x}^{{{k}}}"
+            size = self.number(abs(c)) if k == 0 or abs(c) != 1 else ""
+            out += (" - " if c < 0 else " + ") if out else "-" if c < 0 else ""
+            out += f"{size} {power}".strip()
+        return out
+
+    def relation(self, left, sign, right):
+        self.lines.append((True, f"{left} {_SIGNS[sign]} {right}"))
+
+    def note(self, text):
+        self.lines.append((False, text))
+
+    def solve(self, left, right, sign, product):
+        """Ghi các bước; trả nghiệm của phương trình (nghiệm của tam thức nếu là bất phương trình), None nếu mọi x."""
+        x = self.x
+        if product:
+            return self.product([f.as_base_exp() for f in sp.Mul.make_args(left) if f.has(x)], shown=True)
+        if not self.decimal:  # quy đồng mẫu là số: (x + 1)/2 = x/3 thành 3x + 3 = 2x
+            scale = math.lcm(*[int(c.q) for side in (left, right) for c in sp.Poly(side, x).coeffs()])
+            left, right = sp.expand(left * scale), sp.expand(right * scale)
+        difference = sp.Poly(left - right, x)
+        if left != 0 and right != 0 or difference.degree() > 1:
+            self.relation(self.polynomial(left), sign, self.polynomial(right))
+        if difference.degree() <= 1:
+            a, c = difference.coeff_monomial(x), -difference.coeff_monomial(1)
+            self.relation(self.polynomial(a * x) if a else f"0 {x}", sign, self.number(c))
+            if a == 0:
+                return None if c == 0 else []
+            self.relation(f"{x}", sign if a > 0 else _FLIP[sign], self.number(c / a))
+            return [c / a]
+        # Đưa về hệ số nguyên, nguyên tố cùng nhau, hệ số bậc cao nhất dương.
+        poly = difference.clear_denoms(convert=True)[1].primitive()[1]
+        if poly.LC() < 0:
+            poly, sign = -poly, _FLIP[sign]
+        a, b, c = (sp.Integer(poly.coeff_monomial(x**k)) for k in (2, 1, 0))
+        if poly.degree() == 2 and sign is None and b == 0:
+            square = -c / a
+            self.relation(f"{x}^{{2}}", None, self.number(square) + (" < 0" if square < 0 else ""))
+            return [] if square < 0 else [-sp.sqrt(square), sp.sqrt(square)]
+        self.relation(self.polynomial(poly.as_expr()), sign, "0")
+        if poly.degree() > 2 or sign is None and poly.coeff_monomial(1) == 0:
+            if sign:
+                raise _Fail("unsupported", "steps for this inequality")
+            return self.product([(f.as_expr(), k) for f, k in poly.factor_list()[1]])
+        return self.quadratic(a, b, c, sign)
+
+    def quadratic(self, a, b, c, sign):
+        d = b**2 - 4 * a * c
+        self.note(rf"\Delta = {self.factor(b)}^{{2}} - 4 \cdot {self.factor(a)} \cdot {self.factor(c)} = {d}"
+                  + (" > 0" if d > 0 else " < 0" if d < 0 else "") + (rf", \; a = {a} > 0" if sign and d <= 0 else ""))
+        if d < 0:
+            return []
+        if d == 0:
+            root = -b / (2 * a)
+            self.note(rf"{self.x}_{{1}} = {self.x}_{{2}} = \frac{{{-b}}}{{2 \cdot {a}}} = {self.number(root)}")
+            return [root]
+        roots = [sp.expand((-b + s * sp.sqrt(d)) / (2 * a)) for s in (-1, 1)]
+        for i, (mark, root) in enumerate(zip("-+", roots), 1):
+            self.note(rf"{self.x}_{{{i}}} = \frac{{{f"{-b} {mark} " if b else mark.strip("+")}\sqrt{{{d}}}}}{{2 \cdot {a}}} = {self.number(root)}")
+        return roots
+
+    def product(self, factors, shown=False):
+        """Tích bằng 0: từng thừa số bằng 0. shown: đề đã viết sẵn dạng tích này."""
+        parts = []
+        for base, power in factors:
+            pieces = [(base, power)] if sp.degree(base, self.x) <= 2 else [(f.as_expr(), k * power) for f, k in sp.Poly(base, self.x).factor_list()[1]]
+            if any(sp.degree(f, self.x) > 2 for f, _ in pieces):
+                raise _Fail("unsupported", "steps for a factor of degree 3 or more")
+            shown &= len(pieces) == 1
+            parts += pieces
+        found = {f: _polynomial_roots(f, self.x) for f, _ in parts}
+        parts.sort(key=lambda p: (sp.degree(p[0], self.x), sp.N(found[p[0]][0]) if found[p[0]] else 0))
+        def text(f, k):
+            body = f"{self.x}" if f == self.x else rf"\left({self.polynomial(f)}\right)" if len(parts) > 1 or k > 1 else self.polynomial(f)
+            return body + (f"^{{{k}}}" if k > 1 else "")
+        if not shown:
+            self.relation(" ".join(text(f, k) for f, k in parts), None, "0")
+        roots = []
+        for f, _ in parts:
+            line, answer = f"{self.polynomial(f)} = 0", _solutions(f"{self.x}", found[f], self.decimal)
+            self.note(line if answer == line else rf"{line} \Leftrightarrow {answer}")
+            roots += [r for r in found[f] if r not in roots]
+        return roots
+
+
+def _bare(latex):
+    """Để nhận ra dòng trùng nhau dù khác cách viết."""
+    latex = INEQUALITY.sub(lambda m: relation(m[1]), latex)
+    return re.sub(r"\\(?:left|right|cdot|[\[\],;:! ])(?![a-zA-Z])|[\s{}$]", "", latex)
+
+
+def _steps(latex):
+    answer = _solve(latex)
+    latex = fix(latex)
+    if _SYSTEM.fullmatch(latex) or _take_span(latex)[1]:
+        raise _Fail("unsupported", "steps for a system or an interval")
+    builder = _Builder()
+    sides, sign = _sides(latex, builder)
+    if len(sides) != 2 or None in sides or len(builder.names) != 1 or builder.radicands:
+        raise _Fail("unsupported", "steps for this form")
+    left, right = sides
+    name = next(iter(builder.names))
+    x = sp.Symbol(name, real=True)
+    steps, excluded = _Steps(x, builder.decimal), []
+    if builder.denominators:
+        if sign:
+            raise _Fail("unsupported", "steps for an inequality with a variable denominator")
+        common = sp.Integer(1)
+        for d in (*builder.denominators, *(sp.fraction(sp.together(side))[1] for side in sides)):
+            if not d.is_polynomial(x):
+                raise _Fail("unsupported", "steps for nested fractions")
+            common = sp.lcm(common, d)
+        excluded = _polynomial_roots(common, x) or []
+        if excluded:
+            steps.note(r"D: \; " + r", \; ".join(rf"{name} \neq {steps.number(v)}" for v in excluded))
+        left, right = (sp.cancel(side * common) for side in sides)
+    for side in (left, right):
+        if not side.is_polynomial(x) or not (sp.Poly(side, x).domain.is_ZZ or sp.Poly(side, x).domain.is_QQ):
+            raise _Fail("unsupported", "steps need rational coefficients")
+    factors = [f.as_base_exp() for f in sp.Mul.make_args(left) if f.has(x)]
+    product = sign is None and not excluded and right == 0 and (len(factors) > 1 or any(k > 1 and f != x for f, k in factors))
+    roots = steps.solve(left if product else sp.expand(left), sp.expand(right), sign, product)
+    for root in roots or []:
+        if any(_is_zero(sp.N(root - bad, 50)) for bad in excluded):
+            steps.note(rf"{name} = {steps.number(root)} \notin D")
+
+    out, last, first = [], _bare(latex), True
+    for whole, text in steps.lines:
+        if whole:
+            if _bare(text) == last:
+                continue
+            last = _bare(text)
+            text = (r"\Rightarrow " if first and excluded else r"\Leftrightarrow ") + text
+            first = False
+        out.append((whole, text))
+    if steps.lines and re.fullmatch(re.escape(_bare(steps.lines[-1][1])) + r"((=|\\approx).*)?", _bare(answer)) and out:
+        out.pop()  # dòng "x = 2/3" trùng đáp án "x = 2/3 ≈ 0,6667"
+    out.append((True, (r"\Rightarrow " if excluded or out and not out[-1][0] else r"\Leftrightarrow ") + answer))
+    text = r"\begin{aligned}" + r"\\ ".join(line for _, line in out) + r"\end{aligned}"
+    if len(text) > MAX_STEPS:
+        raise _Fail("too_large", "long solution")
+    return text
 
 
 def _roots_in_domain(F, constraints, x, span):
@@ -980,6 +1147,10 @@ def graph(latex):
 
 def solve(latex):
     return _guarded(lambda text: {"result": _solve(text)}, latex)
+
+
+def steps(latex):
+    return _guarded(lambda text: {"result": _steps(text)}, latex)
 
 
 MAX_TABLE_DEGREE = 8  # bậc tử/mẫu của y và y'
@@ -1553,7 +1724,7 @@ def _worker_main(conn):
         except (EOFError, OSError):  # tiến trình cha đã thoát
             return
         try:
-            body = {"graph": graph, "table": table}.get(op, solve)(latex)
+            body = {"graph": graph, "table": table, "steps": steps}.get(op, solve)(latex)
         except Exception as e:
             body = {"error": ("internal", f"{type(e).__name__}: {e}")}
         conn.send(body)
@@ -2006,7 +2177,46 @@ def _graph_check():
         assert got.get("error", ("",))[0] == code, (latex, got, code)
 
 
+STEPS = [  # (đầu vào, các dòng)
+    ("5-2x=3x+1", [r"\Leftrightarrow -2 x + 5 = 3 x + 1", r"\Leftrightarrow -5 x = -4", r"\Leftrightarrow x = \frac{4}{5} = 0,8"]),
+    (r"\frac{x+1}{2}=\frac{x}{3}", [r"\Leftrightarrow 3 x + 3 = 2 x", r"\Leftrightarrow x = -3"]),
+    ("0,5x+1=2,5", [r"\Leftrightarrow 0,5 x = 1,5", r"\Leftrightarrow x = 3"]),
+    ("x+1=x+2", [r"\Leftrightarrow 0 x = 1", r"\Leftrightarrow x \in \emptyset"]),
+    ("2x^2=3x-1", [r"\Leftrightarrow 2 x^{2} - 3 x + 1 = 0", r"\Delta = \left(-3\right)^{2} - 4 \cdot 2 \cdot 1 = 1 > 0",
+                   r"x_{1} = \frac{3 - \sqrt{1}}{2 \cdot 2} = \frac{1}{2}", r"x_{2} = \frac{3 + \sqrt{1}}{2 \cdot 2} = 1",
+                   r"\Rightarrow x \in \left\{\frac{1}{2}; 1\right\}"]),
+    ("x^2+16=0", [r"\Leftrightarrow x^{2} = -16 < 0", r"\Leftrightarrow x \in \emptyset"]),
+    ("x^2-3x=0", [r"\Leftrightarrow x \left(x - 3\right) = 0", "x = 0", r"x - 3 = 0 \Leftrightarrow x = 3", r"\Rightarrow x \in \left\{0; 3\right\}"]),
+    ("(2x-4)(x^2+1)=0", [r"2 x - 4 = 0 \Leftrightarrow x = 2", r"x^{2} + 1 = 0 \Leftrightarrow x \in \emptyset", r"\Rightarrow x = 2"]),
+    (r"\frac{x^2-1}{x-1}=2", [r"D: \; x \neq 1", r"\Rightarrow x^{2} - 1 = 2 x - 2", r"\Leftrightarrow x^{2} - 2 x + 1 = 0",
+                              r"\Delta = \left(-2\right)^{2} - 4 \cdot 1 \cdot 1 = 0", r"x_{1} = x_{2} = \frac{2}{2 \cdot 1} = 1",
+                              r"x = 1 \notin D", r"\Rightarrow x \in \emptyset"]),  # nghiệm ngoại lai
+    (r"-2x\ge 3", [r"\Leftrightarrow x \leq - \frac{3}{2}", r"\Leftrightarrow x \in \left(-\infty; - \frac{3}{2}\right]"]),  # đổi chiều
+    ("x^2+x+1>0", [r"\Delta = 1^{2} - 4 \cdot 1 \cdot 1 = -3 < 0, \; a = 1 > 0", r"\Rightarrow x \in \mathbb{R}"]),
+]
+STEP_ERRORS = [("x^3-3x+1=0", "unsupported"), (r"\sqrt{x}=3", "unsupported"), (r"\frac{1}{x}>1", "unsupported"), ("2^x=8", "unsupported"),
+               ("1+1=", "unsupported"), ("x+2", "unsupported"), (r"\sqrt{2}x=1", "unsupported"), ("x^2=4, x\\in[0;5]", "unsupported"),
+               (r"\begin{cases}x=1\\ y=2\end{cases}", "unsupported"), ("x^3>x", "unsupported"), (r"\frac{x}{x-x}=1", "undefined")]
+
+
+def _step_lines(latex):
+    return steps(latex)["result"].removeprefix(r"\begin{aligned}").removesuffix(r"\end{aligned}").split(r"\\ ")
+
+
+def _steps_check():
+    for latex, want in STEPS:
+        assert _step_lines(latex) == want, (latex, _step_lines(latex), want)
+    for latex, code in STEP_ERRORS:
+        assert steps(latex).get("error", ("",))[0] == code, (latex, steps(latex))
+    # Mỗi dòng "⇔ …" là một đề có cùng đáp án với đề gốc.
+    for latex in ("2(x-1)=3(x+2)", "x^2-3x+2=0", "(x-1)^2=4", "x^4-5x^2+4=0", "-x^2+4\\ge 0", "x^2>x", "3>x"):
+        for line in _step_lines(latex)[:-1]:
+            if line.startswith(r"\Leftrightarrow "):
+                assert solve(line.removeprefix(r"\Leftrightarrow ")) == solve(latex), (latex, line)
+
+
 def _self_check():
+    _steps_check()
     _graph_check()
     _table_check()
     prefix_only = {r"9^{999}", r"\begin{cases}x^3-x-10^{29}=0\\ y=10^{9}x^3\end{cases}"}
@@ -2028,7 +2238,7 @@ def _self_check():
     finally:
         worker.close()
     print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1 + len(PIECEWISE) + len(GRAPH_SPANS)} graph, "
-          f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, worker OK")
+          f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, {len(STEPS)} steps, {len(STEP_ERRORS)} steps error, worker OK")
 
 
 if __name__ == "__main__":
