@@ -682,6 +682,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuHeader("AI"));
         p.Children.Add(MenuItem(Ico.Recognize, L.T("recognize"), "R", Tok.Ink, ToggleRecognize));
         p.Children.Add(MenuItem(Ico.Solve, L.T("solve"), "S", Tok.Ink, SolveSelected));
+        p.Children.Add(MenuItem(Ico.Solve, L.T("steps"), "Shift+S", Tok.Ink, StepsSelected));
         p.Children.Add(MenuItem(Ico.Graph, L.T("graph"), "G", Tok.Ink, GraphSelected));
         p.Children.Add(MenuItem(Ico.Table, L.T("table"), "B", Tok.Ink, TableSelected));
         p.Children.Add(MenuItem(Ico.Solid3D, L.T("solid"), "K", Tok.Ink, () => OpenSolidMenu(animate: true)));

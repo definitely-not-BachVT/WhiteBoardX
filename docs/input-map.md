@@ -68,6 +68,7 @@
 | :--------------------------- | :------ | :-------------- |
 | Nhận diện công thức (region) | `R`     | có: kéo khung quanh chữ viết tay; `Enter` nhận gợi ý, `Esc` bỏ; chạm một cách đọc khác dưới nút Chấp nhận để đổi |
 | Giải công thức đang chọn     | `S`     | có (tính, rút gọn, phương trình một ẩn cả mũ, logarit, lượng giác, bất phương trình một ẩn, hệ phương trình); kết quả hiện dưới công thức. Thêm `, x \in [0; 2\pi]` để chỉ lấy nghiệm trong khoảng |
+| Lời giải từng bước           | `Shift+S` | có (phương trình bậc nhất, bậc hai, tích, phân thức; bất phương trình bậc nhất, bậc hai); thay chỗ đáp án dưới công thức, bấm `S` để về đáp án ngắn |
 | Vẽ đồ thị công thức đang chọn | `G`     | có (y = f(x), hàm từng khúc, hệ x, y; tham số như m, n: thanh kéo hoặc điền số, Enter để nhận, Esc để bỏ; hệ hai phương trình có tham số thì giao điểm chạy theo); thêm `, x \in [0; 2]` để chỉ vẽ trên khoảng đó. Thanh nổi của đồ thị: Thêm hàm (tối đa 4 hàm), Tiếp tuyến tại x₀, Tô miền và diện tích, Bỏ phần thêm |
 | Bảng biến thiên công thức đang chọn | `B` | có (đa thức, phân thức, căn, mũ, logarit, lượng giác theo x). Chọn khoảng: thêm `, x \in [0; \pi]` vào công thức; lượng giác mặc định `[0; 2π]`; `Ctrl+B` vẫn là danh sách board |
 | Chèn khối 3D (preset)        | `K`     | có (menu khối có sẵn); khối đang chọn: `← → ↑ ↓` xoay 15°, kéo tay nắm xanh để xoay tự do |

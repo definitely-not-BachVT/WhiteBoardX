@@ -26,6 +26,7 @@ WhiteBoardX giữ thao tác viết bảng quen thuộc và đặt công cụ to�
 | **Nội dung trên bảng** | Hộp chữ, công thức gõ bằng LaTeX, ảnh dán hoặc kéo thả, nhập đề PDF để viết đè lên, dán đề bài từ ứng dụng khác |
 | **Nhận diện công thức** (`R`) | Khoanh chữ viết tay để đổi thành công thức; xem trước và sửa được trước khi nhận |
 | **Giải toán** (`S`) | Tính và rút gọn biểu thức, giải phương trình một ẩn (đa thức, căn, mũ, logarit, lượng giác) trên tập số thực hoặc một khoảng tự chọn, giải bất phương trình một ẩn, giải hệ 2–4 phương trình đa thức |
+| **Lời giải từng bước** (`Shift+S`) | Trình bày các bước cho phương trình bậc nhất, bậc hai, tích, phân thức và bất phương trình bậc nhất, bậc hai |
 | **Đồ thị** (`G`) | Hàm có tham số kéo được, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, tô miền và diện tích |
 | **Bảng biến thiên** (`B`) | Bảng kiểu sách giáo khoa cho hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên cả tập xác định hoặc một khoảng tự chọn |
 | **Hình không gian** (`K`) | Chóp, tứ diện, lăng trụ, hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm và đoạn trên khối đa diện, dựng thiết diện qua ba điểm |

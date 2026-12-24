@@ -8,6 +8,9 @@
        tối đa 2 cách đọc khác của ảnh nhận diện gần nhất, chắc nhất trước; có thể rỗng
   {"v":1,"id":"r3","op":"solve","latex":"x+2=5"}
     -> {"v":1,"id":"r3","ok":true,"result":"x = 3","ms":40}
+  {"v":1,"id":"s1","op":"steps","latex":"2x+1=5"}
+    -> {"v":1,"id":"s1","ok":true,"result":"\\begin{aligned}\\Leftrightarrow 2 x = 4\\\\ \\Leftrightarrow x = 2\\end{aligned}","ms":40}
+       lời giải từng bước, dòng cuối là đáp án của solve
   {"v":1,"id":"r4","op":"graph","latex":"y=ax^2"}
     -> {"v":1,"id":"r4","ok":true,"curves":[{"row":0,"y":<cây>}],"params":["a"],"points":[],"ms":30}
        cây: {"n":số} | {"p":tử,"q":mẫu} | {"v":tên} | {"op":add|mul|pow|sin|cos|tan|cot|exp|ln|abs,"args":[...]};
@@ -20,7 +23,7 @@
        điểm hàm không xác định có "d":"||" và "left", "right" (giới hạn, chỉ ở phía hàm xác định);
        signs: dấu y' trên từng khoảng giữa hai cột, "/" là khoảng hàm không xác định; thêm ", x \\in [a; b]" để chọn khoảng
   Lỗi: {"v":1,"id":...,"ok":false,"error":{"code":"...","message":"..."}}
-       code: bad_request, not_found, internal; riêng solve/graph/table thêm unsupported, undefined, too_large, timeout
+       code: bad_request, not_found, internal; riêng solve/steps/graph/table thêm unsupported, undefined, too_large, timeout
 Model nạp một lần lúc khởi động; dòng đầu tiên in ra là {"v":1,"ready":true,"ms":...}.
 """
 import json
@@ -46,7 +49,7 @@ def handle(req, model, solver):
     op = req.get("op")
     if op == "ping":
         return {}
-    if op in ("solve", "graph", "table"):
+    if op in ("solve", "steps", "graph", "table"):
         latex = req.get("latex")
         if not isinstance(latex, str):
             return {"error": ("bad_request", "latex must be a string")}

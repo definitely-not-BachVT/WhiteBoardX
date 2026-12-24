@@ -764,7 +764,7 @@ public sealed partial class MainWindow : Window
             case VirtualKey.Delete when (_pick is not null || _selectedId is not null) && _sidebar.Visibility != Visibility.Visible:
                 DeleteSelected();
                 break;
-            case VirtualKey.S when !ctrl: SolveSelected(); break;
+            case VirtualKey.S when !ctrl: if (shift) StepsSelected(); else SolveSelected(); break;
             case VirtualKey.G when !ctrl: GraphSelected(); break;
             case VirtualKey.B when !ctrl: TableSelected(); break;
             case VirtualKey.K when !ctrl: OpenSolidMenu(); break;

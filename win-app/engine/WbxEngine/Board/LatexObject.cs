@@ -101,7 +101,7 @@ public static class LatexObject
     public static Rect2? ResultArea(LatexProps p)
     {
         if (p.Result is null || !(p.ResultWidth > 0) || !(p.ResultHeight > 0)) return null;
-        double top = p.Y + p.Height + 0.15 * p.ResultHeight;
+        double top = p.Y + p.Height + Math.Min(0.15 * p.ResultHeight, 0.3 * p.Height); // lời giải nhiều dòng vẫn sát đề
         return new Rect2(p.X, top, p.X + p.ResultWidth, top + p.ResultHeight);
     }
 

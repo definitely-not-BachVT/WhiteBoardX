@@ -503,6 +503,7 @@ public sealed partial class MainWindow
             {
                 var row = Row(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
+                    CardButton(L.T("stepsBtn"), StepsSelected, tip: L.T("steps") + " · Shift+S"),
                     CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
                     CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),

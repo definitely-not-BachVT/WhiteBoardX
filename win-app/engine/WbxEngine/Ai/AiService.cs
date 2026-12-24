@@ -111,6 +111,10 @@ public sealed class AiService : IDisposable
     public Task<AiReply> SolveAsync(string latex, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "solve", ["latex"] = latex }, RequestTimeout, ct);
 
+    /// <summary>Lời giải từng bước; <see cref="AiReply.Result"/> là nhiều dòng trong môi trường aligned.</summary>
+    public Task<AiReply> StepsAsync(string latex, CancellationToken ct = default) =>
+        SendAsync(new JsonObject { ["op"] = "steps", ["latex"] = latex }, RequestTimeout, ct);
+
     public Task<AiReply> GraphAsync(string latex, CancellationToken ct = default) =>
         SendAsync(new JsonObject { ["op"] = "graph", ["latex"] = latex }, RequestTimeout, ct);
 
