@@ -612,7 +612,7 @@ _FLIP = {None: None, ">": "<", "<": ">", ">=": "<=", "<=": ">="}
 
 
 class _Steps:
-    """Lời giải theo mẫu SGK cho phương trình, bất phương trình đa thức hệ số hữu tỉ. Chỉ gồm ký hiệu toán, không có câu chữ."""
+    """Lời giải theo mẫu SGK cho phương trình, bất phương trình đa thức, phân thức hệ số hữu tỉ. Chỉ gồm ký hiệu toán, không có câu chữ."""
 
     def __init__(self, x, decimal):
         self.x, self.decimal = x, decimal
@@ -669,8 +669,6 @@ class _Steps:
             return [] if square < 0 else [-sp.sqrt(square), sp.sqrt(square)]
         self.relation(self.polynomial(poly.as_expr()), sign, "0")
         if poly.degree() > 2 or sign is None and poly.coeff_monomial(1) == 0:
-            if sign:
-                raise _Fail("unsupported", "steps for this inequality")
             return self.product([(f.as_expr(), k) for f, k in poly.factor_list()[1]])
         return self.quadratic(a, b, c, sign)
 
@@ -712,6 +710,19 @@ class _Steps:
             roots += [r for r in found[f] if r not in roots]
         return roots
 
+    def signs(self, whole, sign, scale, above, below, split):
+        """Bất phương trình tích, phân thức: đưa về so với 0 (không nhân chéo), tách nhân tử rồi tìm nghiệm từng nhân tử."""
+        def text(factors, scale=1):
+            alone = len(factors) == 1 and factors[0][1] == 1 and scale == 1
+            body = " ".join((f"{self.x}" if f == self.x else self.polynomial(f) if alone else rf"\left({self.polynomial(f)}\right)")
+                            + (f"^{{{k}}}" if k > 1 else "") for f, k in sorted(factors, key=lambda p: p[0] != self.x))
+            return body if body and scale == 1 else f"-{body}" if body and scale == -1 else f"{self.number(scale)} {body}".strip()
+        self.relation(whole, sign, "0")
+        if split:
+            self.relation(rf"\frac{{{text(above, scale)}}}{{{text(below)}}}" if below else text(above, scale), sign, "0")
+        self.product(above, shown=True)
+        self.product(below, shown=True)
+
 
 def _bare(latex):
     """Để nhận ra dòng trùng nhau dù khác cách viết."""
@@ -733,8 +744,6 @@ def _steps(latex):
     x = sp.Symbol(name, real=True)
     steps, excluded = _Steps(x, builder.decimal), []
     if builder.denominators:
-        if sign:
-            raise _Fail("unsupported", "steps for an inequality with a variable denominator")
         common = sp.Integer(1)
         for d in (*builder.denominators, *(sp.fraction(sp.together(side))[1] for side in sides)):
             if not d.is_polynomial(x):
@@ -743,13 +752,24 @@ def _steps(latex):
         excluded = _polynomial_roots(common, x) or []
         if excluded:
             steps.note(r"D: \; " + r", \; ".join(rf"{name} \neq {steps.number(v)}" for v in excluded))
-        left, right = (sp.cancel(side * common) for side in sides)
-    for side in (left, right):
+        if not sign:
+            left, right = (sp.cancel(side * common) for side in sides)
+
+    def written_product(side):
+        factors = [f.as_base_exp() for f in sp.Mul.make_args(side) if f.has(x)]
+        return len(factors) > 1 or any(k > 1 and f != x for f, k in factors)
+
+    by_signs = sign and (builder.denominators or right == 0 and written_product(left) or left == 0 and written_product(right)
+                         or (left - right).is_polynomial(x) and sp.degree(left - right, x) > 2)
+    for side in () if by_signs else (left, right):  # _sign_table tự kiểm hệ số
         if not side.is_polynomial(x) or not (sp.Poly(side, x).domain.is_ZZ or sp.Poly(side, x).domain.is_QQ):
             raise _Fail("unsupported", "steps need rational coefficients")
-    factors = [f.as_base_exp() for f in sp.Mul.make_args(left) if f.has(x)]
-    product = sign is None and not excluded and right == 0 and (len(factors) > 1 or any(k > 1 and f != x for f, k in factors))
-    roots = steps.solve(left if product else sp.expand(left), sp.expand(right), sign, product)
+    if by_signs:
+        steps.signs(*_sign_table(latex, answer)[1])
+        roots = []
+    else:
+        product = sign is None and not excluded and right == 0 and written_product(left)
+        roots = steps.solve(left if product else sp.expand(left), sp.expand(right), sign, product)
     for root in roots or []:
         if any(_is_zero(sp.N(root - bad, 50)) for bad in excluded):
             steps.note(rf"{name} = {steps.number(root)} \notin D")
@@ -760,7 +780,7 @@ def _steps(latex):
             if _bare(text) == last:
                 continue
             last = _bare(text)
-            text = (r"\Rightarrow " if first and excluded else r"\Leftrightarrow ") + text
+            text = (r"\Rightarrow " if first and excluded and not sign else r"\Leftrightarrow ") + text
             first = False
         out.append((whole, text))
     if steps.lines and re.fullmatch(re.escape(_bare(steps.lines[-1][1])) + r"((=|\\approx).*)?", _bare(answer)) and out:
@@ -1593,7 +1613,7 @@ def _table(latex):
     if INEQUALITY.search(latex):
         if given:
             raise _Fail("unsupported", "a sign table on an interval")
-        return _sign_table(latex)
+        return _sign_table(latex)[0]
     builder = _Builder()
     x, y, e = (sp.Symbol(name, real=True) for name in "xye")
     sides = [s.subs(e, sp.E) for s in _read(_FUNCTION_OF_X.sub("y=", latex, count=1), builder, funcs=True) if s is not None]
@@ -1694,9 +1714,12 @@ def _table(latex):
     return {"derivative": _latex(derivative), "columns": columns, "signs": signs}
 
 
-def _sign_table(latex):
-    """Bảng xét dấu: mỗi nhân tử một hàng, hàng cuối là cả biểu thức (vế trái − vế phải, hoặc vế khác 0 giữ như đã viết)."""
-    answer = _solve(latex)
+def _sign_table(latex, answer=None):
+    """Bảng xét dấu: mỗi nhân tử một hàng, hàng cuối là cả biểu thức (vế trái − vế phải, hoặc vế khác 0 giữ như đã viết).
+
+    Trả (bảng, phần cho lời giải từng bước: (biểu thức, dấu so với 0, hệ số, nhân tử tử, nhân tử mẫu, có phải tách nhân tử không)).
+    answer: đáp án của _solve() nếu đã tính."""
+    answer = answer or _solve(latex)
     builder = _Builder()
     sides, sign = _sides(latex, builder)
     if len(sides) != 2 or None in sides or len(builder.names) != 1 or builder.radicands:
@@ -1715,6 +1738,7 @@ def _sign_table(latex):
         F = sides[0] - sides[1]
     if whole:
         top, bottom = sp.fraction(sp.together(F))
+        split = (top, bottom) != sp.fraction(F)  # đề chưa ở dạng tích, thương
     else:  # quy đồng theo mẫu chung nhỏ nhất
         bottom = sp.Integer(1)
         for d in builder.denominators:
@@ -1723,9 +1747,11 @@ def _sign_table(latex):
         top = sp.expand(sp.cancel(F * bottom))
         if not top.is_polynomial(x):
             raise _Fail("unsupported", "sign table for this form")
+        split = False
 
     def factors(side):
         """(hệ số, [(nhân tử, số mũ)]); nhân tử bậc ≤ 2 giữ như đã viết, bậc cao hơn thì tách trên ℚ."""
+        nonlocal split
         scale, found = sp.Integer(1), []
         for arg in sp.Mul.make_args(side):
             base, power = arg.as_base_exp()
@@ -1738,6 +1764,7 @@ def _sign_table(latex):
             if poly.degree() <= 2:
                 found.append((sp.expand(base), power))
                 continue
+            split = True
             content, pieces = poly.factor_list()
             scale *= content**power
             found += [(f.as_expr(), k * power) for f, k in pieces]
@@ -1752,6 +1779,7 @@ def _sign_table(latex):
     order = lambda p: (sp.degree(p[0], x), sp.N(roots[p[0]][0], 30) if roots[p[0]] else 0)
     above.sort(key=order)
     below.sort(key=order)
+    parts = scale / under, above[:], below[:]
     if scale * under < 0:  # dấu trừ đứng ngoài: gộp vào nhân tử bậc 1 đầu tiên, không có thì thành một hàng riêng
         i = next((i for i, (_, k) in enumerate(above) if k == 1), None)
         if i is None:
@@ -1775,6 +1803,7 @@ def _sign_table(latex):
     ends = [-sp.oo, *marks, sp.oo]
     middles = [_inside(a, b) for a, b in zip(ends, ends[1:])]
     among = lambda at, found: any(_is_zero(sp.N(at - r, 50)) for r in found)
+    split |= any(not among(at, [r for f, _ in below for r in roots[f]]) for at in excluded)  # mẫu đã rút gọn mất
 
     def row(text, value, zeros, poles=()):
         return {"label": text, "marks": ["", *("||" if among(at, poles) else "0" if among(at, zeros) else "" for at in marks), ""],
@@ -1804,7 +1833,7 @@ def _sign_table(latex):
     if _intervals(name, found, builder.decimal) != answer:
         raise _Fail("unsupported", "sign table check failed")
     return {"variable": name, "columns": [{"x": _limit(at, builder.decimal) if at.is_infinite else _cell(at, builder.decimal)} for at in ends],
-            "rows": [last] if len(rows) == 1 and not below else rows + [last]}
+            "rows": [last] if len(rows) == 1 and not below else rows + [last]}, (whole, sign, *parts, split)
 
 
 def _verify(f, x, marks, signs):
@@ -2337,10 +2366,22 @@ STEPS = [  # (đầu vào, các dòng)
                               r"x = 1 \notin D", r"\Rightarrow x \in \emptyset"]),  # nghiệm ngoại lai
     (r"-2x\ge 3", [r"\Leftrightarrow x \leq - \frac{3}{2}", r"\Leftrightarrow x \in \left(-\infty; - \frac{3}{2}\right]"]),  # đổi chiều
     ("x^2+x+1>0", [r"\Delta = 1^{2} - 4 \cdot 1 \cdot 1 = -3 < 0, \; a = 1 > 0", r"\Rightarrow x \in \mathbb{R}"]),
+    (r"\frac{x-1}{x+2}\ge 0", [r"D: \; x \neq -2", r"x - 1 = 0 \Leftrightarrow x = 1", r"x + 2 = 0 \Leftrightarrow x = -2",
+                              r"\Rightarrow x \in \left(-\infty; -2\right) \cup \left[1; +\infty\right)"]),
+    (r"\frac{1}{x}>1", [r"D: \; x \neq 0", r"\Leftrightarrow \frac{-x + 1}{x} > 0", r"-x + 1 = 0 \Leftrightarrow x = 1", "x = 0",
+                       r"\Rightarrow x \in \left(0; 1\right)"]),  # chuyển vế, không nhân chéo
+    ("x^3>x", [r"\Leftrightarrow x^{3} - x > 0", r"\Leftrightarrow x \left(x + 1\right) \left(x - 1\right) > 0", r"x + 1 = 0 \Leftrightarrow x = -1", "x = 0",
+               r"x - 1 = 0 \Leftrightarrow x = 1", r"\Rightarrow x \in \left(-1; 0\right) \cup \left(1; +\infty\right)"]),
+    ("-2x^3+8x>0", [r"\Leftrightarrow 2 x \left(-x^{2} + 4\right) > 0", "x = 0", r"-x^{2} + 4 = 0 \Leftrightarrow x \in \left\{-2; 2\right\}",
+                    r"\Rightarrow x \in \left(-\infty; -2\right) \cup \left(0; 2\right)"]),
+    (r"0>\frac{x^2-1}{x-1}", [r"D: \; x \neq 1", r"\Leftrightarrow \frac{x^2-1}{x-1} < 0", r"x^{2} - 1 = 0 \Leftrightarrow x \in \left\{-1; 1\right\}",
+                              r"x - 1 = 0 \Leftrightarrow x = 1", r"\Rightarrow x \in \left(-\infty; -1\right)"]),
+    ("-(x-1)^2(x+3)\\ge 0", [r"x + 3 = 0 \Leftrightarrow x = -3", r"x - 1 = 0 \Leftrightarrow x = 1",
+                             r"\Rightarrow x \in \left(-\infty; -3\right] \cup \left\{1\right\}"]),
 ]
-STEP_ERRORS = [("x^3-3x+1=0", "unsupported"), (r"\sqrt{x}=3", "unsupported"), (r"\frac{1}{x}>1", "unsupported"), ("2^x=8", "unsupported"),
+STEP_ERRORS = [("x^3-3x+1=0", "unsupported"), (r"\sqrt{x}=3", "unsupported"), (r"\frac{1}{\frac{1}{x}}>0", "unsupported"), ("2^x=8", "unsupported"),
                ("1+1=", "unsupported"), ("x+2", "unsupported"), (r"\sqrt{2}x=1", "unsupported"), ("x^2=4, x\\in[0;5]", "unsupported"),
-               (r"\begin{cases}x=1\\ y=2\end{cases}", "unsupported"), ("x^3>x", "unsupported"), (r"\frac{x}{x-x}=1", "undefined")]
+               (r"\begin{cases}x=1\\ y=2\end{cases}", "unsupported"), ("x^3-3x+1>0", "unsupported"), (r"\sqrt{x}>1", "unsupported"), (r"\frac{1}{x}>1, x\in[1;5]", "unsupported"), (r"\frac{x}{x-x}=1", "undefined")]
 
 
 def _step_lines(latex):
@@ -2353,7 +2394,7 @@ def _steps_check():
     for latex, code in STEP_ERRORS:
         assert steps(latex).get("error", ("",))[0] == code, (latex, steps(latex))
     # Mỗi dòng "⇔ …" là một đề có cùng đáp án với đề gốc.
-    for latex in ("2(x-1)=3(x+2)", "x^2-3x+2=0", "(x-1)^2=4", "x^4-5x^2+4=0", "-x^2+4\\ge 0", "x^2>x", "3>x"):
+    for latex in ("2(x-1)=3(x+2)", "x^2-3x+2=0", "(x-1)^2=4", "x^4-5x^2+4=0", "-x^2+4\\ge 0", "x^2>x", "3>x", "x^3>x", "-2x^3+8x>0", r"\frac{1}{x}>1", r"\frac{1}{x}-\frac{1}{x+1}>0"):
         for line in _step_lines(latex)[:-1]:
             if line.startswith(r"\Leftrightarrow "):
                 assert solve(line.removeprefix(r"\Leftrightarrow ")) == solve(latex), (latex, line)
