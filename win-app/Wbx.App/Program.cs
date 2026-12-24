@@ -19,10 +19,27 @@ public static class Program
         {
             // await (vd. SaveAsync khi xuất PNG) phải quay về UI thread.
             SynchronizationContext.SetSynchronizationContext(
-                new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                new LoggedContext(DispatcherQueue.GetForCurrentThread()));
             new App();
         });
     }
+}
+
+/// <summary>
+/// Như <c>DispatcherQueueSynchronizationContext</c>, thêm ghi crash.log: lỗi trong async void và callback của
+/// DispatcherQueue không qua Application.UnhandledException hay AppDomain.UnhandledException, app thoát 0xC000027B không dấu vết.
+/// </summary>
+internal sealed class LoggedContext(DispatcherQueue queue) : SynchronizationContext
+{
+    public override void Post(SendOrPostCallback d, object? state) => queue.TryEnqueue(() =>
+    {
+        try { d(state); }
+        catch (Exception ex) { App.LogCrash(ex); throw; }
+    });
+
+    public override void Send(SendOrPostCallback d, object? state) => throw new NotSupportedException();
+
+    public override SynchronizationContext CreateCopy() => new LoggedContext(queue);
 }
 
 /// <summary>
