@@ -44,6 +44,7 @@ Dự án theo ba nguyên tắc:
 | Lời giải từng bước  | Phương trình bậc nhất, bậc hai, dạng tích, dạng phân thức; bất phương trình bậc nhất và bậc hai                                   |
 | Đồ thị              | Hàm số có tham số thay đổi bằng thanh kéo, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, miền tô và diện tích |
 | Bảng biến thiên     | Hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên tập xác định hoặc trên một khoảng cho trước                          |
+| Bảng xét dấu        | Bất phương trình bậc nhất, bậc hai, dạng tích và dạng phân thức                                                                   |
 | Hình không gian     | Chóp, tứ diện, lăng trụ, hình hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm, nối đoạn và dựng thiết diện trên khối đa diện    |
 
 ### Quản lý bảng
@@ -117,7 +118,7 @@ Nếu không viết tay, bấm `T` để gõ công thức, hoặc `Ctrl+V` để
 ### Vẽ đồ thị và lập bảng biến thiên
 
 1. Tạo công thức hàm số, ví dụ y = x³ − 3x, rồi chọn công thức đó bằng công cụ Chọn (`V`).
-2. Bấm `G` để vẽ đồ thị, hoặc `B` để lập bảng biến thiên.
+2. Bấm `G` để vẽ đồ thị, hoặc `B` để lập bảng biến thiên. Với bất phương trình, `B` lập bảng xét dấu.
 3. Nếu hàm có tham số, ví dụ y = ax², dùng thanh kéo bên dưới đồ thị để thay đổi giá trị.
 
 Để xét trên một khoảng, thêm khoảng đó vào cuối công thức, ví dụ `y = \sin x, x \in [0; \pi]`.
@@ -219,7 +220,7 @@ Nếu Python không nằm ở `C:\Program Files\Python313`, thêm tham số `-Py
 
 ## Lộ trình
 
-- **Đã có:** bảng viết tay nhiều trang, nhận diện công thức, giải toán, lời giải từng bước, đồ thị, bảng biến thiên, hình không gian, nhập và xuất PDF.
+- **Đã có:** bảng viết tay nhiều trang, nhận diện công thức, giải toán, lời giải từng bước, đồ thị, bảng biến thiên, bảng xét dấu, hình không gian, nhập và xuất PDF.
 - **Đang thực hiện:** nâng độ đúng của nhận diện chữ viết tay, mở rộng lời giải từng bước.
 - **Dự kiến:** ghi lại bài giảng, dựng hình không gian từ nét phác, hỗ trợ màn hình tương tác trong lớp học.
 

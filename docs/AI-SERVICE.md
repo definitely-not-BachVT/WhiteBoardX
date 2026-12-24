@@ -54,6 +54,15 @@ Bảng biến thiên (phím `B`):
  "columns":[{"x":"-\\infty","y":"1"},{"x":"1","d":"||","left":"-\\infty","right":"+\\infty"},{"x":"+\\infty","y":"1"}],"ms":15}
 ```
 
+Bảng xét dấu (cũng là phím `B`, op `table`, khi công thức là bất phương trình):
+
+```json
+{"v":1,"id":"r5","op":"table","latex":"\\frac{x-1}{x+2}\\ge 0"}
+{"v":1,"id":"r5","ok":true,"variable":"x","columns":[{"x":"-\\infty"},{"x":"-2"},{"x":"1"},{"x":"+\\infty"}],
+ "rows":[{"label":"x - 1","marks":["","","0",""],"signs":["-","-","+"]},{"label":"x + 2","marks":["","0","",""],"signs":["-","+","+"]},
+  {"label":"\\frac{x-1}{x+2}","marks":["","||","0",""],"signs":["+","-","+"]}],"ms":60}
+```
+
 Lỗi:
 
 ```json
@@ -75,6 +84,7 @@ Lỗi:
 | `derivative`   | LaTeX của y' (đã rút gọn; phân thức giữ mẫu dạng nhân tử).                                                 |
 | `columns`      | Các cột của bảng, trái sang phải, mọi giá trị là LaTeX. Mút: `{"x","y"}` (giới hạn nếu ở ±∞). Điểm y' = 0: thêm `"d":"0"`. Hàm xác định mà y' không tồn tại (√x tại 0): thêm `"d":"\|\|"`. Hàm không xác định: `{"x","d":"\|\|","left","right"}`, không có `y`; `left`, `right` là giới hạn và chỉ có ở phía mà hàm xác định (điểm bị bỏ như `(x²−1)/(x−1)` tại 1 có giới hạn hữu hạn). Số không viết gọn được thì có `\approx`. |
 | `signs`        | Dấu y' (`+`/`-`) trên từng khoảng giữa hai cột liên tiếp; `/` là khoảng hàm không xác định (app gạch chéo).                                                  |
+| `rows`, `variable` | Chỉ có ở bảng xét dấu: mỗi nhân tử một hàng, hàng cuối là cả biểu thức. `marks` là ký hiệu tại từng cột (`""`, `"0"`, `"\|\|"` là không xác định), `signs` là dấu trên từng khoảng. `variable` là tên ẩn. |
 | `error.code`   | `bad_request`, `not_found`, `internal`; riêng `solve`/`steps`/`graph`/`table` thêm `unsupported`, `undefined`, `too_large`, `timeout`. |
 
 `solve` hỗ trợ số học, rút gọn, phương trình một ẩn trên số thực (đa thức, phân thức, căn, mũ, logarit, lượng giác) và hệ 2–4 phương trình đa thức bậc ≤ 3 viết trong `cases`; mỗi phép tính bị dừng sau 5 s. Đọc `\sin \cos \tan \cot \ln \log \pi`; `e` là số Euler, trừ khi là ẩn duy nhất của phương trình (`e+2=5`). Phương trình lượng giác ra họ nghiệm (`x = \frac{\pi}{6} + k2\pi \; \vee \; … \left(k \in \mathbb{Z}\right)`, radian). Thêm `, x \in [a; b]` vào phương trình ẩn `x` thì liệt kê nghiệm trong khoảng; mút có thể là `\infty`, trừ phương trình lượng giác. Bất phương trình một ẩn (một dấu `<`, `>`, `\le`, `\ge`, cùng các loại hàm trên) ra hợp các khoảng: `x \in \left(-\infty; 1\right) \cup \left[2; +\infty\right)`, hoặc `x \neq 1` khi chỉ bỏ vài điểm; có lượng giác thì phải kèm khoảng hữu hạn. Không chứng minh được là đủ nghiệm thì báo `unsupported`. Chưa hỗ trợ: bất phương trình kép (`1 < x < 3`), hệ bất phương trình, giá trị tuyệt đối, hệ có hàm siêu việt, phương trình có `√(sin x)` hoặc `2^{x²}` cùng số hạng khác, đồng nhất thức có điều kiện (`ln x² = 2ln x`). `a\frac{b}{c}` là hỗn số chỉ khi `a`, `b`, `c` đều là số nguyên dương, còn lại là phép nhân.
@@ -84,6 +94,8 @@ Lỗi:
 `graph` vẽ `y = …`, `f(x) = …`, biểu thức theo x, phương trình có y bậc ≤ 2 (vd đường tròn: hai nhánh), và hệ chỉ gồm ẩn x, y. Đọc thêm `\sin \cos \tan \cot \ln \exp`, `\log` (cơ số 10), `\pi`, `|x|`, `e`. Thêm `, x \in [a; b]` thì chỉ vẽ hàm trên khoảng đó (`from`, `to` như một khúc; mút hở vẽ chấm rỗng); chưa dùng được cho hệ, hàm từng khúc và đường tròn. Phương trình chỉ có x (`x+2=5`) báo `unsupported`: dùng `solve`.
 
 `table` nhận `y = …`, `f(x) = …` hoặc biểu thức theo x, không tham số: đa thức, phân thức (bậc tử/mẫu ≤ 8), căn, mũ, logarit, lượng giác; tối đa 6 cột giữa hai mút (`too_large` nếu vượt). Thêm `, x \in [a; b]` (hoặc `(a; b)`, mút có thể là `\infty`) để xét trên một khoảng; hàm lượng giác không ghi khoảng thì lấy `[0; 2π]`. Nghiệm của y' được tìm chính xác hoặc bằng định lý Rolle; không chứng minh được là đủ nghiệm thì báo `unsupported`, không đưa ra bảng thiếu điểm. Chưa hỗ trợ: giá trị tuyệt đối (gồm `√(x²)`), căn bậc lẻ của biểu thức có thể âm, tổng mũ và lượng giác, hàm hằng. `x^{1/2}` có miền x > 0, `√x` có miền x ≥ 0.
+
+Với bất phương trình, `table` lập bảng xét dấu: bậc nhất, bậc hai, tích, phân thức; hệ số hữu tỉ, một ẩn, nhân tử bậc ≤ 2 sau khi tách trên ℚ, tối đa 6 mốc và 6 nhân tử (`too_large` nếu vượt), chưa nhận khoảng kèm theo. Một vế bằng 0 thì giữ nhân tử như đã viết, còn lại thì chuyển vế và quy đồng. Tập nghiệm đọc từ hàng cuối phải trùng với đáp án của `solve`, không trùng thì báo `unsupported`.
 
 ## 2. Kết quả lưu trên bảng
 
@@ -99,7 +111,7 @@ API C# (`AiService`): `RecognizeAsync(pngPath, ct)`, `SolveAsync(latex, ct)`, `S
 
 Vẽ đồ thị xong (phím `G`), đồ thị là **object riêng** `{"type":"graph2d","props":{"graph":…,"x","y","width","height","sourceId"}}`: `graph` gồm `curves`, `params`, `points` như mục 1, cộng `values` (vị trí thanh kéo, mặc định 1) và `view` (khung `[x0,y0,x1,y1]` chốt lúc vẽ); `sourceId` là công thức đã vẽ ra nó. Khối mới đặt bên phải cả khối công thức (cách 24), kéo, xoá và hoàn tác độc lập; sửa hay xoá công thức không đụng tới đồ thị, bấm `G` lần nữa trên công thức thì cập nhật khối cũ (giữ chỗ và giá trị tham số). File cũ có `graph`, `graphWidth`, `graphHeight` trong object `latex` được tách thành `graph2d` khi mở (`GraphObject.Split`). App đọc lại cây bằng `WbxEngine/Graph/GraphExpr.cs` và từ chối cây ngoài ngữ pháp (file board có thể bị sửa tay). Web chưa vẽ đồ thị nhưng giữ nguyên object khi lưu.
 
-Lập bảng biến thiên xong, object có thêm `table` (`derivative`, `columns`, `signs` như mục 1), `tableWidth`, `tableHeight`. Bảng nằm dưới công thức (cách 16), dưới cả kết quả giải nếu có. App kiểm hình dạng bằng `TableData.IsValid()` (`WbxEngine/Table/TableLayout.cs`), sai thì không vẽ.
+Lập bảng biến thiên xong, object có thêm `table` (`derivative`, `columns`, `signs` như mục 1), `tableWidth`, `tableHeight`. Bảng nằm dưới công thức (cách 16), dưới cả kết quả giải nếu có. App kiểm hình dạng bằng `TableData.IsValid()` (`WbxEngine/Table/TableLayout.cs`), sai thì không vẽ. Bảng xét dấu nằm cùng chỗ, có thêm `rows` và `variable`; bản app trước thay đổi này không vẽ được và làm mất hai trường đó nếu sửa rồi lưu lại công thức.
 
 Khối 3D là object `geometry3d` (không cần AI): tham số khối, góc nhìn, điểm, đoạn và thiết diện; định dạng ở [DESIGN.md](DESIGN.md) mục 2.1. Web chưa vẽ khối nhưng giữ nguyên object khi lưu.
 

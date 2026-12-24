@@ -19,7 +19,8 @@
 | Viết và nội dung | Bút, dạ quang, tẩy, nắn hình, hộp chữ, công thức gõ, ảnh, nhập và xuất PDF, bảng nhiều trang | Ghi bài giảng |
 | Nhận diện | Khoanh vùng, xem trước, cách đọc khác, sửa tay | Đạt mục tiêu độ đúng (xem mục 3) |
 | Giải toán | Biểu thức, phương trình và bất phương trình một ẩn, hệ 2–4 phương trình đa thức | Giá trị tuyệt đối, bất phương trình kép, hệ bất phương trình |
-| Lời giải từng bước | Phương trình bậc nhất, bậc hai, tích, phân thức; bất phương trình bậc nhất, bậc hai | Bảng xét dấu; bất phương trình tích, phân thức; phương trình căn, mũ, logarit, lượng giác |
+| Bảng xét dấu | Bất phương trình bậc nhất, bậc hai, tích, phân thức | Xét trên một khoảng; hệ số vô tỉ; căn, mũ, logarit, lượng giác |
+| Lời giải từng bước | Phương trình bậc nhất, bậc hai, tích, phân thức; bất phương trình bậc nhất, bậc hai | Bất phương trình tích, phân thức; phương trình căn, mũ, logarit, lượng giác |
 | Đồ thị | Tham số, nhiều hàm, hàm từng khúc, giao điểm, tiếp tuyến, tô miền | Đường ẩn F(x, y) = 0 bậc y lớn hơn 2; hệ 3–4 ẩn |
 | Bảng biến thiên | Đa thức, phân thức, căn, mũ, logarit, lượng giác | Giá trị tuyệt đối, hàm có tham số, tiệm cận xiên |
 | Hình không gian | 18 khối có sẵn, xoay, điểm, đoạn, thiết diện | Đổi tên đỉnh, xoá riêng từng điểm, kéo để đổi kích thước, dựng trên khối tròn xoay, tính khoảng cách, góc và thể tích |
@@ -32,8 +33,8 @@ Làm lần lượt từ trên xuống. Mỗi việc có kế hoạch riêng trư
 
 | # | Việc | Xong khi |
 | :-- | :-- | :-- |
-| 1 | Gộp PR #33 (bất phương trình) rồi PR #34 (lời giải từng bước), đóng gói lại | `develop` có đủ hai phần, gói mới chạy được |
-| 2 | Bảng xét dấu cho bất phương trình (đề xuất, chưa duyệt) | Bất phương trình bậc hai, tích và phân thức có bảng xét dấu |
+| 1 | Đóng gói lại từ `develop` | Gói mới có bất phương trình, lời giải từng bước, bảng xét dấu và chạy được |
+| 2 | Lời giải từng bước cho bất phương trình tích, phân thức (bảng xét dấu đã có) | `Shift+S` làm được các dạng mà bảng xét dấu nhận |
 | 3 | Đo lại nhận diện trên nét viết trong ứng dụng | Có 50 công thức viết theo `tools/hwr_bench/ink_samples.tsv`, đo bằng `ink.py` |
 | 4 | Nâng độ đúng nhận diện | Từ 90% trên một tập `test` mới (hiện tại 83,3%) |
 | 5 | Ghi bài giảng | Chốt phạm vi khi lập kế hoạch |

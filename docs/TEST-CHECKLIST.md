@@ -206,3 +206,10 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 |:-|:-|:-|
 | 80 | Shift+S hoặc nút "Lời giải" với phương trình bậc nhất, bậc hai, tích, phân thức có nghiệm bị loại, bất phương trình; bấm S để về đáp án; Ctrl+Z; đậy đáp án (D) | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026): 6 đề, đẩy nét bên dưới xuống, Ctrl+Z và làm lại, đậy và mở đáp án, cửa sổ 800 px. Gọi thẳng lệnh, chưa bấm phím Shift+S thật |
 | 81 | Cỡ chữ, khoảng cách dòng khi chiếu lên máy chiếu; cách viết có đúng ý người dạy không | **Chưa thử** |
+
+## X. Bảng xét dấu
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 82 | B hoặc nút "Xét dấu" với bất phương trình bậc hai, tích, phân thức; S rồi B; Ctrl+Z; cửa sổ 800 px; hàm số vẫn ra bảng biến thiên | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026): 6 đề, cả tiếng Anh, 8 và 9 nút ở 800 px. Gọi thẳng lệnh, chưa bấm phím B thật |
+| 83 | Viết tay bất phương trình rồi R, B; bấm phím B thật; in PDF và chiếu lên máy chiếu xem vạch mảnh có rõ không | **Chưa thử** |
