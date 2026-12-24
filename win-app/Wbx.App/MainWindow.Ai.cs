@@ -485,9 +485,10 @@ public sealed partial class MainWindow
         if (props is null) _selectedId = null;
         if (_dragInk is not null || (props is null && _pick is null)) { _objectBar.Visibility = Visibility.Collapsed; return; }
         if (props is null) { RenderPickBar(_pick!); return; }
+        _objectBar.MaxWidth = Math.Max(200, _overlay.ActualWidth - 16); // cửa sổ hẹp: hàng nút xuống dòng
         bool busy = _solving?.Id == _selectedId;
         bool covered = Covered(_selectedId!, props);
-        var tag = string.Join('|', _selectedId, L.Vi, busy, covered, Prefs.Current.CoverResults, props.Result, props.Table?.Derivative);
+        var tag = string.Join('|', _selectedId, L.Vi, busy, covered, Prefs.Current.CoverResults, props.Result, props.Latex, props.Table?.Derivative);
         bool changed = _objectBar.Tag as string != tag; // chỉ dựng lại khi có gì đổi (giữ focus)
         if (changed)
         {
@@ -501,11 +502,13 @@ public sealed partial class MainWindow
             }
             else
             {
-                var row = Row(
+                var row = Wrap(
                     CardButton(L.T("solveBtn"), SolveSelected, primary: true, tip: L.T("solve") + " · S"),
                     CardButton(L.T("stepsBtn"), StepsSelected, tip: L.T("steps") + " · Shift+S"),
                     CardButton(L.T("graphBtn"), GraphSelected, tip: L.T("graph") + " · G"),
-                    CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
+                    LatexObject.IsInequality(props.Latex)
+                        ? CardButton(L.T("signBtn"), TableSelected, tip: L.T("signTable") + " · B")
+                        : CardButton(L.T("tableBtn"), TableSelected, tip: L.T("table") + " · B"),
                     CardButton(L.T("edit"), EditSelected, tip: L.T("editLatex")),
                     CardButton(L.T("deleteObj"), DeleteSelected, tip: L.T("deleteObj") + " · Del"));
                 if (Prefs.Current.CoverResults && props.Result is not null)

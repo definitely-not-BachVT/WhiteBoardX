@@ -17,7 +17,7 @@ public sealed partial class MainWindow
         public CancellationTokenSource Cts { get; } = new();
     }
 
-    private enum AiOp { Solve, Steps, Graph, Table }
+    private enum AiOp { Solve, Steps, Graph, Table, Signs }
 
     private Solving? _solving; // tối đa một yêu cầu giải đang chờ
 
@@ -37,7 +37,8 @@ public sealed partial class MainWindow
 
     private void GraphSelected() => RunOnSelected(AiOp.Graph);
 
-    private void TableSelected() => RunOnSelected(AiOp.Table);
+    private void TableSelected() =>
+        RunOnSelected(SelectedProps() is { } p && LatexObject.IsInequality(p.Latex) ? AiOp.Signs : AiOp.Table);
 
     private async void RunOnSelected(AiOp op)
     {
@@ -59,7 +60,7 @@ public sealed partial class MainWindow
             {
                 AiOp.Graph => _ai.GraphAsync(latex, solving.Cts.Token),
                 AiOp.Steps => _ai.StepsAsync(latex, solving.Cts.Token),
-                AiOp.Table => _ai.TableAsync(latex, solving.Cts.Token),
+                AiOp.Table or AiOp.Signs => _ai.TableAsync(latex, solving.Cts.Token),
                 _ => _ai.SolveAsync(latex, solving.Cts.Token),
             });
             if (solving != _solving) return; // đã hủy hoặc đã giải công thức khác
@@ -70,7 +71,7 @@ public sealed partial class MainWindow
             {
                 if (!reply.Ok) ShowSolveError(reply.Error, op);
                 else if (op == AiOp.Graph) ApplyGraph(id, current, reply);
-                else if (op == AiOp.Table) ApplyTable(id, current, reply);
+                else if (op is AiOp.Table or AiOp.Signs) ApplyTable(id, current, reply);
                 else ApplyResult(id, current, reply.Result);
             }
         }
@@ -105,9 +106,9 @@ public sealed partial class MainWindow
         if (error?.Code == "cancelled") return;
         var key = error?.Code switch
         {
-            "unsupported" => op switch { AiOp.Graph => "graphUnsupported", AiOp.Table => "tableUnsupported", AiOp.Steps => "stepsUnsupported", _ => "solveUnsupported" },
+            "unsupported" => op switch { AiOp.Graph => "graphUnsupported", AiOp.Table => "tableUnsupported", AiOp.Signs => "signUnsupported", AiOp.Steps => "stepsUnsupported", _ => "solveUnsupported" },
             "undefined" => "solveUndefined",
-            "too_large" => op == AiOp.Table ? "tableTooLarge" : "solveTooLarge",
+            "too_large" => op switch { AiOp.Table => "tableTooLarge", AiOp.Signs => "signTooLarge", _ => "solveTooLarge" },
             "timeout" => "solveTimeout",
             "unavailable" => "solveUnavailable",
             _ => "solveFailed",

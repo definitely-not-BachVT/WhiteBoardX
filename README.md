@@ -1,8 +1,8 @@
 # WhiteBoardX
 
-WhiteBoardX là ứng dụng bảng trắng trên Windows dành cho người dạy Toán. Bạn viết bảng bằng bút hoặc chuột, sau đó chuyển chữ viết tay thành công thức, giải bài, vẽ đồ thị, lập bảng biến thiên và dựng hình không gian ngay trên bảng đang giảng.
+WhiteBoardX là ứng dụng bảng trắng trên Windows dành cho người dạy Toán. Viết bằng bút hoặc chuột, sau đó chuyển chữ viết tay thành công thức, giải bài, vẽ đồ thị, lập bảng biến thiên và dựng hình không gian ngay trên bảng.
 
-Ứng dụng xử lý mọi thứ trên máy của bạn. Khi dùng không cần kết nối mạng, và nội dung bảng không được gửi đi nơi khác.
+Ứng dụng xử lý mọi thứ trên máy tính. Người dùng không cần kết nối mạng và nội dung bảng không được gửi đi nơi khác.
 
 ## Mục lục
 
@@ -21,9 +21,9 @@ Một tiết Toán cần nhiều thứ cùng lúc: chỗ viết, hình vẽ, đ�
 
 Dự án theo ba nguyên tắc:
 
-- **Bảng viết là trung tâm.** Viết và vẽ luôn dùng được, kể cả khi phần nhận diện hoặc giải toán chưa được cài.
-- **Người dạy quyết định.** Kết quả nhận diện chỉ được đưa vào bảng sau khi bạn xem và chấp nhận.
-- **Đáp án có căn cứ.** Phần giải toán dùng thư viện đại số SymPy. Gặp dạng bài chưa hỗ trợ, ứng dụng báo rõ và không đưa ra đáp án phỏng đoán.
+- **Bảng viết là trung tâm:** Viết và vẽ được như mọi app bảng trắng.
+- **Người dạy quyết định:** Kết quả nhận diện được đưa vào bảng sau khi người dùng xem và chấp nhận.
+- **Đáp án có căn cứ:** Phần giải toán dùng thư viện đại số SymPy. Gặp dạng bài chưa hỗ trợ, ứng dụng báo rõ và không đưa ra đáp án phỏng đoán.
 
 ## Tính năng
 
@@ -37,14 +37,15 @@ Dự án theo ba nguyên tắc:
 
 ### Công cụ Toán
 
-| Công cụ | Nội dung hỗ trợ |
-| :-- | :-- |
-| Nhận diện công thức | Chuyển vùng chữ viết tay được khoanh thành công thức, có gợi ý cách đọc khác và cho sửa trước khi nhận |
-| Giải toán | Tính và rút gọn biểu thức; phương trình và bất phương trình một ẩn; hệ từ 2 đến 4 phương trình đa thức |
-| Lời giải từng bước | Phương trình bậc nhất, bậc hai, dạng tích, dạng phân thức; bất phương trình bậc nhất và bậc hai |
-| Đồ thị | Hàm số có tham số thay đổi bằng thanh kéo, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, miền tô và diện tích |
-| Bảng biến thiên | Hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên tập xác định hoặc trên một khoảng cho trước |
-| Hình không gian | Chóp, tứ diện, lăng trụ, hình hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm, nối đoạn và dựng thiết diện trên khối đa diện |
+| Công cụ             | Nội dung hỗ trợ                                                                                                                   |
+| :------------------ | :-------------------------------------------------------------------------------------------------------------------------------- |
+| Nhận diện công thức | Chuyển vùng chữ viết tay được khoanh thành công thức, có gợi ý cách đọc khác và cho sửa trước khi nhận                            |
+| Giải toán           | Tính và rút gọn biểu thức; phương trình và bất phương trình một ẩn; hệ từ 2 đến 4 phương trình đa thức                            |
+| Lời giải từng bước  | Phương trình bậc nhất, bậc hai, dạng tích, dạng phân thức; bất phương trình bậc nhất và bậc hai                                   |
+| Đồ thị              | Hàm số có tham số thay đổi bằng thanh kéo, hàm từng khúc, nhiều hàm trên một hệ trục, giao điểm, tiếp tuyến, miền tô và diện tích |
+| Bảng biến thiên     | Hàm đa thức, phân thức, căn, mũ, logarit và lượng giác, trên tập xác định hoặc trên một khoảng cho trước                          |
+| Bảng xét dấu        | Bất phương trình bậc nhất, bậc hai, dạng tích và dạng phân thức                                                                   |
+| Hình không gian     | Chóp, tứ diện, lăng trụ, hình hộp, trụ, nón, nón cụt, cầu; xoay khối, thêm điểm, nối đoạn và dựng thiết diện trên khối đa diện    |
 
 ### Quản lý bảng
 
@@ -58,12 +59,12 @@ Thư mục `server/` có thêm một bản web gồm các chức năng viết, v
 
 ### Yêu cầu
 
-| Thành phần | Dùng cho |
-| :-- | :-- |
-| Windows 10 hoặc 11, 64-bit | Ứng dụng Windows |
-| .NET 10 SDK và Windows SDK 10.0.26100 | Build ứng dụng |
-| Python 3.13 | Nhận diện, giải toán, đồ thị và bảng biến thiên |
-| Node.js 20 trở lên | Bản web, không bắt buộc |
+| Thành phần                            | Dùng cho                                        |
+| :------------------------------------ | :---------------------------------------------- |
+| Windows 10 hoặc 11, 64-bit            | Ứng dụng Windows                                |
+| .NET 10 SDK và Windows SDK 10.0.26100 | Build ứng dụng                                  |
+| Python 3.13                           | Nhận diện, giải toán, đồ thị và bảng biến thiên |
+| Node.js 20 trở lên                    | Bản web, không bắt buộc                         |
 
 ### Bước 1. Tải mã nguồn
 
@@ -117,7 +118,7 @@ Nếu không viết tay, bấm `T` để gõ công thức, hoặc `Ctrl+V` để
 ### Vẽ đồ thị và lập bảng biến thiên
 
 1. Tạo công thức hàm số, ví dụ y = x³ − 3x, rồi chọn công thức đó bằng công cụ Chọn (`V`).
-2. Bấm `G` để vẽ đồ thị, hoặc `B` để lập bảng biến thiên.
+2. Bấm `G` để vẽ đồ thị, hoặc `B` để lập bảng biến thiên. Với bất phương trình, `B` lập bảng xét dấu.
 3. Nếu hàm có tham số, ví dụ y = ax², dùng thanh kéo bên dưới đồ thị để thay đổi giá trị.
 
 Để xét trên một khoảng, thêm khoảng đó vào cuối công thức, ví dụ `y = \sin x, x \in [0; \pi]`.
@@ -136,23 +137,23 @@ Nếu không viết tay, bấm `T` để gõ công thức, hoặc `Ctrl+V` để
 
 ### Phím tắt thường dùng
 
-| Phím | Chức năng | Phím | Chức năng |
-| :-- | :-- | :-- | :-- |
-| `P` | Bút | `R` | Nhận diện công thức |
-| `H` | Bút dạ quang | `T` | Gõ công thức |
-| `E` | Tẩy | `S` | Giải |
-| `V` | Chọn và di chuyển | `Shift+S` | Lời giải từng bước |
-| `X` | Thêm chữ | `G` | Vẽ đồ thị |
-| `Ctrl+Z` | Hoàn tác | `B` | Lập bảng biến thiên |
-| `Ctrl+E` | Xuất PNG | `K` | Chèn khối không gian |
-| `Ctrl+P` | Xuất PDF | `F1` | Xem tất cả phím tắt |
+| Phím     | Chức năng         | Phím      | Chức năng            |
+| :------- | :---------------- | :-------- | :------------------- |
+| `P`      | Bút               | `R`       | Nhận diện công thức  |
+| `H`      | Bút dạ quang      | `T`       | Gõ công thức         |
+| `E`      | Tẩy               | `S`       | Giải                 |
+| `V`      | Chọn và di chuyển | `Shift+S` | Lời giải từng bước   |
+| `X`      | Thêm chữ          | `G`       | Vẽ đồ thị            |
+| `Ctrl+Z` | Hoàn tác          | `B`       | Lập bảng biến thiên  |
+| `Ctrl+E` | Xuất PNG          | `K`       | Chèn khối không gian |
+| `Ctrl+P` | Xuất PDF          | `F1`      | Xem tất cả phím tắt  |
 
 ### Nơi lưu dữ liệu
 
-| Dữ liệu | Vị trí |
-| :-- | :-- |
+| Dữ liệu                | Vị trí                         |
+| :--------------------- | :----------------------------- |
 | Bảng và ảnh trong bảng | `Documents\WhiteBoardX\boards` |
-| Tệp PNG và PDF đã xuất | `Pictures\WhiteBoardX` |
+| Tệp PNG và PDF đã xuất | `Pictures\WhiteBoardX`         |
 
 Khi sao lưu hoặc chuyển sang máy khác, hãy chép cả thư mục `boards` để giữ đủ ảnh.
 
@@ -185,12 +186,12 @@ WhiteBoardX/
 
 Ứng dụng Windows gọi một tiến trình Python chạy trên cùng máy để nhận diện và giải toán. Hai bên trao đổi dữ liệu JSON qua luồng vào ra chuẩn và không mở cổng mạng.
 
-| Phần | Công nghệ |
-| :-- | :-- |
-| Ứng dụng Windows | C#, .NET 10, WinUI 3, Win2D |
+| Phần                   | Công nghệ                                |
+| :--------------------- | :--------------------------------------- |
+| Ứng dụng Windows       | C#, .NET 10, WinUI 3, Win2D              |
 | Nhận diện chữ viết tay | TexTeller 3, ONNX Runtime, chạy bằng CPU |
-| Giải toán | Python, SymPy |
-| Bản web | Node.js, JavaScript, Canvas |
+| Giải toán              | Python, SymPy                            |
+| Bản web                | Node.js, JavaScript, Canvas              |
 
 ## Phát triển
 
@@ -219,21 +220,21 @@ Nếu Python không nằm ở `C:\Program Files\Python313`, thêm tham số `-Py
 
 ## Lộ trình
 
-- **Đã có:** bảng viết tay nhiều trang, nhận diện công thức, giải toán, lời giải từng bước, đồ thị, bảng biến thiên, hình không gian, nhập và xuất PDF.
+- **Đã có:** bảng viết tay nhiều trang, nhận diện công thức, giải toán, lời giải từng bước, đồ thị, bảng biến thiên, bảng xét dấu, hình không gian, nhập và xuất PDF.
 - **Đang thực hiện:** nâng độ đúng của nhận diện chữ viết tay, mở rộng lời giải từng bước.
 - **Dự kiến:** ghi lại bài giảng, dựng hình không gian từ nét phác, hỗ trợ màn hình tương tác trong lớp học.
 
 ## Tài liệu
 
-| Tài liệu | Nội dung |
-| :-- | :-- |
-| [PROJECT.md](PROJECT.md) | Định hướng sản phẩm, người dùng và lộ trình |
-| [docs/KE-HOACH.md](docs/KE-HOACH.md) | Công việc hiện tại và quy trình làm việc |
-| [docs/DESIGN.md](docs/DESIGN.md) | Kiến trúc và định dạng tệp bảng |
-| [docs/AI-SERVICE.md](docs/AI-SERVICE.md) | Dịch vụ nhận diện và giải toán |
-| [docs/input-map.md](docs/input-map.md) | Phím tắt và thao tác |
-| [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) | Danh sách kiểm thử bằng tay |
-| [RESEARCH.md](RESEARCH.md) | Nghiên cứu ban đầu, lưu để tham khảo |
+| Tài liệu                                         | Nội dung                                    |
+| :----------------------------------------------- | :------------------------------------------ |
+| [PROJECT.md](PROJECT.md)                         | Định hướng sản phẩm, người dùng và lộ trình |
+| [docs/KE-HOACH.md](docs/KE-HOACH.md)             | Công việc hiện tại và quy trình làm việc    |
+| [docs/DESIGN.md](docs/DESIGN.md)                 | Kiến trúc và định dạng tệp bảng             |
+| [docs/AI-SERVICE.md](docs/AI-SERVICE.md)         | Dịch vụ nhận diện và giải toán              |
+| [docs/input-map.md](docs/input-map.md)           | Phím tắt và thao tác                        |
+| [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) | Danh sách kiểm thử bằng tay                 |
+| [RESEARCH.md](RESEARCH.md)                       | Nghiên cứu ban đầu, lưu để tham khảo        |
 
 ## Tác giả
 

@@ -16,6 +16,14 @@ public sealed class TableColumn
     public string? Right { get; set; }
 }
 
+/// <summary>Một hàng của bảng xét dấu. Marks: ký hiệu tại từng cột ("" | "0" | "||"); Signs: dấu trên từng khoảng.</summary>
+public sealed class SignRow
+{
+    public string Label { get; set; } = "";
+    public List<string> Marks { get; set; } = new();
+    public List<string> Signs { get; set; } = new();
+}
+
 /// <summary>Bảng biến thiên lưu trong props của công thức (khóa camelCase). Signs: dấu y' trên từng khoảng, "/" là khoảng hàm không xác định.</summary>
 public sealed class TableData
 {
@@ -23,6 +31,12 @@ public sealed class TableData
     public List<TableColumn> Columns { get; set; } = new();
     public List<string> Signs { get; set; } = new();
 
+    /// <summary>Có thì đây là bảng xét dấu của bất phương trình: mỗi nhân tử một hàng, hàng cuối là cả biểu thức; cột chỉ dùng X.</summary>
+    public List<SignRow>? Rows { get; set; }
+    /// <summary>Tên ẩn của bảng xét dấu.</summary>
+    public string? Variable { get; set; }
+
+    public const int MaxRows = 7;    // solver.MAX_SIGN_ROWS nhân tử và hàng cuối
     public const int MaxColumns = 8; // 6 điểm đặc biệt + hai mút, như solver.MAX_TABLE_POINTS
     public const int MaxText = 300;
     public const string Gap = "/"; // dấu của khoảng mà hàm không xác định
@@ -30,6 +44,10 @@ public sealed class TableData
     /// <summary>Đúng hình dạng op "table" trả về; file board sửa tay sai hình thì không vẽ.</summary>
     public bool IsValid()
     {
+        if (Rows is not null)
+            return Rows.Count is >= 1 and <= MaxRows && Short(Variable) && Columns is { Count: >= 2 and <= MaxColumns } && Columns.All(c => c is not null && Short(c.X))
+                && Rows.All(r => r is { Marks: not null, Signs: not null } && Short(r.Label) && r.Marks.Count == Columns.Count && r.Signs.Count == Columns.Count - 1
+                    && r.Marks.All(m => m is "" or "0" or "||") && r.Signs.All(s => s is "+" or "-"));
         if (Columns is not { Count: >= 2 and <= MaxColumns } || Signs is null || Signs.Count != Columns.Count - 1) return false;
         if (!Short(Derivative) || Signs.Any(s => s is not ("+" or "-" or Gap))) return false;
         for (int i = 0; i < Columns.Count; i++)
@@ -88,19 +106,11 @@ public static class TableLayout
     public static MathBox? Layout(TableData t, double size, ITextMeasurer measurer)
     {
         if (!t.IsValid()) return null;
+        if (t.Rows is not null) return SignLayout(t, size, measurer);
         var ops = new List<DrawOp>();
         double s = size, pad = Pad * s, line = Line * s;
         MathBox Cell(string latex) => MathLayout.Layout(latex, s, measurer);
-        void Put(MathBox box, double left, double baseline)
-        {
-            foreach (var op in box.Ops)
-                ops.Add(op switch
-                {
-                    TextOp x => x with { X = x.X + left, Baseline = x.Baseline + baseline },
-                    LineOp l => new LineOp(l.X0 + left, l.Y0 + baseline, l.X1 + left, l.Y1 + baseline, l.Thickness),
-                    _ => op,
-                });
-        }
+        void Put(MathBox box, double left, double baseline) => Place(ops, box, left, baseline);
         void Draw(double x0, double y0, double x1, double y1, double thickness) => ops.Add(new LineOp(x0, y0, x1, y1, thickness));
 
         // Dòng đạo hàm phía trên bảng.
@@ -202,6 +212,56 @@ public static class TableLayout
                 if (b > a) Draw(a, y1 - (a - c), b, y1 - (b - c), line / 2);
             }
         }
+    }
+
+    /// <summary>Bảng xét dấu: hàng x, mỗi nhân tử một hàng, hàng cuối là cả biểu thức. Ô không có ký hiệu tại mốc thì kẻ vạch mảnh để dóng cột.</summary>
+    private static MathBox SignLayout(TableData t, double s, ITextMeasurer measurer)
+    {
+        var ops = new List<DrawOp>();
+        double pad = Pad * s, line = Line * s;
+        MathBox Cell(string latex) => MathLayout.Layout(latex, s, measurer);
+        void Draw(double x0, double y0, double x1, double y1, double thickness) => ops.Add(new LineOp(x0, y0, x1, y1, thickness));
+
+        var xs = t.Columns.Select(c => Cell(c.X)).ToList();
+        var labels = t.Rows!.Select(r => Cell(r.Label)).Prepend(Cell(t.Variable!)).ToList();
+        var (zero, plus, minus) = (Cell("0"), Cell("+"), Cell("-"));
+        double head = labels.Max(b => b.Width) + 2 * pad;
+        var centers = new List<double> { head + pad + xs[0].Width / 2 };
+        for (int i = 1; i < xs.Count; i++) centers.Add(centers[i - 1] + xs[i - 1].Width / 2 + Gap * s + xs[i].Width / 2);
+        double width = centers[^1] + xs[^1].Width / 2 + pad, top = 0;
+
+        Draw(0, 0, width, 0, line);
+        for (int r = 0; r < labels.Count; r++)
+        {
+            double height = Math.Max(labels[r].Height, r == 0 ? xs.Max(b => b.Height) : zero.Height) + 2 * pad, bottom = top + height;
+            void Center(MathBox b, double x) => Place(ops, b, x - b.Width / 2, top + (height + b.Ascent - b.Descent) / 2);
+            Center(labels[r], head / 2);
+            for (int i = 0; i < xs.Count; i++)
+            {
+                if (r == 0) { Center(xs[i], centers[i]); continue; }
+                var row = t.Rows![r - 1];
+                if (i < row.Signs.Count) Center(row.Signs[i] == "+" ? plus : minus, (centers[i] + centers[i + 1]) / 2);
+                if (row.Marks[i] == "0") Center(zero, centers[i]);
+                else if (row.Marks[i] == "||")
+                    foreach (double dx in new[] { -BarGap * s / 2, BarGap * s / 2 }) Draw(centers[i] + dx, top, centers[i] + dx, bottom, line);
+                else if (i > 0 && i < xs.Count - 1) Draw(centers[i], top, centers[i], bottom, line / 2);
+            }
+            Draw(0, bottom, width, bottom, line);
+            top = bottom;
+        }
+        foreach (double x in new[] { 0, head, width }) Draw(x, 0, x, top, line);
+        return new MathBox(width, 0, top + line, ops);
+    }
+
+    private static void Place(List<DrawOp> ops, MathBox box, double left, double baseline)
+    {
+        foreach (var op in box.Ops)
+            ops.Add(op switch
+            {
+                TextOp x => x with { X = x.X + left, Baseline = x.Baseline + baseline },
+                LineOp l => new LineOp(l.X0 + left, l.Y0 + baseline, l.X1 + left, l.Y1 + baseline, l.Thickness),
+                _ => op,
+            });
     }
 
     private static void Arrow(List<DrawOp> ops, double x0, double y0, double x1, double y1, double line, double s)

@@ -2,6 +2,7 @@
 
 solve(latex)  -> {"result": "<LaTeX>"} hoặc {"error": (mã, mô tả)}; mã: unsupported, undefined, too_large.
 steps(latex)  -> {"result": lời giải nhiều dòng trong môi trường aligned}, dòng cuối là đáp án của solve().
+table(latex)  -> bảng biến thiên của y = f(x), hoặc bảng xét dấu nếu latex là bất phương trình.
 graph(latex)  -> các đường cần vẽ dạng cây JSON (app tự tính khi kéo tham số), tham số, giao điểm của hệ.
                  Không eval/sympify chuỗi đầu vào: biểu thức SymPy được dựng từ cây của metric.parse().
 Worker        chạy solve() trong tiến trình con; quá giờ thì giết con, model ở tiến trình cha không phải nạp lại.
@@ -1155,6 +1156,7 @@ def steps(latex):
 
 MAX_TABLE_DEGREE = 8  # bậc tử/mẫu của y và y'
 MAX_TABLE_POINTS = 6  # số cột giữa hai mút
+MAX_SIGN_ROWS = 6     # số nhân tử trong bảng xét dấu
 MAX_ROLLE = 8         # số lần lấy đạo hàm khi tìm nghiệm của phương trình siêu việt
 
 
@@ -1588,6 +1590,10 @@ def _table(latex):
     span = given or (-sp.oo, sp.oo)
     if _SYSTEM.fullmatch(latex):
         raise _Fail("unsupported", "a variation table needs one function")
+    if INEQUALITY.search(latex):
+        if given:
+            raise _Fail("unsupported", "a sign table on an interval")
+        return _sign_table(latex)
     builder = _Builder()
     x, y, e = (sp.Symbol(name, real=True) for name in "xye")
     sides = [s.subs(e, sp.E) for s in _read(_FUNCTION_OF_X.sub("y=", latex, count=1), builder, funcs=True) if s is not None]
@@ -1686,6 +1692,119 @@ def _table(latex):
     else:
         derivative = d
     return {"derivative": _latex(derivative), "columns": columns, "signs": signs}
+
+
+def _sign_table(latex):
+    """Bảng xét dấu: mỗi nhân tử một hàng, hàng cuối là cả biểu thức (vế trái − vế phải, hoặc vế khác 0 giữ như đã viết)."""
+    answer = _solve(latex)
+    builder = _Builder()
+    sides, sign = _sides(latex, builder)
+    if len(sides) != 2 or None in sides or len(builder.names) != 1 or builder.radicands:
+        raise _Fail("unsupported", "sign table for this form")
+    name = next(iter(builder.names))
+    x = sp.Symbol(name, real=True)
+    if not all(side.is_rational_function(x) for side in sides) or not all(d.is_polynomial(x) for d in builder.denominators):
+        raise _Fail("unsupported", "sign table for this form")
+    steps = _Steps(x, builder.decimal)
+    texts, whole = INEQUALITY.split(latex)[::2], None
+    if sides[1] == 0:
+        F, whole = sides[0], texts[0].strip()
+    elif sides[0] == 0:
+        F, whole, sign = sides[1], texts[1].strip(), _FLIP[sign]
+    else:
+        F = sides[0] - sides[1]
+    if whole:
+        top, bottom = sp.fraction(sp.together(F))
+    else:  # quy đồng theo mẫu chung nhỏ nhất
+        bottom = sp.Integer(1)
+        for d in builder.denominators:
+            if d.has(x):
+                bottom = sp.lcm(bottom, d)
+        top = sp.expand(sp.cancel(F * bottom))
+        if not top.is_polynomial(x):
+            raise _Fail("unsupported", "sign table for this form")
+
+    def factors(side):
+        """(hệ số, [(nhân tử, số mũ)]); nhân tử bậc ≤ 2 giữ như đã viết, bậc cao hơn thì tách trên ℚ."""
+        scale, found = sp.Integer(1), []
+        for arg in sp.Mul.make_args(side):
+            base, power = arg.as_base_exp()
+            if not base.has(x):
+                scale *= arg
+                continue
+            poly = sp.Poly(base, x)
+            if not (poly.domain.is_ZZ or poly.domain.is_QQ):
+                raise _Fail("unsupported", "sign table needs rational coefficients")
+            if poly.degree() <= 2:
+                found.append((sp.expand(base), power))
+                continue
+            content, pieces = poly.factor_list()
+            scale *= content**power
+            found += [(f.as_expr(), k * power) for f, k in pieces]
+        if any(sp.degree(f, x) > 2 for f, _ in found):
+            raise _Fail("unsupported", "a factor of degree 3 or more")
+        return scale, found
+
+    (scale, above), (under, below) = factors(top), factors(bottom)
+    if not above + below:
+        raise _Fail("unsupported", "no variable left")
+    roots = {f: _polynomial_roots(f, x) for f, _ in above + below}
+    order = lambda p: (sp.degree(p[0], x), sp.N(roots[p[0]][0], 30) if roots[p[0]] else 0)
+    above.sort(key=order)
+    below.sort(key=order)
+    if scale * under < 0:  # dấu trừ đứng ngoài: gộp vào nhân tử bậc 1 đầu tiên, không có thì thành một hàng riêng
+        i = next((i for i, (_, k) in enumerate(above) if k == 1), None)
+        if i is None:
+            above.insert(0, (sp.Integer(-1), 1))
+            roots[above[0][0]] = []
+        else:
+            f = -above[i][0]
+            roots[f] = roots[above[i][0]]
+            above[i] = (f, 1)
+
+    def label(f, k):
+        return steps.polynomial(f) if k == 1 else (f"{x}" if f == x else rf"\left({steps.polynomial(f)}\right)") + f"^{{{k}}}"
+
+    excluded = [r for d in (*builder.denominators, *(f for f, _ in below)) if d.has(x) for r in _polynomial_roots(d, x)]
+    marks = []
+    for at in sorted((*excluded, *(r for found in roots.values() for r in found)), key=lambda r: sp.N(r, 50)):
+        if not marks or not _is_zero(sp.N(at - marks[-1], 50)):
+            marks.append(at)
+    if len(marks) > MAX_TABLE_POINTS or len(above) + len(below) > MAX_SIGN_ROWS:
+        raise _Fail("too_large", "too many roots or factors")
+    ends = [-sp.oo, *marks, sp.oo]
+    middles = [_inside(a, b) for a, b in zip(ends, ends[1:])]
+    among = lambda at, found: any(_is_zero(sp.N(at - r, 50)) for r in found)
+
+    def row(text, value, zeros, poles=()):
+        return {"label": text, "marks": ["", *("||" if among(at, poles) else "0" if among(at, zeros) else "" for at in marks), ""],
+                "signs": ["+" if sp.N(value.subs(x, m), 50) > 0 else "-" for m in middles]}
+
+    rows = [row(label(f, k), f**k, roots[f]) for f, k in above + below]
+    if not whole:
+        whole = steps.polynomial(top)
+        if bottom.has(x):
+            under = " ".join(label(f, k) if k > 1 or f == x or len(below) == 1 else rf"\left({label(f, k)}\right)" for f, k in below)
+            whole = rf"\frac{{{whole}}}{{{under}}}"
+    last = row(whole, F, [r for f, _ in above for r in roots[f]], excluded)
+    if any(math.prod(1 if r["signs"][i] == "+" else -1 for r in rows) != (1 if s == "+" else -1) for i, s in enumerate(last["signs"])):
+        raise _Fail("unsupported", "sign table check failed")
+    # Chốt chặn: tập nghiệm đọc từ hàng cuối phải đúng là đáp án của solve().
+    good, found = ("+" if sign[0] == ">" else "-"), []
+    takes = [False, *(mark == "0" and len(sign) == 2 for mark in last["marks"][1:-1]), False]
+    for i, s in enumerate((*last["signs"], None)):
+        if i and last["signs"][i - 1] == good:
+            if s == good and takes[i]:
+                continue
+            found[-1][1], found[-1][3] = ends[i], takes[i]
+        elif s != good and takes[i]:
+            found.append([ends[i], ends[i], True, True])
+        if s == good:
+            found.append([ends[i], None, takes[i], False])
+    if _intervals(name, found, builder.decimal) != answer:
+        raise _Fail("unsupported", "sign table check failed")
+    return {"variable": name, "columns": [{"x": _limit(at, builder.decimal) if at.is_infinite else _cell(at, builder.decimal)} for at in ends],
+            "rows": [last] if len(rows) == 1 and not below else rows + [last]}
 
 
 def _verify(f, x, marks, signs):
@@ -2117,6 +2236,26 @@ TABLES = [
     (r"y=x^3-3x, x\in(0;+\infty)", "3 x^{2} - 3", [("0", None, "0"), ("1", "0", "-2"), ("+" + I, None, "+" + I)], "-+"),
 ]
 
+SIGN_TABLES = [  # (đầu vào, các mốc x, [(nhân tử, dấu và ký hiệu tại mốc xen kẽ)])
+    (r"x^2-3x+2\ge 0", ["1", "2"], [("x^2-3x+2", "+0-0+")]),
+    ("3>x", ["3"], [("-x + 3", "+0-")]),
+    ("x^2+1>0", [], [("x^2+1", "+")]),
+    (r"(1-x)(x^2-4)\le 0", ["-2", "1", "2"], [("-x + 1", "+ +0- -"), ("x^{2} - 4", "+0- -0+"), ("(1-x)(x^2-4)", "+0-0+0-")]),
+    (r"\frac{x-1}{x+2}\ge 0", ["-2", "1"], [("x - 1", "- -0+"), ("x + 2", "-0+ +"), (r"\frac{x-1}{x+2}", "+|-0+")]),
+    (r"\frac{x^2-1}{x-1}>0", ["-1", "1"], [("x^{2} - 1", "+0-0+"), ("x - 1", "- -0+"), (r"\frac{x^2-1}{x-1}", "-0+|+")]),  # nhân tử bị triệt tiêu
+    (r"\frac{x^2}{x}>0", ["0"], [(r"\frac{x^2}{x}", "-|+")]),
+    (r"\frac{1}{x}>1", ["0", "1"], [("-x + 1", "+ +0-"), ("x", "-0+ +"), (r"\frac{-x + 1}{x}", "-|+0-")]),
+    (r"-(x-1)^2(x+3)\ge 0", ["-3", "1"], [("-x - 3", "+0- -"), (r"\left(x - 1\right)^{2}", "+ +0+"), ("-(x-1)^2(x+3)", "+0-0-")]),  # nghiệm kép
+    (r"\frac{-1}{x-2}<0", ["2"], [("-1", "- -"), ("x - 2", "-0+"), (r"\frac{-1}{x-2}", "+|-")]),
+    (r"\frac{x}{x-1}+\frac{1}{x+1}\le\frac{2}{x^2-1}", ["-3", "-1", "1"],
+     [("x^{2} + 2 x - 3", "+0- -0+"), ("x^{2} - 1", "+ +0-0+"), (r"\frac{x^{2} + 2 x - 3}{x^{2} - 1}", "+0-|+|+")]),
+    ("x>0,5x^2", ["0", "2"], [("-0,5 x^{2} + x", "-0+0-")]),
+]
+SIGN_ERRORS = [
+    ("x+1>x", "unsupported"), ("x^3-3x+1>0", "unsupported"), (r"\sqrt{x}>1", "unsupported"), ("2^x>1", "unsupported"), (r"x>1, x\in[0;5]", "unsupported"),
+    ("1<2", "unsupported"), (r"\frac{1}{\frac{1}{x}}>0", "unsupported"), (r"\sqrt{2}x>1", "unsupported"), ("y>x", "unsupported"), ("1<x<3", "unsupported"),
+    (r"\frac{x}{x-x}>1", "undefined"), ("(x-1)(x-2)(x-3)(x-4)(x-5)(x-6)(x-7)>0", "too_large"),
+]
 TABLE_ERRORS = [
     (r"y=\sin x, x\in[0;+\infty)", "unsupported"), (r"y=\sin 4x", "too_large"), (r"y=e^x+\sin x", "unsupported"),
     (r"y=x^2, x\in[2;1]", "undefined"), (r"y=x^2, x\in[0;a]", "unsupported"),
@@ -2139,7 +2278,12 @@ def _table_check():
             column.update({k: v for k, v in zip(("left", "right"), y) if v} if isinstance(y, tuple) else {"y": y})
             want.append(column)
         assert got["columns"] == want, (latex, got["columns"], want)
-    for latex, code in TABLE_ERRORS:
+    for latex, marks, rows in SIGN_TABLES:
+        got = table(latex)
+        assert "error" not in got and [c["x"] for c in got["columns"]] == [r"-\infty", *marks, r"+\infty"], (latex, got)
+        text = [(r["label"], "".join(s + {"": " ", "||": "|"}.get(m, m) for s, m in zip(r["signs"], r["marks"][1:])).strip()) for r in got["rows"]]
+        assert text == rows, (latex, text, rows)
+    for latex, code in TABLE_ERRORS + SIGN_ERRORS:
         got = table(latex)
         assert got.get("error", ("",))[0] == code, (latex, got, code)
 
@@ -2238,7 +2382,7 @@ def _self_check():
     finally:
         worker.close()
     print(f"solver: {len(CASES)} case, {len(ERRORS)} error case, {len(GRAPHS) + 1 + len(PIECEWISE) + len(GRAPH_SPANS)} graph, "
-          f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, {len(STEPS)} steps, {len(STEP_ERRORS)} steps error, worker OK")
+          f"{len(GRAPH_ERRORS)} graph error, {len(TABLES)} table, {len(TABLE_ERRORS)} table error, {len(SIGN_TABLES)} sign table, {len(SIGN_ERRORS)} sign table error, {len(STEPS)} steps, {len(STEP_ERRORS)} steps error, worker OK")
 
 
 if __name__ == "__main__":

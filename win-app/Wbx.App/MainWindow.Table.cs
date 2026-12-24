@@ -8,7 +8,7 @@ using WbxEngine.Table;
 namespace Wbx.App;
 
 /// <summary>
-/// Bảng biến thiên của công thức (phím B): dữ liệu từ dịch vụ, dàn bởi <see cref="TableLayout"/>, vẽ như công thức
+/// Bảng biến thiên của hàm số, bảng xét dấu của bất phương trình (phím B): dữ liệu từ dịch vụ, dàn bởi <see cref="TableLayout"/>, vẽ như công thức
 /// trong khung dưới công thức (dưới cả kết quả giải). Đi theo công thức khi kéo, xoá, hoàn tác, xuất ảnh.
 /// </summary>
 public sealed partial class MainWindow
@@ -18,7 +18,7 @@ public sealed partial class MainWindow
 
     private void ApplyTable(string id, LatexProps p, AiReply reply)
     {
-        var data = new TableData { Derivative = reply.Derivative ?? "", Columns = reply.Columns ?? [], Signs = reply.Signs ?? [] };
+        var data = new TableData { Derivative = reply.Derivative ?? "", Columns = reply.Columns ?? [], Signs = reply.Signs ?? [], Rows = reply.Rows, Variable = reply.Variable };
         if (MathRenderer.Box(data) is not { } box) { ShowSolveError(null, AiOp.Table); return; }
         // Cùng tỉ lệ board/cỡ chuẩn với công thức, để chữ trong bảng to tương ứng với chữ đã viết.
         double k = p.Height / MathRenderer.Box(p.Latex).Height * TableScale * (p.TableZoom ?? 1), pad = 2 * TablePad * 100 * k;
@@ -47,6 +47,17 @@ public sealed partial class MainWindow
         string Join(IEnumerable<string> items) => string.Join(" " + L.T("and") + " ", items);
         var up = Enumerable.Range(0, t.Signs.Count).Where(i => t.Signs[i] == "+").Select(Interval).ToList();
         var down = Enumerable.Range(0, t.Signs.Count).Where(i => t.Signs[i] == "-").Select(Interval).ToList();
+        if (t.Rows is { } rows)
+        {
+            var last = rows[^1]; // các hàng nhân tử chỉ để lập ra hàng này
+            var said = new List<string> { L.T("signName", Plain(last.Label)) };
+            void Say(string key, IEnumerable<string> items) { if (items.Any()) said.Add(L.T(key, Join(items))); }
+            Say("signPlus", Enumerable.Range(0, last.Signs.Count).Where(i => last.Signs[i] == "+").Select(Interval));
+            Say("signMinus", Enumerable.Range(0, last.Signs.Count).Where(i => last.Signs[i] == "-").Select(Interval));
+            Say("signZero", cols.Where((_, i) => last.Marks[i] == "0").Select(c => Plain(c.X)));
+            Say("signNone", cols.Where((_, i) => last.Marks[i] == "||").Select(c => Plain(c.X)));
+            return string.Join(" ", said);
+        }
         var parts = new List<string> { L.T("tableName", Plain(t.Derivative)) };
         if (up.Count > 0) parts.Add(L.T("tableUp", Join(up)));
         if (down.Count > 0) parts.Add(L.T("tableDown", Join(down)));

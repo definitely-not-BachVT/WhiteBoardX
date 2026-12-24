@@ -28,6 +28,9 @@ public sealed class AiReply
     public string? Derivative { get; init; }
     public List<TableColumn>? Columns { get; init; }
     public List<string>? Signs { get; init; }
+    /// <summary>Op "table" với bất phương trình: các hàng của bảng xét dấu và tên ẩn.</summary>
+    public List<SignRow>? Rows { get; init; }
+    public string? Variable { get; init; }
     public string? Model { get; init; }
     public int Ms { get; init; }
     public AiError? Error { get; init; }

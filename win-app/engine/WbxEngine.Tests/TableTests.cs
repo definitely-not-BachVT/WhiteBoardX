@@ -114,6 +114,59 @@ public class TableTests
         Assert.True(log.Ops.OfType<TextOp>().Single(t => t.Text == "7").X > bar);
     }
 
+    // (x − 1)/(x + 2), đúng như solver.table() trả về (SIGN_TABLES).
+    private static TableData Signs() => new()
+    {
+        Variable = "x",
+        Columns = [new() { X = "-" + Inf }, new() { X = "-2" }, new() { X = "1" }, new() { X = "+" + Inf }],
+        Rows =
+        [
+            new() { Label = "x - 1", Marks = ["", "", "0", ""], Signs = ["-", "-", "+"] },
+            new() { Label = "x + 2", Marks = ["", "0", "", ""], Signs = ["-", "+", "+"] },
+            new() { Label = @"\frac{x-1}{x+2}", Marks = ["", "||", "0", ""], Signs = ["+", "-", "+"] },
+        ],
+    };
+
+    [Fact]
+    public void SignTable_DrawsZerosBarsAndGuides_InsideTheBox()
+    {
+        var box = TableLayout.Layout(Signs(), 100, new Fake())!;
+        var texts = box.Ops.OfType<TextOp>().ToList();
+        Assert.Equal(3, texts.Count(o => o.Text == "0"));
+        var lines = box.Ops.OfType<LineOp>().Where(l => l.X0 == l.X1).ToList();
+        // 3 cạnh dọc của khung, 2 vạch "||", 2 vạch mảnh dóng cột (x − 1 tại −2, x + 2 tại 1).
+        Assert.Equal(3 + 2 + 2, lines.Count);
+        Assert.All(lines, l => Assert.InRange(l.X0, 0, box.Width));
+        // Số 0 của hàng x + 2 thẳng cột với tâm vạch "||" của hàng cuối.
+        double bars = lines.Where(l => l.X0 > 0 && l.X0 < box.Width).GroupBy(l => (l.Y0, l.Y1)).Single(g => g.Count() == 2).Average(l => l.X0);
+        Assert.Contains(texts, o => o.Text == "0" && Math.Abs(o.X + 25 - bars) < 1e-6);
+    }
+
+    [Fact]
+    public void SignTable_Validation_AndRoundTrip()
+    {
+        TableData Broken(Action<TableData> change) { var t = Signs(); change(t); return t; }
+        Assert.True(Signs().IsValid());
+        Assert.False(Broken(t => t.Rows!.Clear()).IsValid());
+        Assert.False(Broken(t => t.Variable = null).IsValid());
+        Assert.False(Broken(t => t.Rows![0].Marks.RemoveAt(0)).IsValid());
+        Assert.False(Broken(t => t.Rows![0].Signs[0] = "/").IsValid());
+        Assert.False(Broken(t => t.Rows![0] = null!).IsValid());
+        Assert.False(Broken(t => t.Columns[1] = null!).IsValid());
+        var read = LatexObject.Read(LatexObject.Create("f", new LatexProps { Latex = "x>1", Width = 10, Height = 10, Table = Signs(), TableWidth = 5, TableHeight = 5 }))!;
+        Assert.True(read.Table!.IsValid());
+        Assert.Equal("||", read.Table.Rows![2].Marks[1]);
+    }
+
+    [Theory]
+    [InlineData(@"x^2-3x+2 \geq 0", true)]
+    [InlineData("x ≤ 1", true)]
+    [InlineData("x<1", true)]
+    [InlineData(@"\left(x-1\right)=0", false)] // \left không phải \le
+    [InlineData(@"y=x^2", false)]
+    [InlineData(@"y=\begin{cases}x & x<0\\ 1 & x \geq 0\end{cases}", false)]
+    public void IsInequality_PicksTheTableKind(string latex, bool expected) => Assert.Equal(expected, LatexObject.IsInequality(latex));
+
     [Fact]
     public void Validation_RejectsBrokenData()
     {

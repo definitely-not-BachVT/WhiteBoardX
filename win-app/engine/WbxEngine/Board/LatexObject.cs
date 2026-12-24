@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using WbxEngine.Graph;
 using WbxEngine.Ink;
 using WbxEngine.Table;
@@ -68,6 +69,11 @@ public static class LatexObject
                 return s[open.Length..^close.Length].Trim();
         return s;
     }
+
+    private static readonly Regex Inequality = new(@"[<>≤≥]|\\(?:leqslant|geqslant|leq|geq|le|ge|lt|gt)(?![a-zA-Z])");
+
+    /// <summary>Bất phương trình thì phím B lập bảng xét dấu; dấu so sánh trong hệ hoặc hàm từng khúc (cases) không tính.</summary>
+    public static bool IsInequality(string latex) => Inequality.IsMatch(latex) && !latex.Contains(@"\begin{cases}", StringComparison.Ordinal);
 
     /// <summary>Khung cả object: công thức, kết quả và bảng biến thiên (nếu có).</summary>
     public static Rect2 Bounds(LatexProps p)
