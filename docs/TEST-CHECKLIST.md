@@ -191,3 +191,11 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 74 | Huỷ, Esc, đổi bảng giữa chừng; lưu, mở lại; Ctrl+P trong lúc lật trang | Đạt (tự động 24/12): không thêm trang dở, mỗi trang PDF ra đúng một tờ |
 | 75 | Đề 30 trang: nhập, lật trang, mở danh sách trang, xuất PDF | Đạt (tự động 24/12): nhập khoảng 6 giây, bộ nhớ cao nhất 473 MB, mỗi lúc chỉ giữ 1–2 ảnh |
 | 76 | Kéo thả file PDF từ Explorer, chọn file bằng hộp thoại, viết đè bằng bút rồi nhận diện (R) | **Chưa thử tay** |
+
+## V. Bất phương trình
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 77 | S với `x²−3x+2>0`, `(x−1)/(x−2) ≥ 0`, `√x < 3`, `log` cơ số 1/2, có và không kèm khoảng | Đạt phần tính (tự động 24/12, hơn 600 đề ngẫu nhiên đối chiếu bằng cách tính khác; vẽ, hoàn tác và báo lỗi thử trên bản sao app) |
+| 78 | Viết tay 10 bất phương trình có `<`, `>`, `≤`, `≥` rồi nhận diện (R) và bấm S | **Chưa thử, cần bút thật** |
+| 79 | Dán (Ctrl+V) `2x − 1 ≤ 5` chép từ Word | **Chưa thử với clipboard thật** |

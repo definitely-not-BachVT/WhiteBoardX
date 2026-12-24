@@ -48,6 +48,7 @@ public static class LatexParser
         ["ast"] = ("∗", Atom.Binary), ["pm"] = ("±", Atom.Binary), ["mp"] = ("∓", Atom.Binary),
         ["wedge"] = ("∧", Atom.Binary), ["vee"] = ("∨", Atom.Binary), ["cap"] = ("∩", Atom.Binary), ["cup"] = ("∪", Atom.Binary),
         ["le"] = ("≤", Atom.Relation), ["leq"] = ("≤", Atom.Relation), ["ge"] = ("≥", Atom.Relation), ["geq"] = ("≥", Atom.Relation),
+        ["leqslant"] = ("≤", Atom.Relation), ["geqslant"] = ("≥", Atom.Relation), ["lt"] = ("<", Atom.Relation), ["gt"] = (">", Atom.Relation),
         ["ne"] = ("≠", Atom.Relation), ["neq"] = ("≠", Atom.Relation), ["approx"] = ("≈", Atom.Relation), ["equiv"] = ("≡", Atom.Relation),
         ["in"] = ("∈", Atom.Relation), ["subset"] = ("⊂", Atom.Relation), ["perp"] = ("⊥", Atom.Relation),
         ["parallel"] = ("∥", Atom.Relation), ["to"] = ("→", Atom.Relation), ["rightarrow"] = ("→", Atom.Relation),

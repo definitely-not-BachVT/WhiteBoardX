@@ -13,6 +13,7 @@ public class PasteTextTests
     [InlineData("y=2x+3", "y=2x+3")]
     [InlineData("2x + 3 = 7", "2x + 3 = 7")]
     [InlineData("3 * 4 >= 5", @"3 \cdot 4 \ge 5")]
+    [InlineData("2x - 1 ≤ 5", @"2x - 1 \le 5")]
     [InlineData("  x_1 + x_2  ", "x_1 + x_2")]
     [InlineData("y=\\begin{cases}1 & \\text{nếu } x<0\\\\ 2 & \\text{nếu } x\\ge 0\\end{cases}", "y=\\begin{cases}1 & \\text{nếu } x<0\\\\ 2 & \\text{nếu } x\\ge 0\\end{cases}")]
     [InlineData("y=\\begin{cases}x+1 & x<0\\\\ x^2 & x\\ge 0\\end{cases}", "y=\\begin{cases}x+1 & x<0\\\\ x^2 & x\\ge 0\\end{cases}")]
