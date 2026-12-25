@@ -654,7 +654,8 @@ public sealed partial class MainWindow
         if (_toast.Visibility != Visibility.Visible) return;
         _toast.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); // chữ vừa đổi, ActualWidth còn cũ
         var size = _toast.DesiredSize;
-        var slot = new Rect((_overlay.ActualWidth - size.Width) / 2, 8, size.Width, size.Height + 16);
+        double top = _recordPill.Visibility == Visibility.Visible ? 68 : 16; // đang ghi: nằm dưới nút dừng
+        var slot = new Rect((_overlay.ActualWidth - size.Width) / 2, top - 8, size.Width, size.Height + 16);
         bool covers = new FrameworkElement[] { _objectBar, _editor, _aiCard }.Any(c =>
         {
             if (c.Visibility != Visibility.Visible) return false;
@@ -663,7 +664,7 @@ public sealed partial class MainWindow
             return !r.IsEmpty;
         });
         _toast.VerticalAlignment = covers ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        _toast.Margin = covers ? new Thickness(16, 0, 16, 24 + _toolbar.ActualHeight + 12) : new Thickness(16, 16, 16, 0);
+        _toast.Margin = covers ? new Thickness(16, 0, 16, 24 + _toolbar.ActualHeight + 12) : new Thickness(16, top, 16, 0);
     }
 
     private Rect ToScreen(Rect2 r) => new(

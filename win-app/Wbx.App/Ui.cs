@@ -110,6 +110,7 @@ internal static class Ico
     public const string Pdf = "M6 3h8l5 5v13H6z M14 3v5h5 M9 13h7 M9 17h5";
     public const string Copy = "M9 9h11v11H9z M15 9V4H4v11h5";
     public const string Duplicate = "M9 9h11v11H9z M15 9V4H4v11h5 M14.5 12v5 M12 14.5h5";
+    public const string Record = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z";
     public const string Page = "M6 3h8l5 5v13H6z M14 3v5h5 M12.5 11.5v6 M9.5 14.5h6";
     public const string Left = "M14.5 6l-6 6 6 6";
     public const string Right = "M9.5 6l6 6-6 6";
