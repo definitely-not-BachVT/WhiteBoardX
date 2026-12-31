@@ -156,6 +156,31 @@ public class AiServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SideRequestTimeout_KeepsServiceAndQueuedRequest()
+    {
+        using var ai = Service();
+        Assert.True((await ai.WarmUpAsync()).Ok);
+        var side = ai.SendAsync(Op("sleep", 1), TimeSpan.FromMilliseconds(200), killOnTimeout: false);
+        var main = ai.RecognizeAsync("q.png"); // xếp hàng sau yêu cầu phụ
+        Assert.Equal("timeout", (await side).Error!.Code);
+        var r = await main;
+        Assert.True(r.Ok, r.Error?.Message);
+        Assert.Equal("q.png", r.Latex);
+    }
+
+    [Fact]
+    public async Task Timeout_QueuedRequestOnKilledProcessReportsCrashed()
+    {
+        using var ai = Service();
+        Assert.True((await ai.WarmUpAsync()).Ok);
+        var slow = ai.SendAsync(Op("sleep", 30), TimeSpan.FromMilliseconds(300));
+        var queued = ai.SendAsync(Op("ping"), TimeSpan.FromSeconds(30));
+        Assert.Equal("timeout", (await slow).Error!.Code);
+        Assert.True((await ai.RecognizeAsync("n.png")).Ok); // tiến trình mới, gọi ngay sau khi giết
+        Assert.Equal("crashed", (await queued.WaitAsync(TimeSpan.FromSeconds(10))).Error!.Code);
+    }
+
+    [Fact]
     public async Task Crash_ReportsCrashedAndNextCallRestarts()
     {
         using var ai = Service();

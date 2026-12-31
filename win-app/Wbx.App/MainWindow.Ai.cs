@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Numerics;
-using System.Text.Json.Nodes;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.UI.Xaml;
@@ -125,7 +124,7 @@ public sealed partial class MainWindow
         _selectedId = null;
         ShowToast(L.T("selectHint"), ToastKind.Info);
         // Nạp model (~2 s) trong lúc người dùng đang kéo khung.
-        _ = _ai.SendAsync(new JsonObject { ["op"] = "ping" }, AiService.RequestTimeout);
+        _ = _ai.WarmUpAsync();
         MarkFrame();
     }
 
