@@ -4,7 +4,7 @@
 
 ## 1. Giao thức
 
-Mã nguồn: `tools/hwr_bench/service.py` (Python) và `WbxEngine/Ai/AiService.cs` (C#). Đây là một tiến trình Python chạy trên máy, trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web), **mã hóa UTF-8** ở cả hai đầu. Khi sẵn sàng, dịch vụ in `{"v":1,"ready":true,"ms":N}`. Dịch vụ xử lý lần lượt từng yêu cầu; app chờ tối đa 20 s mỗi yêu cầu.
+Mã nguồn: `tools/hwr_bench/service.py` (Python) và `WbxEngine/Ai/AiService.cs` (C#). Đây là một tiến trình Python chạy trên máy, trao đổi **mỗi dòng một JSON qua stdin/stdout** (không mở cổng mạng, không thêm thư viện web), **mã hóa UTF-8** ở cả hai đầu. Khi sẵn sàng, dịch vụ in `{"v":1,"ready":true,"ms":N}`. Dịch vụ xử lý lần lượt từng yêu cầu; app chờ tối đa 60 s khi nhận diện, 20 s với yêu cầu khác. Quá hạn thì app khởi động lại dịch vụ, trừ `ping` và `alternatives` (chỉ bỏ kết quả).
 
 **App tự dựng ảnh PNG** từ các nét được khoanh (nền trắng, chừa lề theo độ dày bút, tối đa 2× và 2048 px) rồi gửi **đường dẫn ảnh**, không gửi nét vẽ.
 
@@ -17,7 +17,7 @@ Nhận diện:
 {"v":1,"id":"r1","ok":true,"latex":"3 . 4","latexCompute":"3\\cdot 4","model":"texteller3-int8","ms":1100}
 ```
 
-Cách đọc khác của ảnh vừa nhận diện (app hỏi ngay sau khi hiện thẻ, để kết quả đầu không phải chờ). Tối đa 2, chắc nhất trước, có thể rỗng:
+Cách đọc khác của ảnh vừa nhận diện (app hỏi ngay sau khi hiện thẻ, để kết quả đầu không phải chờ). Tối đa 2, chắc nhất trước, có thể rỗng; dịch vụ ngừng tìm sau khoảng 5 s:
 
 ```json
 {"v":1,"id":"a1","op":"alternatives"}
