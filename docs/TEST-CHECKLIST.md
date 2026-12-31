@@ -222,7 +222,7 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 
 | # | Việc cần thử | Kết quả |
 |:-|:-|:-|
-| 88 | Menu Thêm → Ghi bài giảng; mở bảng, đổi cỡ, thu nhỏ rồi mở lại; bấm nút Dừng ghi; đóng cửa sổ giữa lúc ghi | Đạt trên bản sao app chạy ngoài màn hình (26/12/2026), tắt micro: video đúng chiều, không khung đen (trừ khoảng 0,1 giây lúc mở lại từ thu nhỏ), bộ nhớ ổn định khoảng 300 MB trong 2 phút |
+| 88 | Menu Thêm → Ghi bài giảng; mở bảng, đổi cỡ, thu nhỏ rồi mở lại; bấm nút Dừng ghi; đóng cửa sổ giữa lúc ghi | Đạt trên bản sao app chạy ngoài màn hình (26/12/2026), tắt micro: video đúng chiều, không khung đen (khung đen lúc mở lại từ thu nhỏ đã sửa 01/01/2027, 24 lần mở lại không còn; thử khi màn hình khoá nên chỉ thấy thanh tiêu đề), bộ nhớ ổn định khoảng 300 MB trong 2 phút |
 | 89 | Ghi bằng micro thật: nghe rõ, tiếng khớp nét viết; chặn quyền micro trong Windows thì có báo không tiếng | **Chưa thử** |
 | 90 | Ghi một tiết 45 phút: tệp mở được, tiếng không lệch dần, máy không nóng hay giật khi viết bằng bút | **Chưa thử** |
 | 91 | Ghi trong chế độ trình chiếu (F) và trên màn hình thứ hai hoặc máy chiếu | **Chưa thử** |

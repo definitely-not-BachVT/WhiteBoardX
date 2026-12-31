@@ -29,6 +29,7 @@ internal sealed class Recorder
     private const int Fps = 30, Rate = 48000, ChunkSamples = Rate / 10;
     private static readonly TimeSpan Frame = TimeSpan.FromSeconds(1.0 / Fps), Chunk = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan MicDelay = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan RestoreDelay = TimeSpan.FromMilliseconds(200); // cửa sổ vừa mở lại từ thu nhỏ: vài khung đầu còn đen
 
     private readonly object _gate = new();
     private readonly TaskCompletionSource _firstFrame = new();
@@ -45,7 +46,8 @@ internal sealed class Recorder
     private AudioGraph? _graph;
     private long _frames, _chunks;
     private TimeSpan? _stopAt;
-    private bool _released, _failed, _micLost;
+    private TimeSpan _holdUntil; // trước mốc này giữ hình cũ; đồng hồ trên nút dừng đổi 4 lần/giây nên luôn có khung mới sau đó
+    private bool _released, _failed, _micLost, _minimized;
 
     /// <summary>Xong khi tệp MP4 đã đóng; lỗi nếu bộ mã hoá chết giữa chừng.</summary>
     public Task Completion { get; private set; } = Task.CompletedTask;
@@ -171,7 +173,13 @@ internal sealed class Recorder
             {
                 if (_released) return;
                 using var frame = _pool.TryGetNextFrame();
-                if (frame is null || IsIconic(_window)) return; // thu nhỏ: giữ hình cuối, không ghi thanh tiêu đề tí hon
+                if (IsIconic(_window)) _minimized = true;
+                else if (_minimized)
+                {
+                    _minimized = false;
+                    _holdUntil = _clock.Elapsed + RestoreDelay; // tính từ khung đầu tiên sau khi mở lại: máy khựng cũng không hết hạn sớm
+                }
+                if (frame is null || _minimized || _clock.Elapsed < _holdUntil) return; // thu nhỏ: giữ hình cuối, không ghi thanh tiêu đề tí hon
                 var size = frame.ContentSize;
                 if (size.Width < 1 || size.Height < 1) return;
                 using (var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(_device, frame.Surface))
@@ -241,6 +249,7 @@ internal sealed class Recorder
         lock (_gate)
         {
             if (_released) return;
+            if (IsIconic(_window)) _minimized = true; // lúc thu nhỏ có thể không có khung nào tới Take
             // Giao điểm ảnh qua bộ nhớ thường: giao thẳng bề mặt GPU thì ~10% khung ra đen (bộ mã hoá dùng thiết bị khác).
             // Bảng đứng yên dùng lại mảng cũ; mảng đã giao không bị ghi đè.
             if (_pixels is null)
