@@ -190,10 +190,10 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Pictures\WhiteBoardX\{tên bảng}-{giờ}.{đuôi}; tạo thư mục nếu chưa có.</summary>
-    private string ExportPath(string extension)
+    /// <summary>Pictures (hoặc thư mục được chỉ định)\WhiteBoardX\{tên bảng}-{giờ}.{đuôi}; tạo thư mục nếu chưa có.</summary>
+    private string ExportPath(string extension, Environment.SpecialFolder folder = Environment.SpecialFolder.MyPictures)
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "WhiteBoardX");
+        var dir = Path.Combine(Environment.GetFolderPath(folder), "WhiteBoardX");
         Directory.CreateDirectory(dir);
         var safe = string.Concat((_board?.Name ?? "board").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
         return Path.Combine(dir, $"{safe}-{DateTime.Now:yyyyMMdd-HHmmss}.{extension}");

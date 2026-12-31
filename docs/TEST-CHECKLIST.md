@@ -217,3 +217,12 @@ Matrix/aligned hiện chuỗi thô; `dy/dx` giải sai ý; web chưa có AI, Sel
 | 85 | Đậy đáp án rồi chạm tấm che của bảng bằng bút, bấm phím B và D thật, xuất PDF | **Chưa thử** |
 | 86 | Shift+S với bất phương trình tích, phân thức, bậc ba: điều kiện, chuyển vế và quy đồng, nghiệm từng nhân tử, kết luận; B lập bảng bên dưới; đậy (D), Ctrl+Z | Đạt trên bản sao app chạy ngoài màn hình (24/12/2026): 6 đề, cả câu báo tiếng Anh. Gọi thẳng lệnh |
 | 87 | Cách viết lời giải bất phương trình có đúng ý người dạy không; bấm phím Shift+S thật | **Chưa thử** |
+
+## Y. Ghi bài giảng
+
+| # | Việc cần thử | Kết quả |
+|:-|:-|:-|
+| 88 | Menu Thêm → Ghi bài giảng; mở bảng, đổi cỡ, thu nhỏ rồi mở lại; bấm nút Dừng ghi; đóng cửa sổ giữa lúc ghi | Đạt trên bản sao app chạy ngoài màn hình (26/12/2026), tắt micro: video đúng chiều, không khung đen (khung đen lúc mở lại từ thu nhỏ đã sửa 01/01/2027, 24 lần mở lại không còn; thử khi màn hình khoá nên chỉ thấy thanh tiêu đề), bộ nhớ ổn định khoảng 300 MB trong 2 phút |
+| 89 | Ghi bằng micro thật: nghe rõ, tiếng khớp nét viết; chặn quyền micro trong Windows thì có báo không tiếng | **Chưa thử** |
+| 90 | Ghi một tiết 45 phút: tệp mở được, tiếng không lệch dần, máy không nóng hay giật khi viết bằng bút | **Chưa thử** |
+| 91 | Ghi trong chế độ trình chiếu (F) và trên màn hình thứ hai hoặc máy chiếu | **Chưa thử** |

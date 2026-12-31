@@ -1,6 +1,6 @@
 # WhiteBoardX: kế hoạch phát triển
 
-> Cập nhật: 2026-12-24. Dự án do một người phát triển. Đặc tả dịch vụ AI và số đo nhận diện nằm ở [AI-SERVICE.md](AI-SERVICE.md).
+> Cập nhật: 2026-12-26. Dự án do một người phát triển. Đặc tả dịch vụ AI và số đo nhận diện nằm ở [AI-SERVICE.md](AI-SERVICE.md).
 
 ## 1. Quyết định đang áp dụng
 
@@ -16,7 +16,7 @@
 
 | Phần | Đã có | Chưa có |
 | :-- | :-- | :-- |
-| Viết và nội dung | Bút, dạ quang, tẩy, nắn hình, hộp chữ, công thức gõ, ảnh, nhập và xuất PDF, bảng nhiều trang | Ghi bài giảng |
+| Viết và nội dung | Bút, dạ quang, tẩy, nắn hình, hộp chữ, công thức gõ, ảnh, nhập và xuất PDF, bảng nhiều trang, ghi bài giảng ra MP4 | Tạm dừng khi ghi, âm thanh hệ thống, webcam, cắt video |
 | Nhận diện | Khoanh vùng, xem trước, cách đọc khác, sửa tay | Đạt mục tiêu độ đúng (xem mục 3) |
 | Giải toán | Biểu thức, phương trình và bất phương trình một ẩn, hệ 2–4 phương trình đa thức | Giá trị tuyệt đối, bất phương trình kép, hệ bất phương trình |
 | Bảng xét dấu | Bất phương trình bậc nhất, bậc hai, tích, phân thức | Xét trên một khoảng; hệ số vô tỉ; căn, mũ, logarit, lượng giác |
@@ -33,11 +33,9 @@ Làm lần lượt từ trên xuống. Mỗi việc có kế hoạch riêng trư
 
 | # | Việc | Xong khi |
 | :-- | :-- | :-- |
-| 1 | Đóng gói lại từ `develop` | Gói mới có đậy bảng (`D`), lời giải bất phương trình tích, phân thức và chạy được |
-| 2 | Đo lại nhận diện trên nét viết trong ứng dụng | Có 50 công thức viết theo `tools/hwr_bench/ink_samples.tsv`, đo bằng `ink.py` |
-| 3 | Nâng độ đúng nhận diện | Từ 90% trên một tập `test` mới (hiện tại 83,3%) |
-| 4 | Ghi bài giảng | Chốt phạm vi khi lập kế hoạch |
-| 5 | Dựng khối không gian từ nét phác | Chốt phạm vi khi lập kế hoạch |
+| 1 | Đo lại nhận diện trên nét viết trong ứng dụng | Có 50 công thức viết theo `tools/hwr_bench/ink_samples.tsv`, đo bằng `ink.py` |
+| 2 | Nâng độ đúng nhận diện | Từ 90% trên một tập `test` mới (hiện tại 83,3%) |
+| 3 | Dựng khối không gian từ nét phác | Chốt phạm vi khi lập kế hoạch |
 
 Việc làm xen kẽ, không cần viết mã:
 

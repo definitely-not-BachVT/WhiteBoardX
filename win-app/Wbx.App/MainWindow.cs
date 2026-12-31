@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
         _overlay.PointerExited += (_, _) => { _hover = null; _overlay.Invalidate(); };
         _overlay.PointerWheelChanged += OnWheel;
         EnableImageDrop();
+        KeepRecordingOnClose();
         _committed.Draw += OnCommittedDraw;
         _overlay.Draw += OnOverlayDraw;
 

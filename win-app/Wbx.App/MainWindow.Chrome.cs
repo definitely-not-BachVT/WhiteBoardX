@@ -84,6 +84,7 @@ public sealed partial class MainWindow
         host.Children.Add(BuildAiLayer());
         host.SizeChanged += (_, _) => { RenderObjectBar(); PositionAiLayer(); PlaceDock(); };
         host.Children.Add(BuildZoomSlider());
+        host.Children.Add(BuildRecordPill());
         host.Children.Add(BuildSidebar());
         host.Children.Add(BuildPageList());
         host.Children.Add(BuildToast()); // trên danh sách trang: nút Hoàn tác xoá trang không bị che
@@ -677,6 +678,7 @@ public sealed partial class MainWindow
         p.Children.Add(MenuItem(Ico.Duplicate, L.T("duplicateBtn"), "Ctrl+D", Tok.Ink, DuplicateSelection));
         p.Children.Add(MenuItem(Ico.Paste, L.T("pasteCmd"), "Ctrl+V", Tok.Ink, PasteFromClipboard));
         p.Children.Add(MenuHeader(L.T("teaching")));
+        p.Children.Add(MenuItem(Ico.Record, L.T(_recorder is null ? "recordStart" : "recordStop"), "", Tok.Ink, ToggleRecording));
         p.Children.Add(MenuItem(Ico.Cover, L.T(Prefs.Current.CoverResults ? "coverIsOn" : "coverIsOff"), "D", Tok.Ink, ToggleCover));
         p.Children.Add(MenuItem(Ico.Snap, L.T(Prefs.Current.Snap ? "snapIsOn" : "snapIsOff"), "N", Tok.Ink, ToggleSnap));
         p.Children.Add(MenuHeader("AI"));
