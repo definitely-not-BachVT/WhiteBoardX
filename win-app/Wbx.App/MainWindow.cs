@@ -11,6 +11,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.System;
@@ -109,6 +110,11 @@ public sealed partial class MainWindow : Window
             _rec?.Cts.Cancel();
             _rec = null;
             CancelSolve();
+            // Laser và vùng vẽ Win2D chạy theo nhịp màn hình: tự gỡ, không để chúng gọi vào cửa sổ đã huỷ.
+            CompositionTarget.Rendering -= LaserTick;
+            _committed.Draw -= OnCommittedDraw;
+            _overlay.Draw -= OnOverlayDraw;
+            foreach (var canvas in new[] { _committed, _overlay, _ghostMath }) canvas.RemoveFromVisualTree();
             _ai.Dispose();
         };
 
